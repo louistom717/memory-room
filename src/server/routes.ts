@@ -769,7 +769,7 @@ export async function registerRoutes(app: FastifyInstance, ctx: RouteContext): P
   // ---------------- 足迹 ----------------
   app.get('/api/locations', async () => ({
     locations: store.state.locations,
-    notes: store.state.notes.filter((n) => n.sourceModule === 'footprint'),
+    notes: [...store.state.notes].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)),
   }));
 
   app.post('/api/locations', async (req, reply) => {
@@ -778,8 +778,11 @@ export async function registerRoutes(app: FastifyInstance, ctx: RouteContext): P
     if (!cityName) bad('城市名不能为空');
     const lng = Number(body.lng);
     const lat = Number(body.lat);
-    if (!Number.isFinite(lng) || !Number.isFinite(lat)) bad('经纬度不合法');
+    if (!Number.isFinite(lng) || !Number.isFinite(lat) || lng < -180 || lng > 180 || lat < -90 || lat > 90) {
+      bad('经纬度不合法');
+    }
     const visit = typeof body.visit === 'string' ? body.visit : todayKey();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(visit)) bad('到访日期格式应为 YYYY-MM-DD');
     const cityCode = typeof body.cityCode === 'string' && body.cityCode ? body.cityCode : `custom:${cityName}`;
 
     const existing = store.state.locations.find((l) => l.cityCode === cityCode);
@@ -818,17 +821,30 @@ export async function registerRoutes(app: FastifyInstance, ctx: RouteContext): P
     if (!store.state.locations.some((l) => l.id === id)) {
       throw new StoreError('LOCATION_NOT_FOUND', '城市不存在', 404);
     }
+    let visits: string[] | null = null;
+    if (Array.isArray(body.visits)) {
+      visits = [...new Set(body.visits.filter((v): v is string => typeof v === 'string'))];
+      if (visits.length === 0) bad('至少保留一个到访日期');
+      if (visits.some((v) => !/^\d{4}-\d{2}-\d{2}$/.test(v))) bad('到访日期格式应为 YYYY-MM-DD');
+      visits.sort();
+    }
+    let photoIds: string[] | null = null;
+    if (Array.isArray(body.photoIds)) {
+      photoIds = [...new Set(body.photoIds.filter((v): v is string => typeof v === 'string'))];
+      const known = new Set(activePhotos(store).map((p) => p.id));
+      if (photoIds.some((pid) => !known.has(pid))) bad('关联的照片不存在');
+    }
+    let noteIds: string[] | null = null;
+    if (Array.isArray(body.noteIds)) {
+      noteIds = [...new Set(body.noteIds.filter((v): v is string => typeof v === 'string'))];
+      const known = new Set(store.state.notes.map((n) => n.id));
+      if (noteIds.some((nid) => !known.has(nid))) bad('关联的随笔不存在');
+    }
     await store.update(['locations'], (draft) => {
       const location = draft.locations.find((l) => l.id === id)!;
-      if (Array.isArray(body.visits)) {
-        location.visits = body.visits.filter((v): v is string => typeof v === 'string');
-      }
-      if (Array.isArray(body.photoIds)) {
-        location.photoIds = body.photoIds.filter((v): v is string => typeof v === 'string');
-      }
-      if (Array.isArray(body.noteIds)) {
-        location.noteIds = body.noteIds.filter((v): v is string => typeof v === 'string');
-      }
+      if (visits) location.visits = visits;
+      if (photoIds) location.photoIds = photoIds;
+      if (noteIds) location.noteIds = noteIds;
       if (typeof body.lit === 'boolean') location.lit = body.lit;
     });
     return store.state.locations.find((l) => l.id === id);
