@@ -34,6 +34,12 @@ import type {
   WallItem,
 } from '../shared/types.ts';
 import { buildAlbumPages, PAGE_PRESETS } from '../shared/albumLayout.ts';
+import {
+  clampCoordinate,
+  clampScale,
+  ITEM_MAX_COUNT,
+  normalizeFrame,
+} from '../shared/exhibition.ts';
 
 export interface RouteContext {
   store: Store;
@@ -543,30 +549,37 @@ export async function registerRoutes(app: FastifyInstance, ctx: RouteContext): P
   app.patch('/api/exhibitions/main', async (req) => {
     const body = (req.body ?? {}) as Record<string, unknown>;
     if (body.items !== undefined && !Array.isArray(body.items)) bad('items 必须是数组');
-    await store.update(['exhibitions'], (draft) => {
-      const exhibition = draft.exhibitions[0];
-      if (typeof body.name === 'string' && body.name.trim()) exhibition.name = body.name.trim();
-      if (Array.isArray(body.items)) {
-        exhibition.items = (body.items as Record<string, unknown>[]).map((item) => {
+    if (Array.isArray(body.items) && body.items.length > ITEM_MAX_COUNT) {
+      bad(`一面墙最多挂 ${ITEM_MAX_COUNT} 件作品`);
+    }
+    const photosById = new Map(activePhotos(store).map((p) => [p.id, p]));
+    const nextItems = Array.isArray(body.items)
+      ? (body.items as Record<string, unknown>[]).map((item) => {
           const photoId = asString(item.photoId, 'photoId');
+          if (!photosById.has(photoId)) bad('要挂的照片不存在或已被删除');
           const x = Number(item.x);
           const y = Number(item.y);
           const scale = Number(item.scale);
           if ([x, y, scale].some((n) => Number.isNaN(n))) bad('展厅作品坐标不合法');
           return {
-            id: typeof item.id === 'string' ? item.id : randomUUID(),
+            id: typeof item.id === 'string' && item.id ? item.id : randomUUID(),
             photoId,
-            frame: ['wood', 'black', 'none'].includes(String(item.frame))
-              ? (item.frame as 'wood' | 'black' | 'none')
-              : 'black',
-            x: Math.min(1, Math.max(0, x)),
-            y: Math.min(1, Math.max(0, y)),
-            scale: Math.min(0.8, Math.max(0.04, scale)),
-            label: typeof item.label === 'string' ? item.label : '',
+            frame: normalizeFrame(item.frame),
+            x: clampCoordinate(x),
+            y: clampCoordinate(y),
+            scale: clampScale(scale),
+            label: typeof item.label === 'string' ? item.label.slice(0, 80) : '',
             z: Number.isFinite(Number(item.z)) ? Number(item.z) : 1,
           };
-        });
+        })
+      : null;
+
+    await store.update(['exhibitions'], (draft) => {
+      const exhibition = draft.exhibitions[0];
+      if (typeof body.name === 'string' && body.name.trim()) {
+        exhibition.name = body.name.trim().slice(0, 24);
       }
+      if (nextItems) exhibition.items = nextItems;
       exhibition.updatedAt = nowIso();
     });
     return store.state.exhibitions[0];
