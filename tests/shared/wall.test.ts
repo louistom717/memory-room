@@ -1,0 +1,79 @@
+import { describe, expect, it } from 'vitest';
+import {
+  PAPER_COLORS,
+  WALLPAPER_KEYS,
+  WALL_MAX_SCALE,
+  WALL_MIN_SCALE,
+  clampTilt,
+  clampWallPoint,
+  clampWallScale,
+  inkForPaper,
+  nextWallPlacement,
+  normalizePaperColor,
+  normalizeWallpaper,
+  zBottom,
+  zTop,
+} from '../../src/shared/wall.ts';
+
+describe('随心贴墙面数学与纸色', () => {
+  it('三套墙纸，未知值退回默认软木墙', () => {
+    expect(WALLPAPER_KEYS).toEqual(['cork', 'linen', 'dusk']);
+    expect(normalizeWallpaper('linen')).toBe('linen');
+    expect(normalizeWallpaper('dusk')).toBe('dusk');
+    expect(normalizeWallpaper('gold')).toBe('cork');
+    expect(normalizeWallpaper(undefined)).toBe('cork');
+  });
+
+  it('尺寸夹在 40%～300%，倾斜夹在 ±15°，坐标夹在 0～1', () => {
+    expect(clampWallScale(0.1)).toBe(WALL_MIN_SCALE);
+    expect(clampWallScale(9)).toBe(WALL_MAX_SCALE);
+    expect(clampWallScale(Number.NaN)).toBe(1);
+    expect(clampWallScale(0.734)).toBe(0.73);
+
+    expect(clampTilt(90)).toBe(15);
+    expect(clampTilt(-90)).toBe(-15);
+    expect(clampTilt(Number.NaN)).toBe(0);
+    expect(clampTilt(2.46)).toBe(2.5);
+
+    expect(clampWallPoint(-1)).toBe(0);
+    expect(clampWallPoint(2)).toBe(1);
+    expect(clampWallPoint(0.123456)).toBe(0.1235);
+  });
+
+  it('纸色只接受预设，墨色随纸色明暗自适应', () => {
+    const allowed = PAPER_COLORS.map((color) => color.value);
+    expect(normalizePaperColor(allowed[2])).toBe(allowed[2]);
+    expect(normalizePaperColor('#000000')).toBe(allowed[0]);
+    expect(inkForPaper('#f3e7c9')).toBe('#3a322a');
+    expect(inkForPaper('#2c2c2c')).toBe('#f7f2e8');
+  });
+
+  it('新贴物品落在空格子里，12 次内不重叠且都在墙内', () => {
+    const placed: { x: number; y: number }[] = [];
+    for (let i = 0; i < 12; i += 1) {
+      const spot = nextWallPlacement(placed);
+      expect(spot.x).toBeGreaterThanOrEqual(0);
+      expect(spot.x).toBeLessThanOrEqual(1);
+      expect(spot.y).toBeGreaterThanOrEqual(0);
+      expect(spot.y).toBeLessThanOrEqual(1);
+      expect(Math.abs(spot.rotation)).toBeLessThanOrEqual(15);
+      expect(placed.some((p) => Math.abs(p.x - spot.x) < 0.05 && Math.abs(p.y - spot.y) < 0.05)).toBe(false);
+      placed.push({ x: spot.x, y: spot.y });
+    }
+    const overflow = nextWallPlacement(placed);
+    expect(overflow.x).toBeGreaterThanOrEqual(0);
+    expect(overflow.x).toBeLessThanOrEqual(1);
+  });
+
+  it('层级取最大与最小值', () => {
+    const items = [
+      { zIndex: 4 },
+      { zIndex: -2 },
+      { zIndex: 9 },
+    ];
+    expect(zTop(items)).toBe(9);
+    expect(zBottom(items)).toBe(-2);
+    expect(zTop([])).toBe(0);
+    expect(zBottom([])).toBe(0);
+  });
+});

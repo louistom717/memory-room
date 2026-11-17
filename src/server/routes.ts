@@ -40,6 +40,14 @@ import {
   ITEM_MAX_COUNT,
   normalizeFrame,
 } from '../shared/exhibition.ts';
+import {
+  clampTilt,
+  clampWallPoint,
+  clampWallScale,
+  normalizePaperColor,
+  normalizeWallpaper,
+  WALL_MAX_ITEMS,
+} from '../shared/wall.ts';
 
 export interface RouteContext {
   store: Store;
@@ -110,7 +118,6 @@ export async function registerRoutes(app: FastifyInstance, ctx: RouteContext): P
     readOnly: store.readOnly,
     schemaVersion: store.state.app.schemaVersion,
   }));
-
   app.get('/api/bootstrap', async () => ({
     app: store.state.app,
     dataDir: store.root,
@@ -595,9 +602,23 @@ export async function registerRoutes(app: FastifyInstance, ctx: RouteContext): P
     const body = (req.body ?? {}) as Record<string, unknown>;
     const items = Array.isArray(body.items) ? (body.items as Record<string, unknown>[]) : null;
     if (!items) bad('items 必须是数组');
+    if (items.length > WALL_MAX_ITEMS) bad(`一面墙最多贴 ${WALL_MAX_ITEMS} 件东西`);
+
+    const photoIds = new Set(activePhotos(store).map((p) => p.id));
+    const noteIds = new Set(store.state.notes.map((n) => n.id));
+    const seen = new Set<string>();
+    const normalized = items.map((item) => {
+      const next = normalizeWallItem(item);
+      if (seen.has(next.id)) bad('随心贴物品 id 重复');
+      seen.add(next.id);
+      if (next.type === 'note' && !noteIds.has(next.noteId)) bad('便签对应的随笔不存在');
+      if (next.type === 'polaroid' && !photoIds.has(next.photoId)) bad('拍立得的照片不存在或已被删除');
+      return next;
+    });
+
     await store.update(['wall'], (draft) => {
-      if (typeof body.wallpaper === 'string') draft.wall.wallpaper = body.wallpaper;
-      draft.wall.items = items!.map((item) => normalizeWallItem(item));
+      draft.wall.wallpaper = normalizeWallpaper(body.wallpaper ?? draft.wall.wallpaper);
+      draft.wall.items = normalized;
     });
     return store.state.wall;
   });
@@ -834,11 +855,11 @@ function normalizeWallItem(item: Record<string, unknown>): WallItem {
   const rotation = Number(item.rotation);
   if ([x, y, scale].some((n) => Number.isNaN(n))) bad('随心贴物品坐标不合法');
   const base = {
-    id: typeof item.id === 'string' ? item.id : randomUUID(),
-    x: Math.min(1, Math.max(0, x)),
-    y: Math.min(1, Math.max(0, y)),
-    scale: Math.min(3, Math.max(0.4, scale)),
-    rotation: Number.isFinite(rotation) ? Math.max(-15, Math.min(15, rotation)) : 0,
+    id: typeof item.id === 'string' && item.id ? item.id : randomUUID(),
+    x: clampWallPoint(x),
+    y: clampWallPoint(y),
+    scale: clampWallScale(scale),
+    rotation: clampTilt(rotation),
     zIndex: Number.isFinite(Number(item.zIndex)) ? Number(item.zIndex) : 1,
   };
   if (type === 'polaroid') {
@@ -847,14 +868,14 @@ function normalizeWallItem(item: Record<string, unknown>): WallItem {
       type: 'polaroid',
       photoId: asString(item.photoId, 'photoId'),
       noteId: typeof item.noteId === 'string' ? item.noteId : null,
-      caption: typeof item.caption === 'string' ? item.caption : '',
+      caption: typeof item.caption === 'string' ? item.caption.slice(0, 60) : '',
     };
   }
   return {
     ...base,
     type: 'note',
     noteId: asString(item.noteId, 'noteId'),
-    paperColor: typeof item.paperColor === 'string' ? item.paperColor : '#f3e7c9',
+    paperColor: normalizePaperColor(item.paperColor),
   };
 }
 

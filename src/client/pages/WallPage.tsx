@@ -1,18 +1,654 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { PointerEvent as ReactPointerEvent } from 'react';
 import { Link } from 'react-router-dom';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { api, ApiError, thumbUrl } from '../api.ts';
+import type { WallPayload } from '../api.ts';
+import { useApp } from '../state.ts';
+import {
+  PAPER_COLORS,
+  WALLPAPERS,
+  WALLPAPER_KEYS,
+  WALL_MAX_SCALE,
+  WALL_MIN_SCALE,
+  clampTilt,
+  clampWallScale,
+  inkForPaper,
+  nextWallPlacement,
+  normalizeWallpaper,
+  zBottom,
+  zTop,
+} from '../../shared/wall.ts';
+import type { Note, Photo, WallItem } from '../../shared/types.ts';
+import '../styles/wall.css';
+
+function todayMonthDay(): { month: number; day: number } {
+  const now = new Date();
+  return { month: now.getMonth() + 1, day: now.getDate() };
+}
 
 export default function WallPage() {
+  const { toast, openDrawer } = useApp();
+  const queryClient = useQueryClient();
+  const wallQuery = useQuery({ queryKey: ['wall'], queryFn: api.wall });
+
+  const [items, setItems] = useState<WallItem[]>([]);
+  const [notes, setNotes] = useState<Note[]>([]);
+  const [wallpaper, setWallpaper] = useState<string>('cork');
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [composerOpen, setComposerOpen] = useState(false);
+  const [draftText, setDraftText] = useState('');
+  const [draftColor, setDraftColor] = useState(PAPER_COLORS[0].value);
+  const [draftReminder, setDraftReminder] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [savedAt, setSavedAt] = useState<string | null>(null);
+
+  const wallRef = useRef<HTMLDivElement>(null);
+  const itemsRef = useRef<WallItem[]>([]);
+  const pendingRef = useRef<{ items: WallItem[]; wallpaper: string } | null>(null);
+  const saveTimer = useRef<number | null>(null);
+  const savingRef = useRef(false);
+  const noteTimers = useRef<Map<string, number>>(new Map());
+
+  useEffect(() => {
+    itemsRef.current = items;
+  }, [items]);
+
+  useEffect(() => {
+    if (!wallQuery.data) return;
+    // 有未落盘的改动时不回灌服务端数据，避免把正在拖动的结果冲掉
+    if (saveTimer.current || savingRef.current) return;
+    setItems(wallQuery.data.wall.items);
+    setNotes(wallQuery.data.notes);
+    setWallpaper(normalizeWallpaper(wallQuery.data.wall.wallpaper));
+    itemsRef.current = wallQuery.data.wall.items;
+  }, [wallQuery.data]);
+
+  const polaroidIds = useMemo(
+    () => [...new Set(items.filter((item) => item.type === 'polaroid').map((item) => item.photoId))],
+    [items],
+  );
+  const polaroidPhotosQuery = useQuery({
+    queryKey: ['photos', 'wall-polaroids', polaroidIds],
+    queryFn: () => api.photosByIds(polaroidIds),
+    enabled: polaroidIds.length > 0,
+  });
+
+  const photoMap = useMemo(() => {
+    const map = new Map<string, Photo>();
+    for (const photo of polaroidPhotosQuery.data?.items ?? []) map.set(photo.id, photo);
+    return map;
+  }, [polaroidPhotosQuery.data]);
+
+  const noteMap = useMemo(() => new Map(notes.map((note) => [note.id, note])), [notes]);
+
+  const flush = useCallback(async () => {
+    if (saveTimer.current) {
+      window.clearTimeout(saveTimer.current);
+      saveTimer.current = null;
+    }
+    const next = pendingRef.current;
+    if (!next) return;
+    pendingRef.current = null;
+    savingRef.current = true;
+    setSaving(true);
+    try {
+      const saved = await api.saveWall({ wallpaper: next.wallpaper, items: next.items });
+      queryClient.setQueryData<WallPayload>(['wall'], (old) =>
+        old ? { ...old, wall: saved } : old,
+      );
+      setSavedAt(new Date().toLocaleTimeString('zh-CN', { hour12: false }));
+    } catch (err) {
+      pendingRef.current = next;
+      toast((err as ApiError).message, 'error');
+    } finally {
+      savingRef.current = false;
+      setSaving(false);
+    }
+  }, [queryClient, toast]);
+
+  const queueSave = useCallback(
+    (next: { items: WallItem[]; wallpaper: string }) => {
+      pendingRef.current = next;
+      if (saveTimer.current) window.clearTimeout(saveTimer.current);
+      saveTimer.current = window.setTimeout(() => {
+        void flush();
+      }, 400);
+    },
+    [flush],
+  );
+
+  useEffect(
+    () => () => {
+      if (saveTimer.current) {
+        window.clearTimeout(saveTimer.current);
+        saveTimer.current = null;
+      }
+      if (pendingRef.current) {
+        void api.saveWall(pendingRef.current).catch(() => undefined);
+        pendingRef.current = null;
+      }
+    },
+    [],
+  );
+
+  const mutateItems = useCallback(
+    (updater: (prev: WallItem[]) => WallItem[]) => {
+      setItems((prev) => {
+        const next = updater(prev);
+        itemsRef.current = next;
+        queueSave({ items: next, wallpaper });
+        return next;
+      });
+    },
+    [queueSave, wallpaper],
+  );
+
+  const addItem = useCallback(
+    (
+      draft:
+        | { type: 'note'; noteId: string; paperColor: string }
+        | { type: 'polaroid'; photoId: string; noteId: null; caption: string },
+    ) => {
+      const spot = nextWallPlacement(itemsRef.current);
+      const item = {
+        ...draft,
+        id: crypto.randomUUID(),
+        ...spot,
+        zIndex: zTop(itemsRef.current) + 1,
+      } as WallItem;
+      mutateItems((prev) => [...prev, item]);
+      setSelectedId(item.id);
+      return item;
+    },
+    [mutateItems],
+  );
+
+  const createNote = async () => {
+    const text = draftText.trim();
+    if (!text) return;
+    try {
+      const { month, day } = todayMonthDay();
+      const note = await api.createNote({
+        text,
+        sourceModule: 'wall',
+        calendarReminder: draftReminder ? { enabled: true, month, day } : undefined,
+      });
+      setNotes((prev) => [note, ...prev]);
+      addItem({ type: 'note', noteId: note.id, paperColor: draftColor });
+      setComposerOpen(false);
+      setDraftText('');
+      setDraftReminder(false);
+      setDraftColor(PAPER_COLORS[0].value);
+      toast(draftReminder ? '便签贴好了，日历里会有这条提醒' : '便签贴好了');
+    } catch (err) {
+      toast((err as ApiError).message, 'error');
+    }
+  };
+
+  const addPolaroid = () => {
+    openDrawer({
+      mode: 'select',
+      multiple: false,
+      title: '选一张照片做拍立得',
+      sourceModule: 'wall',
+      onConfirm: (photos) => {
+        const photo = photos[0];
+        if (!photo) return;
+        addItem({ type: 'polaroid', photoId: photo.id, noteId: null, caption: '' });
+        toast('拍立得贴好了，可以写一行字');
+      },
+    });
+  };
+
+  const queueNoteSave = (note: Note) => {
+    const existing = noteTimers.current.get(note.id);
+    if (existing) window.clearTimeout(existing);
+    const timer = window.setTimeout(() => {
+      noteTimers.current.delete(note.id);
+      void api
+        .updateNote(note.id, {
+          text: note.text,
+          calendarReminder: note.calendarReminder ?? null,
+        })
+        .catch((err) => toast((err as ApiError).message, 'error'));
+    }, 600);
+    noteTimers.current.set(note.id, timer);
+  };
+
+  const updateNoteLocal = (noteId: string, patch: Partial<Note>) => {
+    const current = notes.find((note) => note.id === noteId);
+    if (!current) return;
+    const next = { ...current, ...patch, updatedAt: new Date().toISOString() };
+    setNotes((prev) => prev.map((note) => (note.id === noteId ? next : note)));
+    queueNoteSave(next);
+  };
+
+  const beginDrag = (event: ReactPointerEvent<HTMLElement>, item: WallItem) => {
+    event.stopPropagation();
+    if (event.button !== 0) return;
+    setSelectedId(item.id);
+    const rect = wallRef.current?.getBoundingClientRect();
+    if (!rect || rect.width <= 0 || rect.height <= 0) return;
+    const startX = event.clientX;
+    const startY = event.clientY;
+    const originX = item.x;
+    const originY = item.y;
+    let moved = false;
+
+    const onMove = (moveEvent: PointerEvent) => {
+      const dx = (moveEvent.clientX - startX) / rect.width;
+      const dy = (moveEvent.clientY - startY) / rect.height;
+      if (!moved && Math.hypot(dx * rect.width, dy * rect.height) < 3) return;
+      moved = true;
+      setItems((prev) => {
+        const next = prev.map((entry) =>
+          entry.id === item.id
+            ? {
+                ...entry,
+                x: Math.min(1, Math.max(0, Math.round((originX + dx) * 10000) / 10000)),
+                y: Math.min(1, Math.max(0, Math.round((originY + dy) * 10000) / 10000)),
+              }
+            : entry,
+        );
+        itemsRef.current = next;
+        return next;
+      });
+    };
+
+    const onUp = () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      if (moved) queueSave({ items: itemsRef.current, wallpaper });
+    };
+
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+  };
+
+  const selected = items.find((item) => item.id === selectedId) ?? null;
+  const selectedNote = selected?.type === 'note' ? noteMap.get(selected.noteId) : undefined;
+  const selectedPhoto = selected?.type === 'polaroid' ? photoMap.get(selected.photoId) : undefined;
+
+  const updateSelected = (patch: Partial<WallItem>) => {
+    if (!selected) return;
+    mutateItems((prev) => prev.map((item) => (item.id === selected.id ? ({ ...item, ...patch } as WallItem) : item)));
+  };
+
+  const removeSelected = () => {
+    if (!selected) return;
+    mutateItems((prev) => prev.filter((item) => item.id !== selected.id));
+    setSelectedId(null);
+    setMenuOpen(false);
+    toast(selected.type === 'note' ? '便签已从墙上取下，随笔仍留在数据里' : '拍立得已从墙上取下');
+  };
+
+  const raise = () => {
+    if (!selected) return;
+    updateSelected({ zIndex: zTop(itemsRef.current) + 1 });
+  };
+
+  const lower = () => {
+    if (!selected) return;
+    updateSelected({ zIndex: zBottom(itemsRef.current) - 1 });
+  };
+
+  const changeWallpaper = (key: string) => {
+    setWallpaper(key);
+    queueSave({ items: itemsRef.current, wallpaper: key });
+  };
+
+  const swapPhoto = () => {
+    if (!selected || selected.type !== 'polaroid') return;
+    const currentId = selected.id;
+    openDrawer({
+      mode: 'select',
+      multiple: false,
+      title: '换一张照片',
+      selected: [selected.photoId],
+      sourceModule: 'wall',
+      onConfirm: (photos) => {
+        const photo = photos[0];
+        if (!photo) return;
+        mutateItems((prev) =>
+          prev.map((item) =>
+            item.id === currentId && item.type === 'polaroid' ? { ...item, photoId: photo.id } : item,
+          ),
+        );
+        setSelectedId(currentId);
+      },
+    });
+  };
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      if (composerOpen) {
+        setComposerOpen(false);
+        return;
+      }
+      if (menuOpen) {
+        setMenuOpen(false);
+        return;
+      }
+      setSelectedId(null);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [composerOpen, menuOpen]);
+
   return (
-    <div className="page">
-      <div className="page-inner page-pad">
-        <p className="eyebrow">随心贴</p>
-        <h1 style={{ fontSize: 34, marginTop: 10 }}>墙</h1>
-        <p className="muted" style={{ marginTop: 12 }}>
-          随心贴正在搭建中。
-        </p>
-        <Link to="/" className="btn ghost small" style={{ marginTop: 24 }}>
-          回首页
-        </Link>
+    <div className="wall-page">
+      <div className="wall-inner">
+        <header className="wall-head">
+          <div className="wall-head-text">
+            <Link to="/" className="wall-back">
+              ← 回首页
+            </Link>
+            <h1>随心贴</h1>
+            <p>一面可以随便贴东西的墙。便签、拍立得，想到什么贴什么。</p>
+          </div>
+          <div className="wall-head-actions">
+            <div className="wall-save-state">
+              {saving ? '保存中…' : savedAt ? `已保存 ${savedAt}` : '改动会自动保存'}
+            </div>
+            <button className="wall-add-btn" onClick={() => setMenuOpen((open) => !open)}>
+              ＋ 贴一张
+            </button>
+            {menuOpen ? (
+              <div className="wall-menu">
+                <button
+                  onClick={() => {
+                    setMenuOpen(false);
+                    setComposerOpen(true);
+                  }}
+                >
+                  贴一张便签
+                </button>
+                <button
+                  onClick={() => {
+                    setMenuOpen(false);
+                    addPolaroid();
+                  }}
+                >
+                  贴一张拍立得
+                </button>
+              </div>
+            ) : null}
+          </div>
+        </header>
+
+        <div className="wall-wallpapers">
+          {WALLPAPER_KEYS.map((key) => (
+            <button
+              key={key}
+              className={`wall-paper-chip ${wallpaper === key ? 'is-active' : ''}`}
+              title={WALLPAPERS[key].hint}
+              onClick={() => changeWallpaper(key)}
+            >
+              <span className={`wall-paper-dot wallpaper-${key}`} />
+              {WALLPAPERS[key].label}
+            </button>
+          ))}
+        </div>
+
+        <div className="wall-stage">
+          <div
+            className={`wall-canvas wallpaper-${wallpaper}`}
+            ref={wallRef}
+            onClick={(event) => {
+              if (event.target === event.currentTarget) setSelectedId(null);
+            }}
+          >
+            {items.length === 0 ? (
+              <div className="wall-empty">
+                <p>墙上还什么都没有</p>
+                <span>点右上角「＋ 贴一张」，先贴张便签试试</span>
+              </div>
+            ) : null}
+
+            {[...items]
+              .sort((a, b) => a.zIndex - b.zIndex)
+              .map((item) => {
+                if (item.type === 'note') {
+                  const note = noteMap.get(item.noteId);
+                  const ink = inkForPaper(item.paperColor);
+                  return (
+                    <figure
+                      key={item.id}
+                      className={`wall-note ${selectedId === item.id ? 'is-selected' : ''}`}
+                      style={{
+                        left: `${item.x * 100}%`,
+                        top: `${item.y * 100}%`,
+                        width: `${150 * item.scale}px`,
+                        minHeight: `${150 * item.scale}px`,
+                        backgroundColor: item.paperColor,
+                        color: ink,
+                        transform: `translate(-50%, -50%) rotate(${item.rotation}deg)`,
+                        zIndex: item.zIndex,
+                      }}
+                      onPointerDown={(event) => beginDrag(event, item)}
+                    >
+                      <span className="wall-note-text">
+                        {note?.text ?? '这张便签的随笔被删掉了'}
+                      </span>
+                      {note?.calendarReminder?.enabled ? <span className="wall-note-mark">记入日历</span> : null}
+                    </figure>
+                  );
+                }
+                const photo = photoMap.get(item.photoId);
+                return (
+                  <figure
+                    key={item.id}
+                    className={`wall-polaroid ${selectedId === item.id ? 'is-selected' : ''}`}
+                    style={{
+                      left: `${item.x * 100}%`,
+                      top: `${item.y * 100}%`,
+                      width: `${158 * item.scale}px`,
+                      transform: `translate(-50%, -50%) rotate(${item.rotation}deg)`,
+                      zIndex: item.zIndex,
+                    }}
+                    onPointerDown={(event) => beginDrag(event, item)}
+                  >
+                    <div className="wall-polaroid-photo">
+                      {photo ? <img src={thumbUrl(photo, '640')} alt={photo.originalName} draggable={false} /> : null}
+                    </div>
+                    <figcaption>{item.caption || (photo ? '写一行字…' : '照片不在了')}</figcaption>
+                  </figure>
+                );
+              })}
+
+            <button
+              className="wall-fab"
+              onClick={(event) => {
+                event.stopPropagation();
+                setMenuOpen((open) => !open);
+              }}
+              aria-label="贴一张"
+            >
+              ＋
+            </button>
+          </div>
+
+          <aside className="wall-inspector">
+            {selected ? (
+              <>
+                <div className="wall-inspector-head">
+                  <span>{selected.type === 'note' ? '便签' : '拍立得'}</span>
+                  <button className="wall-text-btn" onClick={() => setSelectedId(null)}>
+                    完成
+                  </button>
+                </div>
+
+                {selected.type === 'note' && selectedNote ? (
+                  <>
+                    <label className="wall-field">
+                      <span>写点什么</span>
+                      <textarea
+                        value={selectedNote.text}
+                        rows={4}
+                        maxLength={400}
+                        onChange={(event) => updateNoteLocal(selectedNote.id, { text: event.target.value })}
+                      />
+                    </label>
+                    <div className="wall-field">
+                      <span>纸色</span>
+                      <div className="wall-swatches">
+                        {PAPER_COLORS.map((color) => (
+                          <button
+                            key={color.value}
+                            className={`wall-swatch ${selected.paperColor === color.value ? 'is-active' : ''}`}
+                            style={{ backgroundColor: color.value }}
+                            title={color.label}
+                            onClick={() => updateSelected({ paperColor: color.value } as Partial<WallItem>)}
+                          />
+                        ))}
+                      </div>
+                    </div>
+                    <label className="wall-check">
+                      <input
+                        type="checkbox"
+                        checked={Boolean(selectedNote.calendarReminder?.enabled)}
+                        onChange={(event) => {
+                          const { month, day } = todayMonthDay();
+                          updateNoteLocal(selectedNote.id, {
+                            calendarReminder: event.target.checked
+                              ? { enabled: true, month, day, repeatYearly: true }
+                              : null,
+                          });
+                        }}
+                      />
+                      记入日历（每年今天提醒）
+                    </label>
+                  </>
+                ) : null}
+
+                {selected.type === 'polaroid' ? (
+                  <>
+                    <label className="wall-field">
+                      <span>底部那行字</span>
+                      <input
+                        value={selected.caption}
+                        maxLength={60}
+                        placeholder="例如：夏天的风"
+                        onChange={(event) => updateSelected({ caption: event.target.value } as Partial<WallItem>)}
+                      />
+                    </label>
+                    <button className="wall-ghost-btn" onClick={swapPhoto}>
+                      换一张照片
+                    </button>
+                    {selectedPhoto ? (
+                      <p className="wall-hint">当前：{selectedPhoto.originalName}</p>
+                    ) : (
+                      <p className="wall-hint">照片已不在库里，换一张吧。</p>
+                    )}
+                  </>
+                ) : null}
+
+                <div className="wall-field">
+                  <span>
+                    大小 <em>{Math.round(selected.scale * 100)}%</em>
+                  </span>
+                  <input
+                    type="range"
+                    min={Math.round(WALL_MIN_SCALE * 100)}
+                    max={Math.round(WALL_MAX_SCALE * 100)}
+                    step={5}
+                    value={Math.round(selected.scale * 100)}
+                    onChange={(event) => updateSelected({ scale: clampWallScale(Number(event.target.value) / 100) })}
+                  />
+                </div>
+                <div className="wall-field">
+                  <span>
+                    歪一点 <em>{selected.rotation.toFixed(1)}°</em>
+                  </span>
+                  <input
+                    type="range"
+                    min={-15}
+                    max={15}
+                    step={0.5}
+                    value={selected.rotation}
+                    onChange={(event) => updateSelected({ rotation: clampTilt(Number(event.target.value)) })}
+                  />
+                </div>
+
+                <div className="wall-layer-row">
+                  <button className="wall-ghost-btn" onClick={raise}>
+                    置于上层
+                  </button>
+                  <button className="wall-ghost-btn" onClick={lower}>
+                    置于下层
+                  </button>
+                </div>
+                <button className="wall-danger-btn" onClick={removeSelected}>
+                  从墙上取下
+                </button>
+              </>
+            ) : (
+              <>
+                <div className="wall-inspector-head">
+                  <span>这面墙</span>
+                </div>
+                <p className="wall-hint">
+                  点墙上的便签或拍立得可以改字、换纸色、缩放、倾斜、调层级；拖动就能换位置。
+                </p>
+                <p className="wall-hint">换墙纸不会挪动已经贴好的东西。</p>
+                <div className="wall-stat">
+                  <strong>{items.length}</strong>
+                  <span>件东西贴在墙上</span>
+                </div>
+              </>
+            )}
+          </aside>
+        </div>
       </div>
+
+      {composerOpen ? (
+        <div className="wall-modal-scrim" onClick={() => setComposerOpen(false)}>
+          <div className="wall-composer" onClick={(event) => event.stopPropagation()}>
+            <h2>贴一张便签</h2>
+            <textarea
+              autoFocus
+              rows={4}
+              maxLength={400}
+              value={draftText}
+              placeholder="今天想记下什么？"
+              onChange={(event) => setDraftText(event.target.value)}
+            />
+            <div className="wall-field">
+              <span>纸色</span>
+              <div className="wall-swatches">
+                {PAPER_COLORS.map((color) => (
+                  <button
+                    key={color.value}
+                    className={`wall-swatch ${draftColor === color.value ? 'is-active' : ''}`}
+                    style={{ backgroundColor: color.value }}
+                    title={color.label}
+                    onClick={() => setDraftColor(color.value)}
+                  />
+                ))}
+              </div>
+            </div>
+            <label className="wall-check">
+              <input
+                type="checkbox"
+                checked={draftReminder}
+                onChange={(event) => setDraftReminder(event.target.checked)}
+              />
+              记入日历（每年今天提醒）
+            </label>
+            <div className="wall-composer-actions">
+              <button className="wall-ghost-btn" onClick={() => setComposerOpen(false)}>
+                取消
+              </button>
+              <button className="wall-add-btn" disabled={!draftText.trim()} onClick={createNote}>
+                贴到墙上
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }
