@@ -199,6 +199,11 @@ export async function registerRoutes(app: FastifyInstance, ctx: RouteContext): P
 
   app.get('/api/photos', async (req) => {
     const query = req.query as Record<string, string | undefined>;
+    if (query.ids) {
+      const ids = new Set(query.ids.split(',').filter(Boolean));
+      const items = activePhotos(store).filter((p) => ids.has(p.id));
+      return { items, total: items.length, offset: 0, limit: items.length, hasMore: false };
+    }
     const offset = Math.max(0, Number(query.offset ?? 0) || 0);
     const limit = Math.min(500, Math.max(1, Number(query.limit ?? 120) || 120));
     const all = activePhotos(store).sort(

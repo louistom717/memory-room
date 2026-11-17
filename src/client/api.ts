@@ -112,6 +112,8 @@ export const api = {
 
   photos: (offset = 0, limit = 120) =>
     request<PhotoPage>(`/api/photos?offset=${offset}&limit=${limit}`),
+  photosByIds: (ids: string[]) =>
+    request<PhotoPage>(`/api/photos?ids=${encodeURIComponent(ids.join(','))}`),
   photo: (id: string) => request<Photo>(`/api/photos/${id}`),
   photoNotes: (id: string) => request<Note[]>(`/api/photos/${id}/notes`),
   photoRefs: (id: string) => request<{ count: number; refs: PhotoRef[] }>(`/api/photos/${id}/refs`),
