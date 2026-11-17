@@ -1,0 +1,222 @@
+import { readFile, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+import fontkit from '@pdf-lib/fontkit';
+import { PDFDocument, rgb, type PDFFont, type PDFImage } from 'pdf-lib';
+import sharp from 'sharp';
+import {
+  bodyFontMm,
+  buildAlbumPages,
+  PAGE_PRESETS,
+  STYLE_PRESETS,
+  type PagePreset,
+} from '../../shared/albumLayout.ts';
+import type { Album, Note, Photo } from '../../shared/types.ts';
+import { StoreError } from '../store/store.ts';
+
+const MM = 2.834645669;
+const FONT_DIR = path.resolve(process.env.MEMORY_FONT_DIR || path.join(process.cwd(), 'public', 'fonts'));
+
+interface FontCache {
+  serif: Buffer | null;
+  sans: Buffer | null;
+}
+
+let fontCache: FontCache | null = null;
+
+async function loadFonts(): Promise<FontCache> {
+  if (fontCache) return fontCache;
+  const read = async (name: string): Promise<Buffer | null> => {
+    try {
+      return await readFile(path.join(FONT_DIR, name));
+    } catch {
+      return null;
+    }
+  };
+  fontCache = {
+    serif: (await read('NotoSerifSC-Regular.otf')) ?? (await read('NotoSerifSC-Regular.ttf')),
+    sans: (await read('NotoSansSC-Regular.otf')) ?? (await read('NotoSansSC-Regular.ttf')),
+  };
+  return fontCache;
+}
+
+function wrapText(text: string, font: PDFFont, size: number, maxWidth: number): string[] {
+  const lines: string[] = [];
+  const paragraphs = text.split(/\r?\n/);
+  const headForbidden = /^[，。、；：？！）》」』】…—,.;:?!)\]}]$/;
+
+  for (const paragraph of paragraphs) {
+    const trimmed = paragraph.replace(/\s+$/g, '');
+    if (!trimmed) {
+      lines.push('');
+      continue;
+    }
+    let current = '';
+    const chars = Array.from(trimmed);
+    for (let i = 0; i < chars.length; i += 1) {
+      const ch = chars[i];
+      const candidate = current + ch;
+      if (font.widthOfTextAtSize(candidate, size) > maxWidth && current.length > 0) {
+        if (headForbidden.test(ch)) {
+          current = candidate;
+          continue;
+        }
+        lines.push(current);
+        current = ch === ' ' ? '' : ch;
+      } else {
+        current = candidate;
+      }
+    }
+    if (current) lines.push(current);
+  }
+  return lines;
+}
+
+interface RenderInput {
+  album: Album;
+  photos: Photo[];
+  notes: Note[];
+  includeNotes: boolean;
+  pagePreset: PagePreset;
+  photosDir: string;
+}
+
+export async function renderAlbumPdf(input: RenderInput): Promise<Uint8Array> {
+  const { album, photos, notes, includeNotes, pagePreset, photosDir } = input;
+  const fonts = await loadFonts();
+  const style = STYLE_PRESETS[album.stylePreset];
+
+  if (!fonts.serif && !fonts.sans) {
+    throw new StoreError('FONT_MISSING', '缺少中文字体文件（public/fonts），无法生成 PDF', 500);
+  }
+
+  const doc = await PDFDocument.create();
+  doc.registerFontkit(fontkit);
+
+  const serif = fonts.serif ? await doc.embedFont(fonts.serif, { subset: true }) : null;
+  const sans = fonts.sans ? await doc.embedFont(fonts.sans, { subset: true }) : null;
+  const titleFont = (album.typography.titleFont === 'sans' ? sans ?? serif : serif ?? sans)!;
+  const bodyFont = (album.typography.titleFont === 'sans' ? sans ?? serif : serif ?? sans)!;
+
+  const dims = PAGE_PRESETS[pagePreset];
+  const W = dims.widthMm * MM;
+  const H = dims.heightMm * MM;
+  const pages = buildAlbumPages({ album, photos, notes, includeNotes });
+  const photoById = new Map(photos.map((p) => [p.id, p]));
+  const imageCache = new Map<string, PDFImage>();
+
+  const loadImage = async (photoId: string): Promise<PDFImage | null> => {
+    const cached = imageCache.get(photoId);
+    if (cached) return cached;
+    const photo = photoById.get(photoId);
+    if (!photo) return null;
+    const source = path.join(photosDir, ...photo.thumbs['1600'].split('/'));
+    try {
+      const jpeg = await sharp(source).jpeg({ quality: 82 }).toBuffer();
+      const image = await doc.embedJpg(jpeg);
+      imageCache.set(photoId, image);
+      return image;
+    } catch {
+      return null;
+    }
+  };
+
+  const bodySize = bodyFontMm(album.typography.bodySize) * MM;
+  const ink = hexToRgb(style.ink);
+  const bg = hexToRgb(style.background);
+
+  for (const spec of pages) {
+    const page = doc.addPage([W, H]);
+    page.drawRectangle({ x: 0, y: 0, width: W, height: H, color: rgb(bg.r, bg.g, bg.b) });
+
+    if (spec.kind === 'cover' && spec.title) {
+      const titleSize = Math.min(28 * MM, (W / Math.max(spec.title.length, 1)) * 1.6);
+      const titleLines = wrapText(spec.title, titleFont, titleSize, W * 0.82);
+      let ty = H * (1 - 0.1);
+      for (const line of titleLines) {
+        const width = titleFont.widthOfTextAtSize(line, titleSize);
+        page.drawText(line, {
+          x: (W - width) / 2,
+          y: ty,
+          size: titleSize,
+          font: titleFont,
+          color: rgb(ink.r, ink.g, ink.b),
+        });
+        ty -= titleSize * 1.35;
+      }
+    }
+
+    for (const block of spec.blocks) {
+      const image = await loadImage(block.photoId);
+      if (!image) continue;
+      const boxX = block.x * W;
+      const boxY = H - (block.y + block.h) * H;
+      const boxW = block.w * W;
+      const boxH = block.h * H;
+      const scale = Math.min(boxW / image.width, boxH / image.height);
+      const drawW = image.width * scale;
+      const drawH = image.height * scale;
+      page.drawImage(image, {
+        x: boxX + (boxW - drawW) / 2,
+        y: boxY + (boxH - drawH) / 2,
+        width: drawW,
+        height: drawH,
+      });
+    }
+
+    if (includeNotes) {
+      const texts: string[] = [];
+      if (spec.kind === 'cover' && spec.title) texts.push('');
+      for (const block of spec.blocks) {
+        if (block.noteText?.trim()) texts.push(block.noteText.trim());
+      }
+      let ty = H - spec.captionY * H - bodySize;
+      for (const text of texts.filter(Boolean)) {
+        const lines = wrapText(text, bodyFont, bodySize, W * 0.84);
+        for (const line of lines.slice(0, 6)) {
+          page.drawText(line, {
+            x: W * 0.08,
+            y: ty,
+            size: bodySize,
+            font: bodyFont,
+            color: rgb(ink.r, ink.g, ink.b),
+          });
+          ty -= bodySize * 1.5;
+        }
+        ty -= bodySize * 0.6;
+      }
+    }
+
+    const pageLabel = `${spec.pageNumber}`;
+    const labelSize = 3.2 * MM;
+    const labelWidth = bodyFont.widthOfTextAtSize(pageLabel, labelSize);
+    page.drawText(pageLabel, {
+      x: (W - labelWidth) / 2,
+      y: 6 * MM,
+      size: labelSize,
+      font: bodyFont,
+      color: rgb(ink.r, ink.g, ink.b),
+      opacity: 0.55,
+    });
+  }
+
+  return doc.save();
+}
+
+function hexToRgb(hex: string): { r: number; g: number; b: number } {
+  const clean = hex.replace('#', '');
+  const int = Number.parseInt(clean.length === 3 ? clean.split('').map((c) => c + c).join('') : clean, 16);
+  return {
+    r: ((int >> 16) & 255) / 255,
+    g: ((int >> 8) & 255) / 255,
+    b: (int & 255) / 255,
+  };
+}
+
+export async function writePdfFile(target: string, bytes: Uint8Array): Promise<void> {
+  await writeFile(target, bytes);
+}
+
+export function pdfSuggestedName(title: string, preset: PagePreset): string {
+  const safe = title.replace(/[\\/:*?"<>|]/g, '_').slice(0, 40) || '影集';
+  return `${safe}-${preset}.pdf`;
+}

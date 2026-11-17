@@ -1,0 +1,203 @@
+import { z } from 'zod';
+
+const iso = z.string();
+
+export const photoSchema = z
+  .object({
+    id: z.string(),
+    originalName: z.string(),
+    originalPath: z.string(),
+    thumbPath: z.string(),
+    thumbs: z.object({
+      '240': z.string(),
+      '640': z.string(),
+      '1600': z.string(),
+    }),
+    takenAt: z.string(),
+    takenAtSource: z.enum(['exif', 'fileTime']),
+    importedAt: iso,
+    width: z.number().int().positive(),
+    height: z.number().int().positive(),
+    fileSize: z.number().int().nonnegative(),
+    hash: z.string(),
+    mimeType: z.string(),
+    accentColor: z.string(),
+    deletedAt: iso.nullable().default(null),
+  })
+  .passthrough();
+
+export const photoFileSchema = z.object({
+  version: z.number(),
+  photos: z.array(photoSchema),
+});
+
+export const reminderSchema = z
+  .object({
+    enabled: z.boolean(),
+    month: z.number().int().min(1).max(12),
+    day: z.number().int().min(1).max(31),
+    repeatYearly: z.boolean(),
+  })
+  .passthrough();
+
+export const noteSchema = z
+  .object({
+    id: z.string(),
+    text: z.string(),
+    createdAt: iso,
+    updatedAt: iso,
+    photoIds: z.array(z.string()).default([]),
+    sourceModule: z.enum(['album', 'exhibition', 'wall', 'footprint', 'home', 'drawer']),
+    calendarReminder: reminderSchema.nullable().default(null),
+  })
+  .passthrough();
+
+export const noteFileSchema = z.object({
+  version: z.number(),
+  notes: z.array(noteSchema),
+});
+
+export const locationSchema = z
+  .object({
+    id: z.string(),
+    cityName: z.string(),
+    countryName: z.string(),
+    cityCode: z.string(),
+    lng: z.number(),
+    lat: z.number(),
+    visits: z.array(z.string()),
+    photoIds: z.array(z.string()).default([]),
+    noteIds: z.array(z.string()).default([]),
+    lit: z.boolean(),
+  })
+  .passthrough();
+
+export const locationFileSchema = z.object({
+  version: z.number(),
+  locations: z.array(locationSchema),
+});
+
+export const albumSchema = z
+  .object({
+    id: z.string(),
+    title: z.string(),
+    coverPhotoId: z.string().nullable(),
+    photoIds: z.array(z.string()),
+    stylePreset: z.enum(['editorial', 'gallery', 'diary', 'cinema']),
+    typography: z.object({
+      titleFont: z.enum(['serif', 'sans']),
+      bodyPosition: z.enum(['bottom', 'side', 'top']),
+      bodySize: z.enum(['sm', 'md', 'lg']),
+    }),
+    createdAt: iso,
+    updatedAt: iso,
+    lastExportAt: z.string().nullable().default(null),
+  })
+  .passthrough();
+
+export const albumFileSchema = z.object({
+  version: z.number(),
+  albums: z.array(albumSchema),
+});
+
+export const exhibitionItemSchema = z
+  .object({
+    id: z.string(),
+    photoId: z.string(),
+    frame: z.enum(['wood', 'black', 'none']),
+    x: z.number(),
+    y: z.number(),
+    scale: z.number(),
+    label: z.string().default(''),
+    z: z.number(),
+  })
+  .passthrough();
+
+export const exhibitionSchema = z
+  .object({
+    id: z.string(),
+    name: z.string(),
+    wallPaper: z.string(),
+    updatedAt: iso,
+    items: z.array(exhibitionItemSchema),
+  })
+  .passthrough();
+
+export const exhibitionFileSchema = z.object({
+  version: z.number(),
+  exhibitions: z.array(exhibitionSchema),
+});
+
+export const wallItemSchema = z.discriminatedUnion('type', [
+  z
+    .object({
+      id: z.string(),
+      type: z.literal('note'),
+      noteId: z.string(),
+      paperColor: z.string(),
+      x: z.number(),
+      y: z.number(),
+      scale: z.number(),
+      rotation: z.number(),
+      zIndex: z.number(),
+    })
+    .passthrough(),
+  z
+    .object({
+      id: z.string(),
+      type: z.literal('polaroid'),
+      photoId: z.string(),
+      noteId: z.string().nullable(),
+      caption: z.string(),
+      x: z.number(),
+      y: z.number(),
+      scale: z.number(),
+      rotation: z.number(),
+      zIndex: z.number(),
+    })
+    .passthrough(),
+]);
+
+export const wallSchema = z
+  .object({
+    wallId: z.string(),
+    wallpaper: z.string(),
+    items: z.array(wallItemSchema),
+  })
+  .passthrough();
+
+export const wallFileSchema = z.object({
+  version: z.number(),
+  wall: wallSchema,
+});
+
+export const calendarSchema = z
+  .object({
+    hidden: z.array(
+      z
+        .object({
+          photoId: z.string(),
+          date: z.string(),
+          hiddenAt: iso,
+        })
+        .passthrough(),
+    ),
+  })
+  .passthrough();
+
+export const calendarFileSchema = z.object({ version: z.number() }).and(calendarSchema);
+
+export const appSchema = z
+  .object({
+    schemaVersion: z.number(),
+    appName: z.string(),
+    createdAt: iso,
+    lastOpenedAt: iso,
+    ui: z
+      .object({ lastPostcardShownOn: z.string().nullable() })
+      .passthrough()
+      .default({ lastPostcardShownOn: null }),
+  })
+  .passthrough();
+
+export const SCHEMA_VERSION = 1;

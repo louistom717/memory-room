@@ -1,0 +1,329 @@
+import { mkdir, readdir, rm, stat, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+import { randomUUID } from 'node:crypto';
+import {
+  albumFileSchema,
+  appSchema,
+  calendarFileSchema,
+  exhibitionFileSchema,
+  locationFileSchema,
+  noteFileSchema,
+  photoFileSchema,
+  SCHEMA_VERSION,
+  wallFileSchema,
+} from '../../shared/schemas.ts';
+import type { AppConfig, DataState } from '../../shared/types.ts';
+import { nowIso } from '../../shared/dates.ts';
+import { readJsonFile, writeJsonAtomic } from './atomic.ts';
+import { dataPaths, ensureDirs, type DataPaths } from './paths.ts';
+
+export type StoreKey = keyof DataState;
+
+export interface Alert {
+  level: 'warning' | 'error';
+  message: string;
+}
+
+export class StoreError extends Error {
+  code: string;
+  status: number;
+  constructor(code: string, message: string, status = 400) {
+    super(message);
+    this.code = code;
+    this.status = status;
+  }
+}
+
+function defaultApp(): AppConfig {
+  const now = nowIso();
+  return {
+    schemaVersion: SCHEMA_VERSION,
+    appName: '我的影像室',
+    createdAt: now,
+    lastOpenedAt: now,
+    ui: { lastPostcardShownOn: null },
+  };
+}
+
+export function defaultState(): DataState {
+  return {
+    app: defaultApp(),
+    photos: [],
+    notes: [],
+    locations: [],
+    albums: [],
+    exhibitions: [
+      {
+        id: 'main',
+        name: '一号展厅',
+        wallPaper: 'white',
+        updatedAt: nowIso(),
+        items: [],
+      },
+    ],
+    wall: { wallId: 'main', wallpaper: 'cork', items: [] },
+    calendar: { hidden: [] },
+  };
+}
+
+function serialize(key: StoreKey, state: DataState): unknown {
+  switch (key) {
+    case 'app':
+      return state.app;
+    case 'photos':
+      return { version: SCHEMA_VERSION, photos: state.photos };
+    case 'notes':
+      return { version: SCHEMA_VERSION, notes: state.notes };
+    case 'locations':
+      return { version: SCHEMA_VERSION, locations: state.locations };
+    case 'albums':
+      return { version: SCHEMA_VERSION, albums: state.albums };
+    case 'exhibitions':
+      return { version: SCHEMA_VERSION, exhibitions: state.exhibitions };
+    case 'wall':
+      return { version: SCHEMA_VERSION, wall: state.wall };
+    case 'calendar':
+      return { version: SCHEMA_VERSION, hidden: state.calendar.hidden };
+  }
+}
+
+function fileFor(key: StoreKey, paths: DataPaths): string {
+  switch (key) {
+    case 'app':
+      return paths.app;
+    case 'photos':
+      return paths.photos;
+    case 'notes':
+      return paths.notes;
+    case 'locations':
+      return paths.locations;
+    case 'albums':
+      return paths.albums;
+    case 'exhibitions':
+      return paths.exhibitions;
+    case 'wall':
+      return paths.wall;
+    case 'calendar':
+      return paths.calendar;
+  }
+}
+
+export class Store {
+  readonly paths: DataPaths;
+  state: DataState;
+  readonly alerts: Alert[] = [];
+  private chain: Promise<unknown> = Promise.resolve();
+  private readOnlyReason: string | null = null;
+
+  private constructor(root: string) {
+    this.paths = dataPaths(root);
+    this.state = defaultState();
+  }
+
+  static async open(root: string): Promise<Store> {
+    const store = new Store(root);
+    await ensureDirs(store.paths);
+    await store.load();
+    await store.purgeTrash();
+    return store;
+  }
+
+  get root(): string {
+    return this.paths.root;
+  }
+
+  get readOnly(): boolean {
+    return this.readOnlyReason !== null;
+  }
+
+  get readOnlyMessage(): string | null {
+    return this.readOnlyReason;
+  }
+
+  private collectRecovery(result: { recoveredFromBackup: boolean; error: string | null }): void {
+    if (result.recoveredFromBackup && result.error) {
+      this.alerts.push({ level: 'warning', message: result.error });
+    }
+  }
+
+  private async load(): Promise<void> {
+    const defaults = defaultState();
+    const now = nowIso();
+    this.state.app = { ...defaults.app, lastOpenedAt: now };
+
+    const app = await readJsonFile(this.paths.app, appSchema);
+    if (app.data) {
+      this.state.app = { ...(app.data as AppConfig), lastOpenedAt: now };
+      if (app.recoveredFromBackup && app.error) this.alerts.push({ level: 'warning', message: app.error });
+    } else if (app.error) {
+      await this.failSafe(app.error);
+    } else {
+      await writeJsonAtomic(this.paths.app, this.state.app);
+    }
+
+    const photos = await readJsonFile(this.paths.photos, photoFileSchema);
+    this.collectRecovery(photos);
+    if (photos.data) this.state.photos = photos.data.photos as unknown as DataState['photos'];
+    else if (photos.error) await this.failSafe(photos.error);
+
+    const notes = await readJsonFile(this.paths.notes, noteFileSchema);
+    this.collectRecovery(notes);
+    if (notes.data) this.state.notes = notes.data.notes as unknown as DataState['notes'];
+    else if (notes.error) await this.failSafe(notes.error);
+
+    const locations = await readJsonFile(this.paths.locations, locationFileSchema);
+    this.collectRecovery(locations);
+    if (locations.data) this.state.locations = locations.data.locations as unknown as DataState['locations'];
+    else if (locations.error) await this.failSafe(locations.error);
+
+    const albums = await readJsonFile(this.paths.albums, albumFileSchema);
+    this.collectRecovery(albums);
+    if (albums.data) this.state.albums = albums.data.albums as unknown as DataState['albums'];
+    else if (albums.error) await this.failSafe(albums.error);
+
+    const exhibitions = await readJsonFile(this.paths.exhibitions, exhibitionFileSchema);
+    this.collectRecovery(exhibitions);
+    if (exhibitions.data) {
+      this.state.exhibitions = exhibitions.data.exhibitions as unknown as DataState['exhibitions'];
+    } else if (exhibitions.error) {
+      await this.failSafe(exhibitions.error);
+    }
+
+    const wall = await readJsonFile(this.paths.wall, wallFileSchema);
+    this.collectRecovery(wall);
+    if (wall.data) this.state.wall = wall.data.wall as unknown as DataState['wall'];
+    else if (wall.error) await this.failSafe(wall.error);
+
+    const calendar = await readJsonFile(this.paths.calendar, calendarFileSchema);
+    this.collectRecovery(calendar);
+    if (calendar.data) {
+      this.state.calendar = { hidden: calendar.data.hidden } as unknown as DataState['calendar'];
+    } else if (calendar.error) {
+      await this.failSafe(calendar.error);
+    }
+
+    if (this.state.exhibitions.length === 0) this.state.exhibitions = defaults.exhibitions;
+
+    if (!app.data && !this.readOnly) await writeJsonAtomic(this.paths.app, this.state.app);
+    if (!photos.data && !photos.error) await this.writeKey('photos');
+    if (!notes.data && !notes.error) await this.writeKey('notes');
+    if (!locations.data && !locations.error) await this.writeKey('locations');
+    if (!albums.data && !albums.error) await this.writeKey('albums');
+    if (!exhibitions.data && !exhibitions.error) await this.writeKey('exhibitions');
+    if (!wall.data && !wall.error) await this.writeKey('wall');
+    if (!calendar.data && !calendar.error) await this.writeKey('calendar');
+
+    if (!this.readOnly) await writeJsonAtomic(this.paths.app, this.state.app);
+  }
+
+  private async failSafe(message: string): Promise<void> {
+    this.readOnlyReason = message;
+    this.alerts.push({ level: 'error', message: `${message} 已进入只读安全模式，数据未被清空。` });
+  }
+
+  private async purgeTrash(): Promise<void> {
+    const cutoff = Date.now() - 30 * 86_400_000;
+    let entries: string[] = [];
+    try {
+      entries = await readdir(this.paths.trash);
+    } catch {
+      return;
+    }
+    await Promise.all(
+      entries.map(async (name) => {
+        const target = path.join(this.paths.trash, name);
+        try {
+          const info = await stat(target);
+          if (info.mtimeMs < cutoff) await rm(target, { recursive: true, force: true });
+        } catch {
+          // ignore
+        }
+      }),
+    );
+  }
+
+  private async writeKey(key: StoreKey): Promise<void> {
+    await writeJsonAtomic(fileFor(key, this.paths), serialize(key, this.state));
+  }
+
+  async update(
+    keys: StoreKey[],
+    mutate: (draft: DataState) => void | Promise<void>,
+  ): Promise<void> {
+    if (this.readOnly) {
+      throw new StoreError('DATA_READONLY', this.readOnlyReason ?? '数据目录处于只读安全模式', 503);
+    }
+    const run = async () => {
+      const draft = structuredClone(this.state);
+      await mutate(draft);
+
+      const previous = new Map<StoreKey, string>();
+      for (const key of keys) {
+        const serialized = JSON.stringify(serialize(key, draft), null, 2);
+        previous.set(key, serialized);
+      }
+
+      const written: StoreKey[] = [];
+      try {
+        for (const key of keys) {
+          await writeJsonAtomic(fileFor(key, this.paths), JSON.parse(previous.get(key)!));
+          written.push(key);
+        }
+      } catch (err) {
+        for (const key of written) {
+          const oldValue = JSON.stringify(serialize(key, this.state), null, 2);
+          try {
+            await writeJsonAtomic(fileFor(key, this.paths), JSON.parse(oldValue));
+          } catch {
+            // 回滚失败也保留原始错误
+          }
+        }
+        throw new StoreError('WRITE_FAILED', `写入数据失败：${(err as Error).message}`, 500);
+      }
+
+      for (const key of keys) {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        (this.state as any)[key] = (draft as any)[key];
+      }
+    };
+
+    const p = this.chain.then(run, run);
+    this.chain = p.catch(() => undefined);
+    return p;
+  }
+
+  async setAppName(name: string): Promise<void> {
+    await this.update(['app'], (draft) => {
+      draft.app.appName = name;
+    });
+  }
+
+  async reloadFromDisk(): Promise<void> {
+    this.alerts.length = 0;
+    this.readOnlyReason = null;
+    this.state = defaultState();
+    await ensureDirs(this.paths);
+    await this.load();
+  }
+
+  async markPostcardShown(dateKey: string): Promise<void> {
+    await this.update(['app'], (draft) => {
+      draft.app.ui.lastPostcardShownOn = dateKey;
+    });
+  }
+
+  originalAbs(relative: string): string {
+    return path.join(this.root, ...relative.split('/'));
+  }
+
+  thumbsAbs(relative: string): string {
+    return path.join(this.root, ...relative.split('/'));
+  }
+
+  async allocateTrashDir(): Promise<string> {
+    const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+    const dir = path.join(this.paths.trash, `${stamp}-${randomUUID().slice(0, 6)}`);
+    await mkdir(dir, { recursive: true });
+    return dir;
+  }
+}

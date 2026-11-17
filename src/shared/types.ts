@@ -1,0 +1,212 @@
+export type TakenAtSource = 'exif' | 'fileTime';
+
+export interface Photo {
+  id: string;
+  originalName: string;
+  originalPath: string;
+  thumbPath: string;
+  thumbs: { '240': string; '640': string; '1600': string };
+  takenAt: string;
+  takenAtSource: TakenAtSource;
+  importedAt: string;
+  width: number;
+  height: number;
+  fileSize: number;
+  hash: string;
+  mimeType: string;
+  accentColor: string;
+  deletedAt: string | null;
+}
+
+export interface CalendarReminder {
+  enabled: boolean;
+  month: number;
+  day: number;
+  repeatYearly: boolean;
+}
+
+export type SourceModule = 'album' | 'exhibition' | 'wall' | 'footprint' | 'home' | 'drawer';
+
+export interface Note {
+  id: string;
+  text: string;
+  createdAt: string;
+  updatedAt: string;
+  photoIds: string[];
+  sourceModule: SourceModule;
+  calendarReminder: CalendarReminder | null;
+}
+
+export interface Location {
+  id: string;
+  cityName: string;
+  countryName: string;
+  cityCode: string;
+  lng: number;
+  lat: number;
+  visits: string[];
+  photoIds: string[];
+  noteIds: string[];
+  lit: boolean;
+}
+
+export type AlbumStyle = 'editorial' | 'gallery' | 'diary' | 'cinema';
+export type TitleFont = 'serif' | 'sans';
+export type BodyPosition = 'bottom' | 'side' | 'top';
+export type BodySize = 'sm' | 'md' | 'lg';
+
+export interface AlbumTypography {
+  titleFont: TitleFont;
+  bodyPosition: BodyPosition;
+  bodySize: BodySize;
+}
+
+export interface Album {
+  id: string;
+  title: string;
+  coverPhotoId: string | null;
+  photoIds: string[];
+  stylePreset: AlbumStyle;
+  typography: AlbumTypography;
+  createdAt: string;
+  updatedAt: string;
+  lastExportAt: string | null;
+}
+
+export type FrameStyle = 'wood' | 'black' | 'none';
+
+export interface ExhibitionItem {
+  id: string;
+  photoId: string;
+  frame: FrameStyle;
+  x: number;
+  y: number;
+  scale: number;
+  label: string;
+  z: number;
+}
+
+export interface Exhibition {
+  id: string;
+  name: string;
+  wallPaper: string;
+  updatedAt: string;
+  items: ExhibitionItem[];
+}
+
+export interface WallNoteItem {
+  id: string;
+  type: 'note';
+  noteId: string;
+  paperColor: string;
+  x: number;
+  y: number;
+  scale: number;
+  rotation: number;
+  zIndex: number;
+}
+
+export interface WallPolaroidItem {
+  id: string;
+  type: 'polaroid';
+  photoId: string;
+  noteId: string | null;
+  caption: string;
+  x: number;
+  y: number;
+  scale: number;
+  rotation: number;
+  zIndex: number;
+}
+
+export type WallItem = WallNoteItem | WallPolaroidItem;
+
+export interface Wall {
+  wallId: string;
+  wallpaper: string;
+  items: WallItem[];
+}
+
+export interface CalendarHidden {
+  photoId: string;
+  date: string;
+  hiddenAt: string;
+}
+
+export interface CalendarState {
+  hidden: CalendarHidden[];
+}
+
+export interface AppConfig {
+  schemaVersion: number;
+  appName: string;
+  createdAt: string;
+  lastOpenedAt: string;
+  ui: { lastPostcardShownOn: string | null };
+}
+
+export interface DataState {
+  app: AppConfig;
+  photos: Photo[];
+  notes: Note[];
+  locations: Location[];
+  albums: Album[];
+  exhibitions: Exhibition[];
+  wall: Wall;
+  calendar: CalendarState;
+}
+
+export interface PhotoRef {
+  module: 'album' | 'exhibition' | 'wall' | 'location' | 'note';
+  entityId: string;
+  label: string;
+}
+
+export interface PostcardData {
+  date: string;
+  year: number;
+  photoIds: string[];
+}
+
+export interface ReminderEntry {
+  noteId: string;
+  noteText: string;
+  month: number;
+  day: number;
+  nextDate: string;
+  daysAhead: number;
+}
+
+export interface HomeData {
+  appName: string;
+  recentPhotos: Photo[];
+  recentNotes: Note[];
+  postcard: PostcardData | null;
+  reminders: ReminderEntry[];
+  footprint: { litCount: number; lastCity: string | null };
+  counts: { photos: number; notes: number; albums: number; cities: number };
+}
+
+export interface ImportFailure {
+  name: string;
+  reason: string;
+}
+
+export interface ImportResultItem {
+  name: string;
+  status: 'imported' | 'duplicate' | 'failed';
+  photoId?: string;
+  reason?: string;
+}
+
+export interface ImportJobView {
+  id: string;
+  kind: 'import';
+  status: 'running' | 'done' | 'failed';
+  total: number;
+  done: number;
+  imported: number;
+  duplicates: number;
+  failures: ImportFailure[];
+  error?: string;
+}

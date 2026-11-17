@@ -1,0 +1,238 @@
+import type {
+  Album,
+  AppConfig,
+  Exhibition,
+  HomeData,
+  ImportJobView,
+  Location,
+  Note,
+  Photo,
+  PhotoRef,
+  PostcardData,
+  ReminderEntry,
+  Wall,
+  WallItem,
+} from '../shared/types.ts';
+import type { AlbumPage } from '../shared/albumLayout.ts';
+
+export class ApiError extends Error {
+  code: string;
+  status: number;
+  refs?: PhotoRef[];
+  constructor(message: string, code: string, status: number, refs?: PhotoRef[]) {
+    super(message);
+    this.code = code;
+    this.status = status;
+    this.refs = refs;
+  }
+}
+
+async function request<T>(url: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(url, init);
+  const text = await res.text();
+  let data: unknown = null;
+  if (text) {
+    try {
+      data = JSON.parse(text);
+    } catch {
+      data = text;
+    }
+  }
+  if (!res.ok) {
+    const payload = (data ?? {}) as { error?: { code?: string; message?: string; refs?: PhotoRef[] } };
+    throw new ApiError(
+      payload.error?.message ?? `请求失败（${res.status}）`,
+      payload.error?.code ?? 'HTTP_ERROR',
+      res.status,
+      payload.error?.refs,
+    );
+  }
+  return data as T;
+}
+
+function jsonInit(method: string, body?: unknown): RequestInit {
+  return {
+    method,
+    headers: { 'Content-Type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  };
+}
+
+export interface Bootstrap {
+  app: AppConfig;
+  counts: { photos: number; notes: number; albums: number; cities: number };
+  alerts: { level: 'warning' | 'error'; message: string }[];
+  readOnly: boolean;
+}
+
+export interface PhotoPage {
+  items: Photo[];
+  total: number;
+  offset: number;
+  limit: number;
+  hasMore: boolean;
+}
+
+export interface CalendarMonthDay {
+  date: string;
+  photoIds: string[];
+  photos: Photo[];
+  reminderNoteIds: string[];
+}
+
+export interface CalendarMonth {
+  view: 'month';
+  month: string;
+  days: CalendarMonthDay[];
+  hidden: { photoId: string; date: string; hiddenAt: string }[];
+}
+
+export interface CalendarYear {
+  view: 'year';
+  year: number;
+  months: { month: number; photoCount: number; reminderCount: number }[];
+  hidden: { photoId: string; date: string; hiddenAt: string }[];
+}
+
+export interface AlbumDetail {
+  album: Album;
+  pages: AlbumPage[];
+}
+
+export interface WallPayload {
+  wall: Wall;
+  notes: Note[];
+}
+
+export const api = {
+  bootstrap: () => request<Bootstrap>('/api/bootstrap'),
+  home: () => request<HomeData>('/api/home'),
+  rename: (appName: string) => request<{ app: AppConfig }>('/api/app', jsonInit('PATCH', { appName })),
+
+  photos: (offset = 0, limit = 120) =>
+    request<PhotoPage>(`/api/photos?offset=${offset}&limit=${limit}`),
+  photo: (id: string) => request<Photo>(`/api/photos/${id}`),
+  photoNotes: (id: string) => request<Note[]>(`/api/photos/${id}/notes`),
+  photoRefs: (id: string) => request<{ count: number; refs: PhotoRef[] }>(`/api/photos/${id}/refs`),
+  deletePhoto: (id: string, force = false) =>
+    request<{ ok: true; removed: number; affectedModules: string[] }>(
+      `/api/photos/${id}${force ? '?force=1' : ''}`,
+      { method: 'DELETE' },
+    ),
+
+  importPhotos: async (files: File[]): Promise<ImportJobView> => {
+    const form = new FormData();
+    for (const file of files) form.append('files', file, file.name);
+    const { jobId } = await request<{ jobId: string }>('/api/photos/import', {
+      method: 'POST',
+      body: form,
+    });
+    return pollJob(jobId);
+  },
+  job: (id: string) => request<ImportJobView>(`/api/jobs/${id}`),
+
+  notes: (photoId?: string, limit?: number) => {
+    const params = new URLSearchParams();
+    if (photoId) params.set('photoId', photoId);
+    if (limit) params.set('limit', String(limit));
+    const qs = params.toString();
+    return request<Note[]>(`/api/notes${qs ? `?${qs}` : ''}`);
+  },
+  note: (id: string) => request<Note>(`/api/notes/${id}`),
+  createNote: (input: {
+    text: string;
+    photoIds?: string[];
+    sourceModule?: string;
+    calendarReminder?: { enabled: boolean; month?: number; day?: number };
+  }) => request<Note>('/api/notes', jsonInit('POST', input)),
+  updateNote: (
+    id: string,
+    input: {
+      text?: string;
+      photoIds?: string[];
+      calendarReminder?: { enabled: boolean; month?: number; day?: number } | null;
+    },
+  ) => request<Note>(`/api/notes/${id}`, jsonInit('PATCH', input)),
+  deleteNote: (id: string) => request<{ ok: true }>(`/api/notes/${id}`, { method: 'DELETE' }),
+
+  albums: () => request<Album[]>('/api/albums'),
+  album: (id: string) => request<AlbumDetail>(`/api/albums/${id}`),
+  createAlbum: (input: {
+    title: string;
+    photoIds: string[];
+    coverPhotoId?: string;
+    stylePreset: string;
+    typography: unknown;
+  }) => request<Album>('/api/albums', jsonInit('POST', input)),
+  updateAlbum: (id: string, input: Record<string, unknown>) =>
+    request<Album>(`/api/albums/${id}`, jsonInit('PATCH', input)),
+  deleteAlbum: (id: string) => request<{ ok: true }>(`/api/albums/${id}`, { method: 'DELETE' }),
+  exportAlbum: (id: string, preset: 'a4' | 'square', includeNotes: boolean) =>
+    request<{ fileId: string; fileName: string; downloadUrl: string; bytes: number; preset: string }>(
+      `/api/albums/${id}/export`,
+      jsonInit('POST', { preset, includeNotes }),
+    ),
+
+  exhibition: () => request<Exhibition>('/api/exhibitions/main'),
+  saveExhibition: (input: { items?: unknown[]; name?: string }) =>
+    request<Exhibition>('/api/exhibitions/main', jsonInit('PATCH', input)),
+
+  wall: () => request<WallPayload>('/api/wall'),
+  saveWall: (input: { wallpaper?: string; items: WallItem[] }) =>
+    request<Wall>('/api/wall', jsonInit('PUT', input)),
+
+  calendarMonth: (month: string) => request<CalendarMonth>(`/api/calendar?month=${month}`),
+  calendarYear: (year: number) => request<CalendarYear>(`/api/calendar?year=${year}`),
+  reminders: (limit = 8) => request<ReminderEntry[]>(`/api/calendar/reminders?limit=${limit}`),
+  postcard: () =>
+    request<{ postcard: PostcardData | null; shownOn: string | null; today: string }>(
+      '/api/calendar/postcard',
+    ),
+  markPostcardSeen: () => request<{ ok: true }>('/api/calendar/postcard/seen', { method: 'POST' }),
+  hidePhotoFromCalendar: (photoId: string, date: string) =>
+    request<{ ok: true }>('/api/calendar/hide', jsonInit('POST', { photoId, date })),
+  unhidePhotoFromCalendar: (photoId: string, date: string) =>
+    request<{ ok: true }>(`/api/calendar/hide/${photoId}?date=${date}`, { method: 'DELETE' }),
+
+  locations: () => request<{ locations: Location[]; notes: Note[] }>('/api/locations'),
+  createLocation: (input: {
+    cityName: string;
+    countryName?: string;
+    cityCode?: string;
+    lng: number;
+    lat: number;
+    visit?: string;
+  }) => request<Location>('/api/locations', jsonInit('POST', input)),
+  updateLocation: (id: string, input: Record<string, unknown>) =>
+    request<Location>(`/api/locations/${id}`, jsonInit('PATCH', input)),
+
+  exportBackup: () =>
+    request<{ fileId: string; fileName: string; bytes: number; downloadUrl: string }>(
+      '/api/backup/export',
+      { method: 'POST' },
+    ),
+  restoreBackup: async (file: File) => {
+    const form = new FormData();
+    form.append('backup', file, file.name);
+    return request<{ ok: boolean; restored: string; rollbackDir: string | null; warnings: string[] }>(
+      '/api/backup/restore',
+      { method: 'POST', body: form },
+    );
+  },
+};
+
+async function pollJob(jobId: string): Promise<ImportJobView> {
+  for (;;) {
+    const job = await api.job(jobId);
+    if (job.status !== 'running') return job;
+    await new Promise((r) => setTimeout(r, 400));
+  }
+}
+
+export function thumbUrl(photo: Photo, size: '240' | '640' | '1600' = '640'): string {
+  return `/media/thumb/${photo.id}/${size}`;
+}
+
+export function originalUrl(photo: Photo): string {
+  return `/media/original/${photo.id}`;
+}

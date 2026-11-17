@@ -1,0 +1,848 @@
+import { createReadStream, createWriteStream } from 'node:fs';
+import { mkdir, rename, rm, stat, unlink, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+import { randomUUID } from 'node:crypto';
+import { pipeline } from 'node:stream/promises';
+import type { FastifyInstance, FastifyReply } from 'fastify';
+import type { JobRegistry } from './jobs.ts';
+import type { Store } from './store/store.ts';
+import { StoreError } from './store/store.ts';
+import { importPhotoFile } from './media/images.ts';
+import { collectPhotoRefs, removePhotoReferences } from './media/refs.ts';
+import { renderAlbumPdf, pdfSuggestedName } from './media/pdf.ts';
+import { backupFilePath, exportBackup, restoreBackup } from './backup.ts';
+import { buildPostcard, noteFallbackMonthDay, upcomingReminders } from '../shared/reminders.ts';
+import {
+  dateKeyOf,
+  localDateKeyFromIso,
+  nowIso,
+  todayKey,
+  yearOf,
+} from '../shared/dates.ts';
+import type {
+  Album,
+  AlbumStyle,
+  AlbumTypography,
+  BodyPosition,
+  BodySize,
+  HomeData,
+  Location,
+  Note,
+  Photo,
+  SourceModule,
+  TitleFont,
+  WallItem,
+} from '../shared/types.ts';
+import { buildAlbumPages, PAGE_PRESETS } from '../shared/albumLayout.ts';
+
+export interface RouteContext {
+  store: Store;
+  jobs: JobRegistry;
+}
+
+const SOURCE_MODULES: SourceModule[] = ['album', 'exhibition', 'wall', 'footprint', 'home', 'drawer'];
+const ALBUM_STYLES: AlbumStyle[] = ['editorial', 'gallery', 'diary', 'cinema'];
+const TITLE_FONTS: TitleFont[] = ['serif', 'sans'];
+const BODY_POSITIONS: BodyPosition[] = ['bottom', 'side', 'top'];
+const BODY_SIZES: BodySize[] = ['sm', 'md', 'lg'];
+
+function bad(message: string, code = 'BAD_REQUEST'): never {
+  throw new StoreError(code, message, 400);
+}
+
+function asString(value: unknown, field: string): string {
+  if (typeof value !== 'string') bad(`${field} 必须是字符串`);
+  return value;
+}
+
+function activePhotos(store: Store): Photo[] {
+  return store.state.photos.filter((p) => !p.deletedAt);
+}
+
+function buildHome(store: Store): HomeData {
+  const photos = activePhotos(store);
+  const today = todayKey();
+  const recentPhotos = [...photos]
+    .sort((a, b) => b.importedAt.localeCompare(a.importedAt))
+    .slice(0, 12);
+  const recentNotes = [...store.state.notes]
+    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+    .slice(0, 3);
+  const lit = store.state.locations.filter((l) => l.lit);
+  const lastCity =
+    lit
+      .slice()
+      .sort((a, b) => {
+        const av = a.visits.slice().sort().pop() ?? '';
+        const bv = b.visits.slice().sort().pop() ?? '';
+        return bv.localeCompare(av);
+      })[0]?.cityName ?? null;
+
+  return {
+    appName: store.state.app.appName,
+    recentPhotos,
+    recentNotes,
+    postcard: buildPostcard(photos, today, store.state.calendar.hidden),
+    reminders: upcomingReminders(store.state.notes, today, 3),
+    footprint: { litCount: lit.length, lastCity },
+    counts: {
+      photos: photos.length,
+      notes: store.state.notes.length,
+      albums: store.state.albums.length,
+      cities: lit.length,
+    },
+  };
+}
+
+export async function registerRoutes(app: FastifyInstance, ctx: RouteContext): Promise<void> {
+  const { store, jobs } = ctx;
+  const photosRoot = store.paths.root;
+
+  app.get('/api/health', async () => ({
+    ok: true,
+    dataDir: store.root,
+    readOnly: store.readOnly,
+    schemaVersion: store.state.app.schemaVersion,
+  }));
+
+  app.get('/api/bootstrap', async () => ({
+    app: store.state.app,
+    counts: {
+      photos: activePhotos(store).length,
+      notes: store.state.notes.length,
+      albums: store.state.albums.length,
+      cities: store.state.locations.filter((l) => l.lit).length,
+    },
+    alerts: store.alerts,
+    readOnly: store.readOnly,
+  }));
+
+  app.patch('/api/app', async (req) => {
+    const body = (req.body ?? {}) as { appName?: unknown };
+    if (body.appName !== undefined) {
+      const name = asString(body.appName, 'appName').trim();
+      if (!name || name.length > 40) bad('应用名需为 1～40 个字符');
+      await store.setAppName(name);
+    }
+    return { app: store.state.app };
+  });
+
+  app.get('/api/home', async () => buildHome(store));
+
+  // ---------------- 照片 ----------------
+  app.post('/api/photos/import', async (req, reply) => {
+    if (store.readOnly) throw new StoreError('DATA_READONLY', store.readOnlyMessage ?? '只读模式', 503);
+    const parts = req.files();
+    const tempFiles: { tempPath: string; name: string; mime: string; size: number }[] = [];
+    await mkdir(store.paths.tmp, { recursive: true });
+
+    for await (const part of parts) {
+      if (!part.filename) continue;
+      const safeName = path.basename(part.filename);
+      const tempPath = path.join(store.paths.tmp, `${randomUUID()}${path.extname(safeName)}`);
+      await pipeline(part.file, createWriteStream(tempPath));
+      if (part.file.truncated) {
+        await unlink(tempPath).catch(() => undefined);
+        throw new StoreError('FILE_TOO_LARGE', `文件过大：${safeName}`, 413);
+      }
+      const info = await stat(tempPath);
+      tempFiles.push({ tempPath, name: safeName, mime: part.mimetype, size: info.size });
+    }
+
+    if (tempFiles.length === 0) bad('没有收到文件');
+
+    const job = jobs.create(tempFiles.length);
+    reply.status(202);
+    setImmediate(async () => {
+      const imported: Photo[] = [];
+      for (const file of tempFiles) {
+        try {
+          const outcome = await importPhotoFile(store, file.tempPath, file.name, file.mime, file.size, imported);
+          job.done += 1;
+          if (outcome.status === 'imported' && outcome.photo) {
+            imported.push(outcome.photo);
+            job.imported += 1;
+          } else if (outcome.status === 'duplicate') {
+            job.duplicates += 1;
+          } else {
+            job.failures.push({ name: file.name, reason: outcome.reason ?? '未知原因' });
+          }
+        } catch (err) {
+          job.done += 1;
+          job.failures.push({ name: file.name, reason: (err as Error).message });
+          await unlink(file.tempPath).catch(() => undefined);
+        }
+      }
+      try {
+        if (imported.length > 0) {
+          await store.update(['photos'], (draft) => {
+            draft.photos.push(...imported);
+          });
+        }
+        job.status = 'done';
+      } catch (err) {
+        job.status = 'failed';
+        job.error = (err as Error).message;
+      }
+    });
+
+    return { jobId: job.id };
+  });
+
+  app.get('/api/jobs/:id', async (req) => {
+    const { id } = req.params as { id: string };
+    const job = jobs.get(id);
+    if (!job) throw new StoreError('JOB_NOT_FOUND', '任务不存在或已过期', 404);
+    return job;
+  });
+
+  app.get('/api/photos', async (req) => {
+    const query = req.query as Record<string, string | undefined>;
+    const offset = Math.max(0, Number(query.offset ?? 0) || 0);
+    const limit = Math.min(500, Math.max(1, Number(query.limit ?? 120) || 120));
+    const all = activePhotos(store).sort(
+      (a, b) => b.takenAt.localeCompare(a.takenAt) || b.importedAt.localeCompare(a.importedAt),
+    );
+    const items = all.slice(offset, offset + limit);
+    return { items, total: all.length, offset, limit, hasMore: offset + limit < all.length };
+  });
+
+  app.get('/api/photos/:id', async (req) => {
+    const { id } = req.params as { id: string };
+    const photo = store.state.photos.find((p) => p.id === id);
+    if (!photo) throw new StoreError('PHOTO_NOT_FOUND', '照片不存在', 404);
+    return photo;
+  });
+
+  app.get('/api/photos/:id/notes', async (req) => {
+    const { id } = req.params as { id: string };
+    return store.state.notes
+      .filter((n) => n.photoIds.includes(id))
+      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  });
+
+  app.get('/api/photos/:id/refs', async (req) => {
+    const { id } = req.params as { id: string };
+    if (!store.state.photos.some((p) => p.id === id)) {
+      throw new StoreError('PHOTO_NOT_FOUND', '照片不存在', 404);
+    }
+    const refs = collectPhotoRefs(store.state, id);
+    return { count: refs.length, refs };
+  });
+
+  app.delete('/api/photos/:id', async (req) => {
+    const { id } = req.params as { id: string };
+    const query = req.query as { force?: string };
+    const photo = store.state.photos.find((p) => p.id === id);
+    if (!photo) throw new StoreError('PHOTO_NOT_FOUND', '照片不存在', 404);
+
+    const refs = collectPhotoRefs(store.state, id);
+    if (refs.length > 0 && query.force !== '1') {
+      throw Object.assign(new StoreError('PHOTO_IN_USE', '这张照片仍被引用', 409), { refs });
+    }
+
+    const trashDir = await store.allocateTrashDir();
+    const moved: { from: string; to: string }[] = [];
+    const files = [photo.originalPath, photo.thumbs['240'], photo.thumbs['640'], photo.thumbs['1600']];
+    for (const rel of files) {
+      const from = path.join(photosRoot, ...rel.split('/'));
+      const to = path.join(trashDir, path.basename(rel));
+      try {
+        await rename(from, to);
+        moved.push({ from, to });
+      } catch {
+        // 文件缺失不阻断删除
+      }
+    }
+
+    try {
+      await store.update(
+        ['photos', 'notes', 'albums', 'exhibitions', 'wall', 'locations'],
+        (draft) => {
+          removePhotoReferences(draft, id);
+          draft.photos = draft.photos.filter((p) => p.id !== id);
+        },
+      );
+    } catch (err) {
+      for (const item of moved) {
+        await rename(item.to, item.from).catch(() => undefined);
+      }
+      throw err;
+    }
+
+    return {
+      ok: true,
+      removed: refs.length,
+      affectedModules: [...new Set(refs.map((r) => r.label.split(' · ')[0]))],
+    };
+  });
+
+  app.get('/media/thumb/:id/:size', async (req, reply) => {
+    const { id, size } = req.params as { id: string; size: string };
+    if (!['240', '640', '1600'].includes(size)) bad('缩略图尺寸不支持');
+    const photo = store.state.photos.find((p) => p.id === id);
+    if (!photo) throw new StoreError('PHOTO_NOT_FOUND', '照片不存在', 404);
+    const abs = path.join(photosRoot, ...photo.thumbs[size as '240'].split('/'));
+    return sendImage(reply, abs, 'image/webp');
+  });
+
+  app.get('/media/original/:id', async (req, reply) => {
+    const { id } = req.params as { id: string };
+    const photo = store.state.photos.find((p) => p.id === id);
+    if (!photo) throw new StoreError('PHOTO_NOT_FOUND', '照片不存在', 404);
+    const abs = path.join(photosRoot, ...photo.originalPath.split('/'));
+    return sendImage(reply, abs, photo.mimeType || 'application/octet-stream');
+  });
+
+  // ---------------- 随笔 ----------------
+  app.get('/api/notes', async (req) => {
+    const query = req.query as { photoId?: string; limit?: string };
+    let notes = [...store.state.notes];
+    if (query.photoId) notes = notes.filter((n) => n.photoIds.includes(query.photoId!));
+    notes.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+    const limit = query.limit ? Math.max(1, Number(query.limit)) : notes.length;
+    return notes.slice(0, limit);
+  });
+
+  app.get('/api/notes/:id', async (req) => {
+    const { id } = req.params as { id: string };
+    const note = store.state.notes.find((n) => n.id === id);
+    if (!note) throw new StoreError('NOTE_NOT_FOUND', '随笔不存在', 404);
+    return note;
+  });
+
+  app.post('/api/notes', async (req, reply) => {
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const text = asString(body.text ?? '', 'text');
+    if (!text.trim()) bad('随笔内容不能为空');
+    const photoIds = Array.isArray(body.photoIds) ? body.photoIds.filter((v): v is string => typeof v === 'string') : [];
+    const sourceModule = SOURCE_MODULES.includes(body.sourceModule as SourceModule)
+      ? (body.sourceModule as SourceModule)
+      : 'home';
+    const now = nowIso();
+    const note: Note = {
+      id: randomUUID(),
+      text,
+      createdAt: now,
+      updatedAt: now,
+      photoIds,
+      sourceModule,
+      calendarReminder: null,
+    };
+    const reminderInput = body.calendarReminder as
+      | { enabled?: boolean; month?: number; day?: number; repeatYearly?: boolean }
+      | undefined;
+    if (reminderInput?.enabled) {
+      const fallback = noteFallbackMonthDay(note);
+      note.calendarReminder = {
+        enabled: true,
+        month: reminderInput.month ?? fallback.month,
+        day: reminderInput.day ?? fallback.day,
+        repeatYearly: true,
+      };
+    }
+    await store.update(['notes'], (draft) => {
+      draft.notes.push(note);
+    });
+    reply.status(201);
+    return note;
+  });
+
+  app.patch('/api/notes/:id', async (req) => {
+    const { id } = req.params as { id: string };
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const existing = store.state.notes.find((n) => n.id === id);
+    if (!existing) throw new StoreError('NOTE_NOT_FOUND', '随笔不存在', 404);
+
+    await store.update(['notes'], (draft) => {
+      const note = draft.notes.find((n) => n.id === id)!;
+      if (typeof body.text === 'string') {
+        if (!body.text.trim()) bad('随笔内容不能为空');
+        note.text = body.text;
+      }
+      if (Array.isArray(body.photoIds)) {
+        note.photoIds = body.photoIds.filter((v): v is string => typeof v === 'string');
+      }
+      if (body.calendarReminder !== undefined) {
+        const input = body.calendarReminder as
+          | { enabled?: boolean; month?: number; day?: number; repeatYearly?: boolean }
+          | null;
+        if (!input || input.enabled === false) {
+          note.calendarReminder = null;
+        } else {
+          const fallback = noteFallbackMonthDay(note);
+          note.calendarReminder = {
+            enabled: true,
+            month: input.month ?? note.calendarReminder?.month ?? fallback.month,
+            day: input.day ?? note.calendarReminder?.day ?? fallback.day,
+            repeatYearly: true,
+          };
+        }
+      }
+      note.updatedAt = nowIso();
+    });
+    return store.state.notes.find((n) => n.id === id);
+  });
+
+  app.delete('/api/notes/:id', async (req) => {
+    const { id } = req.params as { id: string };
+    if (!store.state.notes.some((n) => n.id === id)) {
+      throw new StoreError('NOTE_NOT_FOUND', '随笔不存在', 404);
+    }
+    await store.update(['notes', 'wall', 'locations'], (draft) => {
+      draft.notes = draft.notes.filter((n) => n.id !== id);
+      draft.wall.items = draft.wall.items.filter((item) => item.noteId !== id);
+      for (const item of draft.wall.items) {
+        if (item.type === 'polaroid' && item.noteId === id) item.noteId = null;
+      }
+      for (const location of draft.locations) {
+        location.noteIds = location.noteIds.filter((nid) => nid !== id);
+      }
+    });
+    return { ok: true };
+  });
+
+  // ---------------- 影集 ----------------
+  app.get('/api/albums', async () => {
+    return [...store.state.albums].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  });
+
+  app.get('/api/albums/:id', async (req) => {
+    const { id } = req.params as { id: string };
+    const album = store.state.albums.find((a) => a.id === id);
+    if (!album) throw new StoreError('ALBUM_NOT_FOUND', '影集不存在', 404);
+    const pages = buildAlbumPages({
+      album,
+      photos: activePhotos(store),
+      notes: store.state.notes,
+      includeNotes: true,
+    });
+    return { album, pages };
+  });
+
+  app.post('/api/albums', async (req, reply) => {
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const title = asString(body.title ?? '', 'title').trim();
+    if (!title) bad('影集标题不能为空');
+    const photoIds = Array.isArray(body.photoIds)
+      ? body.photoIds.filter((v): v is string => typeof v === 'string')
+      : [];
+    if (photoIds.length === 0) bad('影集至少需要一张照片');
+    const stylePreset = ALBUM_STYLES.includes(body.stylePreset as AlbumStyle)
+      ? (body.stylePreset as AlbumStyle)
+      : 'editorial';
+    const typography = normalizeTypography(body.typography);
+    const now = nowIso();
+    const album: Album = {
+      id: randomUUID(),
+      title,
+      coverPhotoId: typeof body.coverPhotoId === 'string' ? body.coverPhotoId : photoIds[0],
+      photoIds,
+      stylePreset,
+      typography,
+      createdAt: now,
+      updatedAt: now,
+      lastExportAt: null,
+    };
+    await store.update(['albums'], (draft) => {
+      draft.albums.push(album);
+    });
+    reply.status(201);
+    return album;
+  });
+
+  app.patch('/api/albums/:id', async (req) => {
+    const { id } = req.params as { id: string };
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    if (!store.state.albums.some((a) => a.id === id)) {
+      throw new StoreError('ALBUM_NOT_FOUND', '影集不存在', 404);
+    }
+    await store.update(['albums'], (draft) => {
+      const album = draft.albums.find((a) => a.id === id)!;
+      if (typeof body.title === 'string' && body.title.trim()) album.title = body.title.trim();
+      if (Array.isArray(body.photoIds)) {
+        album.photoIds = body.photoIds.filter((v): v is string => typeof v === 'string');
+      }
+      if (typeof body.coverPhotoId === 'string' || body.coverPhotoId === null) {
+        album.coverPhotoId = body.coverPhotoId as string | null;
+      }
+      if (ALBUM_STYLES.includes(body.stylePreset as AlbumStyle)) {
+        album.stylePreset = body.stylePreset as AlbumStyle;
+      }
+      if (body.typography) album.typography = normalizeTypography(body.typography);
+      album.updatedAt = nowIso();
+    });
+    return store.state.albums.find((a) => a.id === id);
+  });
+
+  app.delete('/api/albums/:id', async (req) => {
+    const { id } = req.params as { id: string };
+    if (!store.state.albums.some((a) => a.id === id)) {
+      throw new StoreError('ALBUM_NOT_FOUND', '影集不存在', 404);
+    }
+    await store.update(['albums'], (draft) => {
+      draft.albums = draft.albums.filter((a) => a.id !== id);
+    });
+    return { ok: true };
+  });
+
+  app.post('/api/albums/:id/export', async (req) => {
+    const { id } = req.params as { id: string };
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const preset = body.preset === 'square' ? 'square' : 'a4';
+    const includeNotes = body.includeNotes !== false;
+    const album = store.state.albums.find((a) => a.id === id);
+    if (!album) throw new StoreError('ALBUM_NOT_FOUND', '影集不存在', 404);
+
+    const bytes = await renderAlbumPdf({
+      album,
+      photos: activePhotos(store),
+      notes: store.state.notes,
+      includeNotes,
+      pagePreset: preset,
+      photosDir: store.root,
+    });
+
+    const fileName = `${album.id.slice(0, 8)}-${preset}-${Date.now()}.pdf`;
+    await mkdir(store.paths.exports, { recursive: true });
+    await writeFile(path.join(store.paths.exports, fileName), bytes);
+    await store.update(['albums'], (draft) => {
+      const target = draft.albums.find((a) => a.id === id);
+      if (target) target.lastExportAt = nowIso();
+    });
+
+    return {
+      fileId: fileName,
+      fileName: pdfSuggestedName(album.title, preset),
+      downloadUrl: `/api/exports/${fileName}`,
+      bytes: bytes.length,
+      preset: PAGE_PRESETS[preset].label,
+    };
+  });
+
+  app.get('/api/exports/:file', async (req, reply) => {
+    const { file } = req.params as { file: string };
+    if (!/^[a-zA-Z0-9-]+\.pdf$/.test(file)) bad('文件名不合法');
+    const abs = path.join(store.paths.exports, file);
+    const info = await stat(abs).catch(() => null);
+    if (!info) throw new StoreError('EXPORT_NOT_FOUND', '导出文件不存在', 404);
+    reply.header('Content-Type', 'application/pdf');
+    reply.header('Content-Disposition', `attachment; filename*=UTF-8''${encodeURIComponent(file)}`);
+    return reply.send(createReadStream(abs));
+  });
+
+  // ---------------- 展厅 ----------------
+  app.get('/api/exhibitions/main', async () => store.state.exhibitions[0]);
+
+  app.patch('/api/exhibitions/main', async (req) => {
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    if (body.items !== undefined && !Array.isArray(body.items)) bad('items 必须是数组');
+    await store.update(['exhibitions'], (draft) => {
+      const exhibition = draft.exhibitions[0];
+      if (typeof body.name === 'string' && body.name.trim()) exhibition.name = body.name.trim();
+      if (Array.isArray(body.items)) {
+        exhibition.items = (body.items as Record<string, unknown>[]).map((item) => {
+          const photoId = asString(item.photoId, 'photoId');
+          const x = Number(item.x);
+          const y = Number(item.y);
+          const scale = Number(item.scale);
+          if ([x, y, scale].some((n) => Number.isNaN(n))) bad('展厅作品坐标不合法');
+          return {
+            id: typeof item.id === 'string' ? item.id : randomUUID(),
+            photoId,
+            frame: ['wood', 'black', 'none'].includes(String(item.frame))
+              ? (item.frame as 'wood' | 'black' | 'none')
+              : 'black',
+            x: Math.min(1, Math.max(0, x)),
+            y: Math.min(1, Math.max(0, y)),
+            scale: Math.min(0.8, Math.max(0.04, scale)),
+            label: typeof item.label === 'string' ? item.label : '',
+            z: Number.isFinite(Number(item.z)) ? Number(item.z) : 1,
+          };
+        });
+      }
+      exhibition.updatedAt = nowIso();
+    });
+    return store.state.exhibitions[0];
+  });
+
+  // ---------------- 随心贴 ----------------
+  app.get('/api/wall', async () => ({
+    wall: store.state.wall,
+    notes: store.state.notes,
+  }));
+
+  app.put('/api/wall', async (req) => {
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const items = Array.isArray(body.items) ? (body.items as Record<string, unknown>[]) : null;
+    if (!items) bad('items 必须是数组');
+    await store.update(['wall'], (draft) => {
+      if (typeof body.wallpaper === 'string') draft.wall.wallpaper = body.wallpaper;
+      draft.wall.items = items!.map((item) => normalizeWallItem(item));
+    });
+    return store.state.wall;
+  });
+
+  // ---------------- 日历 ----------------
+  app.get('/api/calendar', async (req) => {
+    const query = req.query as { month?: string; year?: string };
+    const hidden = store.state.calendar.hidden;
+    const hiddenSet = new Set(hidden.map((h) => `${h.photoId}@${h.date}`));
+    const photos = activePhotos(store).filter((p) => !hiddenSet.has(`${p.id}@${dateKeyOf(p.takenAt)}`));
+
+    if (query.year) {
+      const year = Number(query.year);
+      if (!Number.isInteger(year) || year < 1900 || year > 2200) bad('年份不合法');
+      const months = Array.from({ length: 12 }, (_, i) => ({
+        month: i + 1,
+        photoCount: 0,
+        reminderCount: 0,
+      }));
+      for (const photo of photos) {
+        const key = dateKeyOf(photo.takenAt);
+        if (yearOf(key) === year) months[Number(key.slice(5, 7)) - 1].photoCount += 1;
+      }
+      for (const note of store.state.notes) {
+        const r = note.calendarReminder;
+        if (r?.enabled && r.repeatYearly) months[r.month - 1].reminderCount += 1;
+      }
+      return { view: 'year', year, months, hidden };
+    }
+
+    const month = query.month ?? todayKey().slice(0, 7);
+    if (!/^\d{4}-\d{2}$/.test(month)) bad('月份格式应为 YYYY-MM');
+    const days = new Map<string, { photoIds: string[]; reminderNoteIds: string[] }>();
+    const ensure = (key: string) => {
+      if (!days.has(key)) days.set(key, { photoIds: [], reminderNoteIds: [] });
+      return days.get(key)!;
+    };
+    for (const photo of photos) {
+      const key = dateKeyOf(photo.takenAt);
+      if (key.slice(0, 7) === month) ensure(key).photoIds.push(photo.id);
+    }
+    for (const note of store.state.notes) {
+      const reminder = note.calendarReminder;
+      if (reminder?.enabled && reminder.repeatYearly) {
+        const key = `${month.slice(0, 4)}-${String(reminder.month).padStart(2, '0')}-${String(
+          reminder.day,
+        ).padStart(2, '0')}`;
+        if (key.slice(0, 7) === month) ensure(key).reminderNoteIds.push(note.id);
+      }
+      const createdKey = localDateKeyFromIso(note.createdAt);
+      if (createdKey.slice(0, 7) === month) ensure(createdKey);
+    }
+
+    const photoById = new Map(photos.map((p) => [p.id, p]));
+    return {
+      view: 'month',
+      month,
+      days: [...days.entries()]
+        .sort(([a], [b]) => a.localeCompare(b))
+        .map(([date, value]) => ({
+          date,
+          photoIds: value.photoIds,
+          photos: value.photoIds.map((id) => photoById.get(id)!).filter(Boolean),
+          reminderNoteIds: value.reminderNoteIds,
+        })),
+      hidden,
+    };
+  });
+
+  app.get('/api/calendar/reminders', async (req) => {
+    const query = req.query as { limit?: string };
+    const limit = Math.min(20, Math.max(1, Number(query.limit ?? 8) || 8));
+    return upcomingReminders(store.state.notes, todayKey(), limit);
+  });
+
+  app.get('/api/calendar/postcard', async () => ({
+    postcard: buildPostcard(activePhotos(store), todayKey(), store.state.calendar.hidden),
+    shownOn: store.state.app.ui.lastPostcardShownOn,
+    today: todayKey(),
+  }));
+
+  app.post('/api/calendar/postcard/seen', async () => {
+    await store.markPostcardShown(todayKey());
+    return { ok: true };
+  });
+
+  app.post('/api/calendar/hide', async (req) => {
+    const body = (req.body ?? {}) as { photoId?: unknown; date?: unknown };
+    const photoId = asString(body.photoId, 'photoId');
+    const photo = store.state.photos.find((p) => p.id === photoId);
+    if (!photo) throw new StoreError('PHOTO_NOT_FOUND', '照片不存在', 404);
+    const date = typeof body.date === 'string' ? body.date : dateKeyOf(photo.takenAt);
+    await store.update(['calendar'], (draft) => {
+      if (!draft.calendar.hidden.some((h) => h.photoId === photoId && h.date === date)) {
+        draft.calendar.hidden.push({ photoId, date, hiddenAt: nowIso() });
+      }
+    });
+    return { ok: true };
+  });
+
+  app.delete('/api/calendar/hide/:photoId', async (req) => {
+    const { photoId } = req.params as { photoId: string };
+    const query = req.query as { date?: string };
+    await store.update(['calendar'], (draft) => {
+      draft.calendar.hidden = draft.calendar.hidden.filter(
+        (h) => !(h.photoId === photoId && (!query.date || h.date === query.date)),
+      );
+    });
+    return { ok: true };
+  });
+
+  // ---------------- 足迹 ----------------
+  app.get('/api/locations', async () => ({
+    locations: store.state.locations,
+    notes: store.state.notes.filter((n) => n.sourceModule === 'footprint'),
+  }));
+
+  app.post('/api/locations', async (req, reply) => {
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const cityName = asString(body.cityName ?? '', 'cityName').trim();
+    if (!cityName) bad('城市名不能为空');
+    const lng = Number(body.lng);
+    const lat = Number(body.lat);
+    if (!Number.isFinite(lng) || !Number.isFinite(lat)) bad('经纬度不合法');
+    const visit = typeof body.visit === 'string' ? body.visit : todayKey();
+    const cityCode = typeof body.cityCode === 'string' && body.cityCode ? body.cityCode : `custom:${cityName}`;
+
+    const existing = store.state.locations.find((l) => l.cityCode === cityCode);
+    if (existing) {
+      await store.update(['locations'], (draft) => {
+        const target = draft.locations.find((l) => l.cityCode === cityCode)!;
+        target.lit = true;
+        if (!target.visits.includes(visit)) target.visits.push(visit);
+      });
+      reply.status(200);
+      return store.state.locations.find((l) => l.cityCode === cityCode);
+    }
+
+    const location: Location = {
+      id: randomUUID(),
+      cityName,
+      countryName: typeof body.countryName === 'string' ? body.countryName : '中国',
+      cityCode,
+      lng,
+      lat,
+      visits: [visit],
+      photoIds: [],
+      noteIds: [],
+      lit: true,
+    };
+    await store.update(['locations'], (draft) => {
+      draft.locations.push(location);
+    });
+    reply.status(201);
+    return location;
+  });
+
+  app.patch('/api/locations/:id', async (req) => {
+    const { id } = req.params as { id: string };
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    if (!store.state.locations.some((l) => l.id === id)) {
+      throw new StoreError('LOCATION_NOT_FOUND', '城市不存在', 404);
+    }
+    await store.update(['locations'], (draft) => {
+      const location = draft.locations.find((l) => l.id === id)!;
+      if (Array.isArray(body.visits)) {
+        location.visits = body.visits.filter((v): v is string => typeof v === 'string');
+      }
+      if (Array.isArray(body.photoIds)) {
+        location.photoIds = body.photoIds.filter((v): v is string => typeof v === 'string');
+      }
+      if (Array.isArray(body.noteIds)) {
+        location.noteIds = body.noteIds.filter((v): v is string => typeof v === 'string');
+      }
+      if (typeof body.lit === 'boolean') location.lit = body.lit;
+    });
+    return store.state.locations.find((l) => l.id === id);
+  });
+
+  // ---------------- 备份 ----------------
+  app.post('/api/backup/export', async () => {
+    const result = await exportBackup(store);
+    return {
+      fileId: result.fileId,
+      fileName: result.fileName,
+      bytes: result.bytes,
+      downloadUrl: `/api/backup/download/${result.fileId}`,
+    };
+  });
+
+  app.get('/api/backup/download/:file', async (req, reply) => {
+    const { file } = req.params as { file: string };
+    const abs = backupFilePath(file);
+    const info = await stat(abs).catch(() => null);
+    if (!info) throw new StoreError('BACKUP_NOT_FOUND', '备份文件不存在或已过期', 404);
+    const downloadName = `影像记忆备份-${file.replace('.zip', '')}.zip`;
+    reply.header('Content-Type', 'application/zip');
+    reply.header('Content-Disposition', `attachment; filename*=UTF-8''${encodeURIComponent(downloadName)}`);
+    return reply.send(createReadStream(abs));
+  });
+
+  app.post('/api/backup/restore', async (req) => {
+    const file = await req.file();
+    if (!file) bad('请选择备份包');
+    const tmpPath = path.join(store.paths.tmp, `restore-${randomUUID()}.zip`);
+    await mkdir(store.paths.tmp, { recursive: true });
+    await pipeline(file.file, createWriteStream(tmpPath));
+    try {
+      if (file.file.truncated) throw new StoreError('FILE_TOO_LARGE', '备份包过大', 413);
+      return await restoreBackup(store, tmpPath);
+    } finally {
+      await unlink(tmpPath).catch(() => undefined);
+      await rm(tmpPath, { force: true }).catch(() => undefined);
+    }
+  });
+}
+
+function normalizeTypography(input: unknown): AlbumTypography {
+  const value = (input ?? {}) as Record<string, unknown>;
+  return {
+    titleFont: TITLE_FONTS.includes(value.titleFont as TitleFont) ? (value.titleFont as TitleFont) : 'serif',
+    bodyPosition: BODY_POSITIONS.includes(value.bodyPosition as BodyPosition)
+      ? (value.bodyPosition as BodyPosition)
+      : 'bottom',
+    bodySize: BODY_SIZES.includes(value.bodySize as BodySize) ? (value.bodySize as BodySize) : 'md',
+  };
+}
+
+function normalizeWallItem(item: Record<string, unknown>): WallItem {
+  const type = item.type === 'polaroid' ? 'polaroid' : 'note';
+  const x = Number(item.x);
+  const y = Number(item.y);
+  const scale = Number(item.scale);
+  const rotation = Number(item.rotation);
+  if ([x, y, scale].some((n) => Number.isNaN(n))) bad('随心贴物品坐标不合法');
+  const base = {
+    id: typeof item.id === 'string' ? item.id : randomUUID(),
+    x: Math.min(1, Math.max(0, x)),
+    y: Math.min(1, Math.max(0, y)),
+    scale: Math.min(3, Math.max(0.4, scale)),
+    rotation: Number.isFinite(rotation) ? Math.max(-15, Math.min(15, rotation)) : 0,
+    zIndex: Number.isFinite(Number(item.zIndex)) ? Number(item.zIndex) : 1,
+  };
+  if (type === 'polaroid') {
+    return {
+      ...base,
+      type: 'polaroid',
+      photoId: asString(item.photoId, 'photoId'),
+      noteId: typeof item.noteId === 'string' ? item.noteId : null,
+      caption: typeof item.caption === 'string' ? item.caption : '',
+    };
+  }
+  return {
+    ...base,
+    type: 'note',
+    noteId: asString(item.noteId, 'noteId'),
+    paperColor: typeof item.paperColor === 'string' ? item.paperColor : '#f3e7c9',
+  };
+}
+
+async function sendImage(reply: FastifyReply, abs: string, type: string) {
+  const info = await stat(abs).catch(() => null);
+  if (!info) throw new StoreError('FILE_NOT_FOUND', '图片文件缺失', 404);
+  reply.header('Content-Type', type);
+  reply.header('Cache-Control', 'public, max-age=31536000, immutable');
+  return reply.send(createReadStream(abs));
+}
