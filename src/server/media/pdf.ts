@@ -85,17 +85,18 @@ export async function renderAlbumPdf(input: RenderInput): Promise<Uint8Array> {
   const fonts = await loadFonts();
   const style = STYLE_PRESETS[album.stylePreset];
 
-  if (!fonts.serif && !fonts.sans) {
-    throw new StoreError('FONT_MISSING', '缺少中文字体文件（public/fonts），无法生成 PDF', 500);
-  }
-
   const doc = await PDFDocument.create();
   doc.registerFontkit(fontkit);
 
-  const serif = fonts.serif ? await doc.embedFont(fonts.serif, { subset: true }) : null;
-  const sans = fonts.sans ? await doc.embedFont(fonts.sans, { subset: true }) : null;
-  const titleFont = (album.typography.titleFont === 'sans' ? sans ?? serif : serif ?? sans)!;
-  const bodyFont = (album.typography.titleFont === 'sans' ? sans ?? serif : serif ?? sans)!;
+  // fontkit 对 Noto CJK 的 CFF 子集化会抛 RangeError，这里整字体嵌入；
+  // 只嵌入实际使用的一款字体（标题与正文共用），避免无谓的体积翻倍。
+  const chosenFont =
+    album.typography.titleFont === 'sans' ? fonts.sans ?? fonts.serif : fonts.serif ?? fonts.sans;
+  if (!chosenFont) {
+    throw new StoreError('FONT_MISSING', '缺少中文字体文件（public/fonts），无法生成 PDF', 500);
+  }
+  const titleFont = await doc.embedFont(chosenFont, { subset: false });
+  const bodyFont = titleFont;
 
   const dims = PAGE_PRESETS[pagePreset];
   const W = dims.widthMm * MM;
@@ -111,7 +112,10 @@ export async function renderAlbumPdf(input: RenderInput): Promise<Uint8Array> {
     if (!photo) return null;
     const source = path.join(photosDir, ...photo.thumbs['1600'].split('/'));
     try {
-      const jpeg = await sharp(source).jpeg({ quality: 82 }).toBuffer();
+      // 先读成 Buffer 再交给 sharp：直接传文件路径会让 libvips 一直占用文件句柄，
+      // 在 Windows 上会导致删照片/删数据目录时报 EBUSY。
+      const input = await readFile(source);
+      const jpeg = await sharp(input).jpeg({ quality: 82 }).toBuffer();
       const image = await doc.embedJpg(jpeg);
       imageCache.set(photoId, image);
       return image;
