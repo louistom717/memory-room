@@ -57,7 +57,7 @@ export async function exportBackup(store: Store): Promise<BackupResult> {
   const dir = await ensureBackupDir();
   const stamp = new Date().toISOString().replace(/[:.]/g, '-');
   const fileName = `影像记忆备份-${stamp}.zip`;
-  const fileId = `${stamp}-${Math.random().toString(36).slice(2, 8)}.zip`;
+  const fileId = `${Date.now()}-${Math.random().toString(16).slice(2, 10)}.zip`;
   const filePath = path.join(dir, fileId);
 
   await new Promise<void>((resolve, reject) => {

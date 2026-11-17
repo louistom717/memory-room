@@ -60,6 +60,7 @@ function jsonInit(method: string, body?: unknown): RequestInit {
 
 export interface Bootstrap {
   app: AppConfig;
+  dataDir: string;
   counts: { photos: number; notes: number; albums: number; cities: number };
   alerts: { level: 'warning' | 'error'; message: string }[];
   readOnly: boolean;

@@ -107,6 +107,7 @@ export async function registerRoutes(app: FastifyInstance, ctx: RouteContext): P
 
   app.get('/api/bootstrap', async () => ({
     app: store.state.app,
+    dataDir: store.root,
     counts: {
       photos: activePhotos(store).length,
       notes: store.state.notes.length,
