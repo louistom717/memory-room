@@ -74,25 +74,41 @@ export interface PhotoPage {
   hasMore: boolean;
 }
 
+export interface CalendarHiddenEntry {
+  photoId: string;
+  date: string;
+  hiddenAt: string;
+  photo?: Photo | null;
+}
+
 export interface CalendarMonthDay {
   date: string;
   photoIds: string[];
   photos: Photo[];
   reminderNoteIds: string[];
+  notes: Note[];
 }
 
 export interface CalendarMonth {
   view: 'month';
   month: string;
   days: CalendarMonthDay[];
-  hidden: { photoId: string; date: string; hiddenAt: string }[];
+  hidden: CalendarHiddenEntry[];
+}
+
+export interface CalendarYearMonth {
+  month: number;
+  photoCount: number;
+  reminderCount: number;
+  photoDays: number[];
+  reminderDays: number[];
 }
 
 export interface CalendarYear {
   view: 'year';
   year: number;
-  months: { month: number; photoCount: number; reminderCount: number }[];
-  hidden: { photoId: string; date: string; hiddenAt: string }[];
+  months: CalendarYearMonth[];
+  hidden: CalendarHiddenEntry[];
 }
 
 export interface AlbumDetail {

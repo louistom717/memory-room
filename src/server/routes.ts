@@ -637,24 +637,51 @@ export async function registerRoutes(app: FastifyInstance, ctx: RouteContext): P
         month: i + 1,
         photoCount: 0,
         reminderCount: 0,
+        photoDays: [] as number[],
+        reminderDays: [] as number[],
       }));
       for (const photo of photos) {
         const key = dateKeyOf(photo.takenAt);
-        if (yearOf(key) === year) months[Number(key.slice(5, 7)) - 1].photoCount += 1;
+        if (yearOf(key) === year) {
+          const slot = months[Number(key.slice(5, 7)) - 1];
+          slot.photoCount += 1;
+          const day = Number(key.slice(8, 10));
+          if (!slot.photoDays.includes(day)) slot.photoDays.push(day);
+        }
       }
       for (const note of store.state.notes) {
         const r = note.calendarReminder;
-        if (r?.enabled && r.repeatYearly) months[r.month - 1].reminderCount += 1;
+        if (r?.enabled && r.repeatYearly) {
+          const slot = months[r.month - 1];
+          slot.reminderCount += 1;
+          if (!slot.reminderDays.includes(r.day)) slot.reminderDays.push(r.day);
+        }
       }
-      return { view: 'year', year, months, hidden };
+      for (const slot of months) {
+        slot.photoDays.sort((a, b) => a - b);
+        slot.reminderDays.sort((a, b) => a - b);
+      }
+      return {
+        view: 'year',
+        year,
+        months,
+        hidden: hidden.filter((h) => h.date.startsWith(`${year}-`)),
+      };
     }
 
     const month = query.month ?? todayKey().slice(0, 7);
-    if (!/^\d{4}-\d{2}$/.test(month)) bad('月份格式应为 YYYY-MM');
-    const days = new Map<string, { photoIds: string[]; reminderNoteIds: string[] }>();
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) bad('月份格式应为 YYYY-MM');
+    const days = new Map<
+      string,
+      { photoIds: string[]; reminderNoteIds: string[]; notes: Note[] }
+    >();
     const ensure = (key: string) => {
-      if (!days.has(key)) days.set(key, { photoIds: [], reminderNoteIds: [] });
+      if (!days.has(key)) days.set(key, { photoIds: [], reminderNoteIds: [], notes: [] });
       return days.get(key)!;
+    };
+    const addNoteToDay = (key: string, note: Note) => {
+      const slot = ensure(key);
+      if (!slot.notes.some((n) => n.id === note.id)) slot.notes.push(note);
     };
     for (const photo of photos) {
       const key = dateKeyOf(photo.takenAt);
@@ -666,13 +693,17 @@ export async function registerRoutes(app: FastifyInstance, ctx: RouteContext): P
         const key = `${month.slice(0, 4)}-${String(reminder.month).padStart(2, '0')}-${String(
           reminder.day,
         ).padStart(2, '0')}`;
-        if (key.slice(0, 7) === month) ensure(key).reminderNoteIds.push(note.id);
+        if (key.slice(0, 7) === month) {
+          ensure(key).reminderNoteIds.push(note.id);
+          addNoteToDay(key, note);
+        }
       }
       const createdKey = localDateKeyFromIso(note.createdAt);
-      if (createdKey.slice(0, 7) === month) ensure(createdKey);
+      if (createdKey.slice(0, 7) === month) addNoteToDay(createdKey, note);
     }
 
     const photoById = new Map(photos.map((p) => [p.id, p]));
+    const allPhotoById = new Map(activePhotos(store).map((p) => [p.id, p]));
     return {
       view: 'month',
       month,
@@ -683,8 +714,11 @@ export async function registerRoutes(app: FastifyInstance, ctx: RouteContext): P
           photoIds: value.photoIds,
           photos: value.photoIds.map((id) => photoById.get(id)!).filter(Boolean),
           reminderNoteIds: value.reminderNoteIds,
+          notes: value.notes.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)),
         })),
-      hidden,
+      hidden: hidden
+        .filter((h) => h.date.slice(0, 7) === month)
+        .map((h) => ({ ...h, photo: allPhotoById.get(h.photoId) ?? null })),
     };
   });
 
@@ -711,6 +745,7 @@ export async function registerRoutes(app: FastifyInstance, ctx: RouteContext): P
     const photo = store.state.photos.find((p) => p.id === photoId);
     if (!photo) throw new StoreError('PHOTO_NOT_FOUND', '照片不存在', 404);
     const date = typeof body.date === 'string' ? body.date : dateKeyOf(photo.takenAt);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) bad('日期格式应为 YYYY-MM-DD');
     await store.update(['calendar'], (draft) => {
       if (!draft.calendar.hidden.some((h) => h.photoId === photoId && h.date === date)) {
         draft.calendar.hidden.push({ photoId, date, hiddenAt: nowIso() });
@@ -722,6 +757,7 @@ export async function registerRoutes(app: FastifyInstance, ctx: RouteContext): P
   app.delete('/api/calendar/hide/:photoId', async (req) => {
     const { photoId } = req.params as { photoId: string };
     const query = req.query as { date?: string };
+    if (query.date !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(query.date)) bad('日期格式应为 YYYY-MM-DD');
     await store.update(['calendar'], (draft) => {
       draft.calendar.hidden = draft.calendar.hidden.filter(
         (h) => !(h.photoId === photoId && (!query.date || h.date === query.date)),
