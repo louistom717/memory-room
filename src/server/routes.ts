@@ -47,6 +47,7 @@ import {
   clampTilt,
   clampWallPoint,
   clampWallScale,
+  clampWallShape,
   normalizePaperColor,
   normalizeWallpaper,
   WALL_MAX_ITEMS,
@@ -1033,6 +1034,8 @@ function normalizeWallItem(item: Record<string, unknown>): WallItem {
     type: 'note',
     noteId: asString(item.noteId, 'noteId'),
     paperColor: normalizePaperColor(item.paperColor),
+    width: clampWallShape(Number(item.width ?? 1)),
+    height: clampWallShape(Number(item.height ?? 1)),
   };
 }
 

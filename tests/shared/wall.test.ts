@@ -3,15 +3,23 @@ import {
   PAPER_COLORS,
   WALLPAPER_KEYS,
   WALL_MAX_SCALE,
+  WALL_MAX_SHAPE,
+  WALL_MAX_ZOOM,
   WALL_MIN_SCALE,
+  WALL_MIN_SHAPE,
+  WALL_MIN_ZOOM,
   clampTilt,
   clampWallPoint,
   clampWallScale,
+  clampWallShape,
+  clampWallZoom,
   inkForPaper,
   nextWallPlacement,
   normalizePaperColor,
   normalizeWallpaper,
+  resizeWallShape,
   upsertWallNote,
+  zoomWallView,
   zBottom,
   zTop,
 } from '../../src/shared/wall.ts';
@@ -98,5 +106,38 @@ describe('随心贴墙面数学与纸色', () => {
     const again = upsertWallNote(merged, fresh);
     expect(again.map((entry) => entry.id)).toEqual(['fresh', 'old']);
     expect(again.find((entry) => entry.id === 'fresh')?.text).toBe('刚写的内容');
+  });
+
+  it('拖动把手改变便签形状：宽高独立，超出范围被夹住', () => {
+    expect(clampWallShape(Number.NaN)).toBe(1);
+    expect(clampWallShape(0.1)).toBe(WALL_MIN_SHAPE);
+    expect(clampWallShape(9)).toBe(WALL_MAX_SHAPE);
+    expect(clampWallShape(1.555)).toBe(1.56);
+
+    expect(resizeWallShape(1, 1, 0.5, -0.25)).toEqual({ width: 1.5, height: 0.75 });
+    expect(resizeWallShape(1, 1, 10, -10)).toEqual({
+      width: WALL_MAX_SHAPE,
+      height: WALL_MIN_SHAPE,
+    });
+  });
+
+  it('滚轮缩放墙面：倍数被夹住，缩放锚点下的墙面位置保持不动', () => {
+    expect(clampWallZoom(0.1)).toBe(WALL_MIN_ZOOM);
+    expect(clampWallZoom(9)).toBe(WALL_MAX_ZOOM);
+    expect(clampWallZoom(Number.NaN)).toBe(1);
+
+    const start = { zoom: 1, panX: 0, panY: 0 };
+    const focused = zoomWallView(start, 2, 120, 80);
+    expect(focused.zoom).toBe(2);
+    // 锚点 (120, 80) 在缩放前后对应同一个墙面点：世界坐标 = (锚点 - pan) / zoom
+    expect((120 - focused.panX) / focused.zoom).toBeCloseTo(120, 6);
+    expect((80 - focused.panY) / focused.zoom).toBeCloseTo(80, 6);
+
+    const back = zoomWallView(focused, 1, 120, 80);
+    expect(back.zoom).toBe(1);
+    expect(back.panX).toBeCloseTo(0, 6);
+    expect(back.panY).toBeCloseTo(0, 6);
+
+    expect(zoomWallView(start, 99, 0, 0).zoom).toBe(WALL_MAX_ZOOM);
   });
 });

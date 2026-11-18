@@ -11,15 +11,21 @@ import {
   WALLPAPER_KEYS,
   WALL_MAX_SCALE,
   WALL_MIN_SCALE,
+  WALL_NOTE_BASE,
+  WALL_PAN_HOLD_MS,
+  WALL_POLAROID_BASE,
   clampTilt,
   clampWallScale,
   inkForPaper,
   nextWallPlacement,
   normalizeWallpaper,
+  resizeWallShape,
   upsertWallNote,
   zBottom,
   zTop,
+  zoomWallView,
 } from '../../shared/wall.ts';
+import type { WallView } from '../../shared/wall.ts';
 import type { Note, Photo, WallItem } from '../../shared/types.ts';
 import '../styles/wall.css';
 
@@ -44,8 +50,11 @@ export default function WallPage() {
   const [draftReminder, setDraftReminder] = useState(false);
   const [saving, setSaving] = useState(false);
   const [savedAt, setSavedAt] = useState<string | null>(null);
+  const [view, setView] = useState<WallView>({ zoom: 1, panX: 0, panY: 0 });
+  const [panning, setPanning] = useState(false);
 
   const wallRef = useRef<HTMLDivElement>(null);
+  const viewRef = useRef<WallView>(view);
   const itemsRef = useRef<WallItem[]>([]);
   const pendingRef = useRef<{ items: WallItem[]; wallpaper: string } | null>(null);
   const saveTimer = useRef<number | null>(null);
@@ -55,6 +64,27 @@ export default function WallPage() {
   useEffect(() => {
     itemsRef.current = items;
   }, [items]);
+
+  useEffect(() => {
+    viewRef.current = view;
+  }, [view]);
+
+  // 滚轮缩放背景墙。用原生监听以便 preventDefault，页面不会跟着滚。
+  useEffect(() => {
+    const canvas = wallRef.current;
+    if (!canvas) return;
+    const onWheel = (event: WheelEvent) => {
+      event.preventDefault();
+      const rect = canvas.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return;
+      const focusX = event.clientX - rect.left;
+      const focusY = event.clientY - rect.top;
+      const factor = event.deltaY < 0 ? 1.12 : 1 / 1.12;
+      setView((prev) => zoomWallView(prev, prev.zoom * factor, focusX, focusY));
+    };
+    canvas.addEventListener('wheel', onWheel, { passive: false });
+    return () => canvas.removeEventListener('wheel', onWheel);
+  }, []);
 
   useEffect(() => {
     if (!wallQuery.data) return;
@@ -244,6 +274,7 @@ export default function WallPage() {
     setSelectedId(item.id);
     const rect = wallRef.current?.getBoundingClientRect();
     if (!rect || rect.width <= 0 || rect.height <= 0) return;
+    const zoom = viewRef.current.zoom || 1;
     const startX = event.clientX;
     const startY = event.clientY;
     const originX = item.x;
@@ -251,9 +282,9 @@ export default function WallPage() {
     let moved = false;
 
     const onMove = (moveEvent: PointerEvent) => {
-      const dx = (moveEvent.clientX - startX) / rect.width;
-      const dy = (moveEvent.clientY - startY) / rect.height;
-      if (!moved && Math.hypot(dx * rect.width, dy * rect.height) < 3) return;
+      const dx = (moveEvent.clientX - startX) / (rect.width * zoom);
+      const dy = (moveEvent.clientY - startY) / (rect.height * zoom);
+      if (!moved && Math.hypot(dx * rect.width * zoom, dy * rect.height * zoom) < 3) return;
       moved = true;
       setItems((prev) => {
         const next = prev.map((entry) =>
@@ -279,6 +310,88 @@ export default function WallPage() {
     window.addEventListener('pointermove', onMove);
     window.addEventListener('pointerup', onUp);
   };
+
+  // 拖动便签右下角把手改变纸张宽高；缩放后按当前比例换算位移。
+  const beginResize = (event: ReactPointerEvent<HTMLElement>, item: WallItem) => {
+    event.stopPropagation();
+    if (event.button !== 0) return;
+    if (item.type !== 'note') return;
+    setSelectedId(item.id);
+    const zoom = viewRef.current.zoom || 1;
+    const unit = WALL_NOTE_BASE * (item.scale || 1) * zoom;
+    if (unit <= 0) return;
+    const startX = event.clientX;
+    const startY = event.clientY;
+    const originWidth = item.width ?? 1;
+    const originHeight = item.height ?? 1;
+    let moved = false;
+
+    const onMove = (moveEvent: PointerEvent) => {
+      const dx = (moveEvent.clientX - startX) / unit;
+      const dy = (moveEvent.clientY - startY) / unit;
+      if (!moved && Math.hypot(dx * unit, dy * unit) < 3) return;
+      moved = true;
+      const shaped = resizeWallShape(originWidth, originHeight, dx, dy);
+      setItems((prev) => {
+        const next = prev.map((entry) =>
+          entry.id === item.id && entry.type === 'note'
+            ? { ...entry, width: shaped.width, height: shaped.height }
+            : entry,
+        );
+        itemsRef.current = next;
+        return next;
+      });
+    };
+
+    const onUp = () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      if (moved) queueSave({ items: itemsRef.current, wallpaper });
+    };
+
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+  };
+
+  // 长按墙面空白处后拖动，整面墙平移，便签跟着一起走。
+  const beginCanvasPan = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (event.button !== 0) return;
+    if (event.target !== event.currentTarget) return;
+    const startX = event.clientX;
+    const startY = event.clientY;
+    const origin = { ...viewRef.current };
+    let dragging = false;
+    const holdTimer = window.setTimeout(() => {
+      dragging = true;
+      setPanning(true);
+    }, WALL_PAN_HOLD_MS);
+
+    const finish = () => {
+      window.clearTimeout(holdTimer);
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', finish);
+      window.removeEventListener('pointercancel', finish);
+      if (dragging) setPanning(false);
+    };
+
+    const onMove = (moveEvent: PointerEvent) => {
+      if (!dragging) {
+        if (Math.hypot(moveEvent.clientX - startX, moveEvent.clientY - startY) > 6) finish();
+        return;
+      }
+      setView({
+        zoom: origin.zoom,
+        panX: Math.round((origin.panX + moveEvent.clientX - startX) * 100) / 100,
+        panY: Math.round((origin.panY + moveEvent.clientY - startY) * 100) / 100,
+      });
+    };
+
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', finish);
+    window.addEventListener('pointercancel', finish);
+  };
+
+  const resetView = () => setView({ zoom: 1, panX: 0, panY: 0 });
 
   const selected = items.find((item) => item.id === selectedId) ?? null;
   const selectedNote = selected?.type === 'note' ? noteMap.get(selected.noteId) : undefined;
@@ -408,8 +521,9 @@ export default function WallPage() {
 
         <div className="wall-stage">
           <div
-            className={`wall-canvas wallpaper-${wallpaper}`}
+            className={`wall-canvas wallpaper-${wallpaper} ${panning ? 'is-panning' : ''}`}
             ref={wallRef}
+            onPointerDown={beginCanvasPan}
             onClick={(event) => {
               if (event.target === event.currentTarget) setSelectedId(null);
             }}
@@ -421,56 +535,75 @@ export default function WallPage() {
               </div>
             ) : null}
 
-            {[...items]
-              .sort((a, b) => a.zIndex - b.zIndex)
-              .map((item) => {
-                if (item.type === 'note') {
-                  const note = noteMap.get(item.noteId);
-                  const ink = inkForPaper(item.paperColor);
+            <div
+              className="wall-world"
+              style={{
+                transform: `translate(${view.panX}px, ${view.panY}px) scale(${view.zoom})`,
+              }}
+            >
+              {[...items]
+                .sort((a, b) => a.zIndex - b.zIndex)
+                .map((item) => {
+                  if (item.type === 'note') {
+                    const note = noteMap.get(item.noteId);
+                    const ink = inkForPaper(item.paperColor);
+                    return (
+                      <figure
+                        key={item.id}
+                        className={`wall-note ${selectedId === item.id ? 'is-selected' : ''}`}
+                        style={{
+                          left: `${item.x * 100}%`,
+                          top: `${item.y * 100}%`,
+                          width: `${WALL_NOTE_BASE * item.scale * (item.width ?? 1)}px`,
+                          height: `${WALL_NOTE_BASE * item.scale * (item.height ?? 1)}px`,
+                          backgroundColor: item.paperColor,
+                          color: ink,
+                          transform: `translate(-50%, -50%) rotate(${item.rotation}deg)`,
+                          zIndex: item.zIndex,
+                        }}
+                        onPointerDown={(event) => beginDrag(event, item)}
+                      >
+                        <span className="wall-note-text">
+                          {note?.text ?? '这张便签的随笔被删掉了'}
+                        </span>
+                        {note?.calendarReminder?.enabled ? <span className="wall-note-mark">记入日历</span> : null}
+                        <span
+                          className="wall-note-resize"
+                          title="拖动改变便签形状"
+                          onPointerDown={(event) => beginResize(event, item)}
+                        />
+                      </figure>
+                    );
+                  }
+                  const photo = photoMap.get(item.photoId);
                   return (
                     <figure
                       key={item.id}
-                      className={`wall-note ${selectedId === item.id ? 'is-selected' : ''}`}
+                      className={`wall-polaroid ${selectedId === item.id ? 'is-selected' : ''}`}
                       style={{
                         left: `${item.x * 100}%`,
                         top: `${item.y * 100}%`,
-                        width: `${150 * item.scale}px`,
-                        minHeight: `${150 * item.scale}px`,
-                        backgroundColor: item.paperColor,
-                        color: ink,
+                        width: `${WALL_POLAROID_BASE * item.scale}px`,
                         transform: `translate(-50%, -50%) rotate(${item.rotation}deg)`,
                         zIndex: item.zIndex,
                       }}
                       onPointerDown={(event) => beginDrag(event, item)}
                     >
-                      <span className="wall-note-text">
-                        {note?.text ?? '这张便签的随笔被删掉了'}
-                      </span>
-                      {note?.calendarReminder?.enabled ? <span className="wall-note-mark">记入日历</span> : null}
+                      <div className="wall-polaroid-photo">
+                        {photo ? <img src={thumbUrl(photo, '640')} alt={photo.originalName} draggable={false} /> : null}
+                      </div>
+                      <figcaption>{item.caption || (photo ? '写一行字…' : '照片不在了')}</figcaption>
                     </figure>
                   );
-                }
-                const photo = photoMap.get(item.photoId);
-                return (
-                  <figure
-                    key={item.id}
-                    className={`wall-polaroid ${selectedId === item.id ? 'is-selected' : ''}`}
-                    style={{
-                      left: `${item.x * 100}%`,
-                      top: `${item.y * 100}%`,
-                      width: `${158 * item.scale}px`,
-                      transform: `translate(-50%, -50%) rotate(${item.rotation}deg)`,
-                      zIndex: item.zIndex,
-                    }}
-                    onPointerDown={(event) => beginDrag(event, item)}
-                  >
-                    <div className="wall-polaroid-photo">
-                      {photo ? <img src={thumbUrl(photo, '640')} alt={photo.originalName} draggable={false} /> : null}
-                    </div>
-                    <figcaption>{item.caption || (photo ? '写一行字…' : '照片不在了')}</figcaption>
-                  </figure>
-                );
-              })}
+                })}
+            </div>
+
+            <div className="wall-view-tools">
+              <span>{Math.round(view.zoom * 100)}%</span>
+              {view.zoom !== 1 || view.panX !== 0 || view.panY !== 0 ? (
+                <button onClick={resetView}>复位</button>
+              ) : null}
+            </div>
 
             <button
               className="wall-fab"
@@ -605,6 +738,9 @@ export default function WallPage() {
                 </div>
                 <p className="wall-hint">
                   点墙上的便签或拍立得可以改字、换纸色、缩放、倾斜、调层级；拖动就能换位置。
+                </p>
+                <p className="wall-hint">
+                  拖动便签右下角的小把手可以改纸张形状；滚轮缩放墙面，长按空白处拖动整面墙。
                 </p>
                 <p className="wall-hint">换墙纸不会挪动已经贴好的东西。</p>
                 <div className="wall-stat">

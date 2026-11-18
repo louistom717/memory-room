@@ -129,6 +129,9 @@ export interface WallNoteItem {
   scale: number;
   rotation: number;
   zIndex: number;
+  /** 便签纸宽高相对基准尺寸的倍数，拖动右下角改变形状 */
+  width?: number;
+  height?: number;
 }
 
 export interface WallPolaroidItem {

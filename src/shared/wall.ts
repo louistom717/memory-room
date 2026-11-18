@@ -24,6 +24,17 @@ export const WALL_MAX_TILT = 15;
 export const WALL_MAX_ITEMS = 120;
 export const WALL_DEFAULT_SCALE = 1;
 
+/** 便签纸基准边长（px），实际宽高 = 基准 × scale × width/height */
+export const WALL_NOTE_BASE = 150;
+export const WALL_POLAROID_BASE = 158;
+export const WALL_MIN_SHAPE = 0.5;
+export const WALL_MAX_SHAPE = 2.4;
+
+/** 背景墙缩放范围与长按判定时长（毫秒） */
+export const WALL_MIN_ZOOM = 0.6;
+export const WALL_MAX_ZOOM = 2.5;
+export const WALL_PAN_HOLD_MS = 260;
+
 export function normalizeWallpaper(value: unknown): WallpaperKey {
   return WALLPAPER_KEYS.includes(value as WallpaperKey) ? (value as WallpaperKey) : 'cork';
 }
@@ -45,6 +56,46 @@ export function clampTilt(value: number): number {
 export function clampWallPoint(value: number, fallback = 0.5): number {
   const n = Number.isFinite(value) ? value : fallback;
   return Math.round(Math.min(1, Math.max(0, n)) * 10000) / 10000;
+}
+
+/** 便签宽高倍数夹在 50%～240%。 */
+export function clampWallShape(value: number, fallback = 1): number {
+  const n = Number.isFinite(value) ? value : fallback;
+  return Math.round(Math.min(WALL_MAX_SHAPE, Math.max(WALL_MIN_SHAPE, n)) * 100) / 100;
+}
+
+/** 拖动右下角把手时，按起点尺寸加位移得到新的宽高倍数。 */
+export function resizeWallShape(
+  width: number,
+  height: number,
+  dx: number,
+  dy: number,
+): { width: number; height: number } {
+  return { width: clampWallShape(width + dx), height: clampWallShape(height + dy) };
+}
+
+/** 背景墙视图：缩放倍数与平移像素。 */
+export interface WallView {
+  zoom: number;
+  panX: number;
+  panY: number;
+}
+
+export function clampWallZoom(value: number, fallback = 1): number {
+  const n = Number.isFinite(value) ? value : fallback;
+  return Math.round(Math.min(WALL_MAX_ZOOM, Math.max(WALL_MIN_ZOOM, n)) * 1000) / 1000;
+}
+
+/** 以光标为锚点缩放墙面：锚点下的墙面位置保持不动。 */
+export function zoomWallView(view: WallView, nextZoom: number, focusX: number, focusY: number): WallView {
+  const current = clampWallZoom(view.zoom);
+  const zoom = clampWallZoom(nextZoom, current);
+  const ratio = zoom / current;
+  return {
+    zoom,
+    panX: Math.round((focusX - (focusX - view.panX) * ratio) * 100) / 100,
+    panY: Math.round((focusY - (focusY - view.panY) * ratio) * 100) / 100,
+  };
 }
 
 /** 轻微的、可复现的随机倾斜：同样数量的物品得到同样的角度，便于测试与重绘稳定。 */
