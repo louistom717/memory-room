@@ -181,6 +181,18 @@ describe('布展：拖拽相框边框调整形状', () => {
     expect(top.y + top.h).toBeCloseTo(0.6, 6);
   });
 
+  it('展签默认在画框正下方居中，拖动后使用保存的位置', () => {
+    const plain = item({ id: 'a', x: 0.4, y: 0.3, scale: 0.3 });
+    const box = itemDisplayBox(plain, 4 / 3);
+    const defaultPoint = labelPoint(plain, 4 / 3);
+    expect(defaultPoint.x).toBeCloseTo(0.4, 6);
+    // 展签坐标按墙面坐标保留 4 位小数
+    expect(defaultPoint.y).toBeCloseTo(0.3 + box.height / 2 + 0.015, 3);
+
+    const moved = labelPoint({ ...plain, labelX: 0.72, labelY: 0.61 }, 4 / 3);
+    expect(moved).toEqual({ x: 0.72, y: 0.61 });
+  });
+
   it('角点同时改宽高，且不会拖出墙面或缩到不可见', () => {
     const box = { x: 0.5, y: 0.5, w: 0.3, h: 0.3 };
     const corner = resizeItemBox(box, 'se', 0.5, 0.5);

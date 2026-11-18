@@ -135,6 +135,45 @@ describe('多展厅与多面展墙', () => {
     expect(reloaded.json().walls[0].items[0]).toMatchObject({ w: 1, h: 0.04 });
   });
 
+  it('保存拖拽后的展签位置与字号，越界值被夹回墙面', async () => {
+    const detail = await server.app.inject({ method: 'GET', url: `/api/exhibitions/${hallId}` });
+    const firstWallId = detail.json().walls[0].id;
+
+    const saved = await server.app.inject({
+      method: 'PATCH',
+      url: `/api/exhibitions/${hallId}/walls/${firstWallId}`,
+      payload: {
+        items: [
+          {
+            ...work('label-1', photoB.id),
+            label: '2024 年夏，青岛',
+            labelX: 0.36,
+            labelY: 0.72,
+            labelSize: 18,
+          },
+        ],
+      },
+    });
+    expect(saved.statusCode).toBe(200);
+    expect(saved.json().walls[0].items[0]).toMatchObject({
+      labelX: 0.36,
+      labelY: 0.72,
+      labelSize: 18,
+    });
+
+    const clamped = await server.app.inject({
+      method: 'PATCH',
+      url: `/api/exhibitions/${hallId}/walls/${firstWallId}`,
+      payload: {
+        items: [{ ...work('label-2', photoB.id), label: '太靠外', labelX: -2, labelY: 9, labelSize: 99 }],
+      },
+    });
+    expect(clamped.json().walls[0].items[0]).toMatchObject({ labelX: 0, labelY: 1, labelSize: 32 });
+
+    const reloaded = await server.app.inject({ method: 'GET', url: `/api/exhibitions/${hallId}` });
+    expect(reloaded.json().walls[0].items[0]).toMatchObject({ labelX: 0, labelY: 1, labelSize: 32 });
+  });
+
   it('拒绝不存在的展厅与展墙', async () => {
     expect((await server.app.inject({ method: 'GET', url: '/api/exhibitions/nope' })).statusCode).toBe(404);
     const missingWall = await server.app.inject({

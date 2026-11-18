@@ -13,6 +13,7 @@ import {
   FRAME_STYLES,
   ITEM_MAX_SCALE,
   ITEM_MIN_SCALE,
+  clampCoordinate,
   clampScale,
   clickedInsideWork,
   coverItemOfHall,
@@ -86,7 +87,6 @@ function WorkView({
           <span className="ex-work-missing">照片已取下</span>
         )}
       </div>
-      {item.label ? <figcaption>{item.label}</figcaption> : null}
       {selected ? <span className="ex-work-grip" aria-hidden="true" /> : null}
       {selected && onResizeStart
         ? RESIZE_DIRS.map((dir) => (
@@ -477,6 +477,41 @@ export default function ExhibitionPage() {
     window.addEventListener('pointerup', onUp);
   };
 
+  /** 展签可以在墙面上自由拖动，位置以墙面相对坐标保存。 */
+  const beginLabelDrag = (event: ReactPointerEvent<HTMLElement>, item: ExhibitionItem) => {
+    if (mode !== 'edit') return;
+    event.preventDefault();
+    event.stopPropagation();
+    const rect = wallRef.current?.getBoundingClientRect();
+    if (!rect || rect.width <= 0 || rect.height <= 0) return;
+    const photo = photoMap.get(item.photoId);
+    const aspect = photo && photo.width > 0 && photo.height > 0 ? photo.width / photo.height : 4 / 3;
+    const origin = labelPoint(item, aspect);
+    const startX = event.clientX;
+    const startY = event.clientY;
+    let moved = false;
+    setSelectedId(item.id);
+
+    const onMove = (moveEvent: PointerEvent) => {
+      if (!moved && Math.hypot(moveEvent.clientX - startX, moveEvent.clientY - startY) < 3) return;
+      moved = true;
+      const x = clampCoordinate(origin.x + (moveEvent.clientX - startX) / rect.width);
+      const y = clampCoordinate(origin.y + (moveEvent.clientY - startY) / rect.height);
+      setItems((prev) => {
+        const list = prev.map((entry) => (entry.id === item.id ? { ...entry, labelX: x, labelY: y } : entry));
+        itemsRef.current = list;
+        return list;
+      });
+    };
+    const onUp = () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      if (moved) queueSave(itemsRef.current);
+    };
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+  };
+
   const onWallClick = (event: ReactMouseEvent<HTMLDivElement>) => {
     if (mode !== 'edit') return;
     if (pendingPhotoId) {
@@ -549,6 +584,29 @@ export default function ExhibitionPage() {
           />
         ))
       )}
+      {items
+        .filter((item) => item.label.trim())
+        .map((item) => {
+          const photo = photoMap.get(item.photoId);
+          const aspect = photo && photo.width > 0 && photo.height > 0 ? photo.width / photo.height : 4 / 3;
+          const pos = labelPoint(item, aspect);
+          return (
+            <div
+              key={`label-${item.id}`}
+              className={`ex-label ${mode === 'edit' ? 'is-editable' : ''}`}
+              style={{
+                left: `${pos.x * 100}%`,
+                top: `${pos.y * 100}%`,
+                fontSize: `${item.labelSize ?? 13}px`,
+                zIndex: item.z + 20,
+              }}
+              onPointerDown={(event) => beginLabelDrag(event, item)}
+              onClick={(event) => event.stopPropagation()}
+            >
+              {item.label}
+            </div>
+          );
+        })}
       <div className="ex-wall-light" aria-hidden="true" />
     </div>
   );
@@ -788,7 +846,7 @@ export default function ExhibitionPage() {
                     <p className="ex-hint">
                       {items.length === 0
                         ? '从下面的照片条拖一张到墙上，或点选照片再点墙面。'
-                        : '拖动作品调整位置；点选后可换框、改大小、写展签。'}
+                        : '拖动作品调整位置；选中后拖边框改形状，展签可以直接拖到想放的位置。'}
                     </p>
                   )}
                   {selected && selectedPhoto ? (
@@ -840,6 +898,19 @@ export default function ExhibitionPage() {
                           maxLength={80}
                           placeholder="例如：2024 年夏，青岛"
                           onChange={(event) => updateSelected({ label: event.target.value })}
+                        />
+                      </div>
+                      <div className="ex-field">
+                        <span className="ex-field-label">
+                          展签字号 <em>{selected.labelSize ?? 13}px</em>
+                        </span>
+                        <input
+                          type="range"
+                          min={10}
+                          max={24}
+                          step={1}
+                          value={selected.labelSize ?? 13}
+                          onChange={(event) => updateSelected({ labelSize: Number(event.target.value) })}
                         />
                       </div>
                       <div className="ex-inspector-actions">

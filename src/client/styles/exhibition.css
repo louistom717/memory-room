@@ -345,6 +345,37 @@
 .ex-handle.dir-se { bottom: -6px; right: -6px; cursor: nwse-resize; }
 .ex-handle.dir-sw { bottom: -6px; left: -6px; cursor: nesw-resize; }
 
+.ex-label {
+  position: absolute;
+  transform: translateX(-50%);
+  max-width: 46%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 2px 5px;
+  border-radius: 3px;
+  font-family: var(--serif);
+  line-height: 1.4;
+  color: rgba(28, 28, 28, 0.68);
+  background: rgba(255, 255, 255, 0.45);
+  user-select: none;
+  pointer-events: none;
+}
+
+.ex-label.is-editable {
+  cursor: grab;
+  pointer-events: auto;
+  outline: 1px dashed transparent;
+  transition: outline-color 160ms var(--ease), background 160ms var(--ease);
+}
+
+.ex-label.is-editable:hover,
+.ex-label.is-editable:active {
+  cursor: grabbing;
+  outline-color: rgba(42, 109, 244, 0.6);
+  background: rgba(255, 255, 255, 0.85);
+}
+
 .ex-work figcaption {
   position: absolute;
   left: 50%;

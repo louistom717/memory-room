@@ -19,6 +19,34 @@ describe('布展模式不裁切照片', () => {
   });
 });
 
+describe('布展模式：展签可拖拽、字号可调', () => {
+  const page = readFileSync(new URL('../../src/client/pages/ExhibitionPage.tsx', import.meta.url), 'utf8');
+
+  it('展签从画框里拆出来，按墙面坐标单独定位', () => {
+    expect(page).not.toContain('<figcaption>');
+    expect(page).toContain('labelPoint(item, aspect)');
+    expect(page).toContain("className={`ex-label ${mode === 'edit' ? 'is-editable' : ''}`}");
+  });
+
+  it('展签拖动写回 labelX/labelY，松手自动保存', () => {
+    const fn = page.slice(page.indexOf('const beginLabelDrag ='), page.indexOf('const onWallClick ='));
+    expect(fn).toContain('labelX: x, labelY: y');
+    expect(fn).toContain('queueSave(itemsRef.current)');
+    expect(fn).toContain('clampCoordinate(origin.x + (moveEvent.clientX - startX) / rect.width)');
+  });
+
+  it('右侧栏提供展签字号拖动条', () => {
+    expect(page).toContain('展签字号');
+    expect(page).toContain('updateSelected({ labelSize: Number(event.target.value) })');
+  });
+
+  it('展签在布展模式可拖，参观模式不拦截点击', () => {
+    expect(rule('.ex-label')).toMatch(/pointer-events:\s*none/);
+    expect(rule('.ex-label.is-editable')).toMatch(/pointer-events:\s*auto/);
+    expect(rule('.ex-label.is-editable')).toMatch(/cursor:\s*grab/);
+  });
+});
+
 describe('布展模式：拖拽相框边框调整形状', () => {
   const page = readFileSync(new URL('../../src/client/pages/ExhibitionPage.tsx', import.meta.url), 'utf8');
 
