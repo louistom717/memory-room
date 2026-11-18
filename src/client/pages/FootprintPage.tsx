@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { geoMercator, geoNaturalEarth1, geoPath, type GeoPath, type GeoProjection } from 'd3-geo';
+import { geoMercator, geoPath, type GeoPath, type GeoProjection } from 'd3-geo';
 import { feature } from 'topojson-client';
 import type { Feature, FeatureCollection, Geometry } from 'geojson';
 import type { GeometryCollection, Topology } from 'topojson-specification';
@@ -9,7 +9,7 @@ import { useApp } from '../state.ts';
 import { excerpt, formatDateCN } from '../lib/format.ts';
 import { localDateKeyFromIso, todayKey } from '../../shared/dates.ts';
 import { cityByCode, isCityRecord, searchCities, type CityRecord } from '../../shared/cities.ts';
-import { chinaProvinceStroke } from '../../shared/footprintMap.ts';
+import { chinaProvinceStroke, createChinaProjection, createWorldProjection } from '../../shared/footprintMap.ts';
 import type { Location } from '../../shared/types.ts';
 import '../styles/footprint.css';
 
@@ -168,22 +168,7 @@ export default function FootprintPage() {
 
     const cacheKey = `${mode}-${w.toFixed(1)}x${h.toFixed(1)}`;
     if (!geoCacheRef.current || geoCacheRef.current.key !== cacheKey) {
-      const projection =
-        mode === 'world'
-          ? geoNaturalEarth1().fitExtent(
-              [
-                [20, 20],
-                [w - 20, h - 20],
-              ],
-              { type: 'Sphere' } as unknown as Feature<Geometry>,
-            )
-          : geoMercator().fitExtent(
-              [
-                [30, 30],
-                [w - 30, h - 30],
-              ],
-              currentAssets.china,
-            );
+      const projection = mode === 'world' ? createWorldProjection(w, h) : createChinaProjection(w, h);
       geoCacheRef.current = { key: cacheKey, projection, path: geoPath(projection, ctx) };
     }
     const { projection, path } = geoCacheRef.current;

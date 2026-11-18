@@ -20,3 +20,11 @@ describe('中国地图省界画在雾层之上', () => {
     expect(alpha).toBeLessThan(0.93);
   });
 });
+
+describe('足迹地图位置', () => {
+  it('世界地图用太平洋居中投影，中国地图按官方主图范围取景', () => {
+    expect(source).toMatch(/createWorldProjection\(w, h\)/);
+    expect(source).toMatch(/createChinaProjection\(w, h\)/);
+    expect(source).not.toMatch(/geoNaturalEarth1\s*\(\)/);
+  });
+});

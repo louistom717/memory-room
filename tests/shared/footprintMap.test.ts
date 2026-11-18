@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { CHINA_PROVINCE_STROKE, chinaProvinceStroke } from '../../src/shared/footprintMap.ts';
+import {
+  CHINA_MAIN_BOUNDS,
+  CHINA_PROVINCE_STROKE,
+  WORLD_ROTATION,
+  chinaProvinceStroke,
+  createChinaProjection,
+  createWorldProjection,
+} from '../../src/shared/footprintMap.ts';
 
 function alphaOf(color: string): number {
   const match = color.match(/rgba\([^)]*,\s*([0-9.]+)\)/);
@@ -20,5 +27,53 @@ describe('中国地图省界薄雾', () => {
     expect(chinaProvinceStroke(0.2).lineWidth).toBeCloseTo(1.1);
     expect(chinaProvinceStroke(Number.NaN).lineWidth).toBeCloseTo(0.7);
     expect(chinaProvinceStroke(-3).lineWidth).toBeCloseTo(0.7);
+  });
+});
+
+describe('足迹地图位置', () => {
+  it('世界地图以太平洋为中心：180° 经线居中，亚洲在左、美洲在右', () => {
+    const width = 1000;
+    const height = 500;
+    const world = createWorldProjection(width, height);
+    const center = world([180, 0]);
+    expect(center).not.toBeNull();
+    expect(center?.[0]).toBeCloseTo(width / 2, 0);
+    expect(center?.[1]).toBeCloseTo(height / 2, 0);
+
+    const asia = world([100, 0]);
+    const america = world([-120, 0]);
+    expect(asia?.[0]).toBeLessThan(center?.[0] ?? 0);
+    expect(america?.[0]).toBeGreaterThan(center?.[0] ?? 0);
+    expect(WORLD_ROTATION).toEqual([-180, 0]);
+  });
+
+  it('中国地图按官方主图范围取景：海南与台湾都在主图内，主图上下缘就是 54°N 与 18°N', () => {
+    const width = 1000;
+    const height = 640;
+    const china = createChinaProjection(width, height);
+    expect(CHINA_MAIN_BOUNDS).toEqual({ west: 73, east: 135, south: 18, north: 54 });
+
+    const beijing = china([116.4, 39.9]);
+    const hainan = china([109.7, 19.2]);
+    const taiwan = china([121.0, 23.7]);
+    for (const point of [beijing, hainan, taiwan]) {
+      expect(point).not.toBeNull();
+      expect(point?.[0]).toBeGreaterThanOrEqual(0);
+      expect(point?.[0]).toBeLessThanOrEqual(width);
+      expect(point?.[1]).toBeGreaterThanOrEqual(0);
+      expect(point?.[1]).toBeLessThanOrEqual(height);
+    }
+
+    // 主图上下留白一致：官方范围的北缘贴着上边距，南缘贴着下边距
+    const northWest = china([73, CHINA_MAIN_BOUNDS.north]);
+    const southWest = china([73, CHINA_MAIN_BOUNDS.south]);
+    expect(northWest?.[1]).toBeCloseTo(30, 0);
+    expect(southWest?.[1]).toBeCloseTo(height - 30, 0);
+
+    // 东西居中，经度越大越靠右
+    const west = china([73, 30]);
+    const east = china([135, 30]);
+    expect((west?.[0] ?? 0) + (east?.[0] ?? 0)).toBeCloseTo(width, 0);
+    expect(east?.[0] ?? 0).toBeGreaterThan(west?.[0] ?? 0);
   });
 });

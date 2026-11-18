@@ -1,5 +1,24 @@
+import { geoMercator, geoNaturalEarth1, type GeoProjection } from 'd3-geo';
+import type { Feature, Geometry } from 'geojson';
+
 /**
- * 足迹地图的绘制参数。
+ * 世界地图以太平洋为中心：把 180° 经线放到画面正中，
+ * 亚洲在左、美洲在右，不再以本初子午线（大西洋）为中心。
+ */
+export const WORLD_ROTATION: [number, number] = [-180, 0];
+
+/**
+ * 中国官方标准地图的主图范围：73°E–135°E、18°N–54°N。
+ * 南海诸岛另用右下角小图呈现，主图不再被最南端的岛礁拉长。
+ */
+export const CHINA_MAIN_BOUNDS = {
+  west: 73,
+  east: 135,
+  south: 18,
+  north: 54,
+} as const;
+
+/**
  * 中国地图的省份分界线要画在雾层之上：细、半透明，朦胧可见但不抢城市点位。
  */
 export const CHINA_PROVINCE_STROKE = {
@@ -8,6 +27,42 @@ export const CHINA_PROVINCE_STROKE = {
   maxWidth: 1.1,
   baseWidth: 0.7,
 } as const;
+
+const RAD = Math.PI / 180;
+
+function mercatorY(lat: number): number {
+  return Math.log(Math.tan(Math.PI / 4 + (lat * RAD) / 2));
+}
+
+/** 世界地图：自然地球投影 + 太平洋居中。 */
+export function createWorldProjection(width: number, height: number): GeoProjection {
+  return geoNaturalEarth1()
+    .rotate(WORLD_ROTATION)
+    .fitExtent(
+      [
+        [20, 20],
+        [Math.max(21, width - 20), Math.max(21, height - 20)],
+      ],
+      { type: 'Sphere' } as unknown as Feature<Geometry>,
+    );
+}
+
+/**
+ * 中国地图：墨卡托投影，按官方主图范围精确取景。
+ * 不直接 fitExtent 一个矩形——墨卡托下经纬矩形的边是弯的，
+ * 手动按经度跨度与墨卡托纬度跨度取比例，才能让 54°N / 18°N 正好贴住上下边距。
+ */
+export function createChinaProjection(width: number, height: number): GeoProjection {
+  const lonSpan = (CHINA_MAIN_BOUNDS.east - CHINA_MAIN_BOUNDS.west) * RAD;
+  const yNorth = mercatorY(CHINA_MAIN_BOUNDS.north);
+  const ySouth = mercatorY(CHINA_MAIN_BOUNDS.south);
+  const scale = Math.min((width - 60) / lonSpan, (height - 60) / (yNorth - ySouth));
+  const centerLon = ((CHINA_MAIN_BOUNDS.west + CHINA_MAIN_BOUNDS.east) / 2) * RAD;
+  const centerY = (yNorth + ySouth) / 2;
+  return geoMercator()
+    .scale(scale)
+    .translate([width / 2 - scale * centerLon, height / 2 + scale * centerY]);
+}
 
 /** 按当前缩放换算省界线宽：放大后线不加粗，保持薄雾质感。 */
 export function chinaProvinceStroke(scale: number): { color: string; lineWidth: number } {
