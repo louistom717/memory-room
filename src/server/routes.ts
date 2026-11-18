@@ -26,6 +26,7 @@ import type {
   BodyPosition,
   BodySize,
   Exhibition,
+  ExhibitionItem,
   HomeData,
   Location,
   Note,
@@ -41,6 +42,7 @@ import {
   HALL_MAX_COUNT,
   HALL_MAX_WALLS,
   ITEM_MAX_COUNT,
+  ITEM_MIN_SIZE,
   normalizeFrame,
 } from '../shared/exhibition.ts';
 import {
@@ -77,6 +79,14 @@ function activePhotos(store: Store): Photo[] {
   return store.state.photos.filter((p) => !p.deletedAt);
 }
 
+/** 可选数值字段：缺省或非法时返回 undefined，避免把 NaN 写进数据文件。 */
+function optionalNumber(value: unknown, min: number, max: number): number | undefined {
+  if (value === undefined || value === null || value === '') return undefined;
+  const n = Number(value);
+  if (!Number.isFinite(n)) return undefined;
+  return Math.round(Math.min(max, Math.max(min, n)) * 10000) / 10000;
+}
+
 /** 校验并校正一面墙的作品列表；照片必须仍然存在。 */
 function parseExhibitionItems(items: Record<string, unknown>[], photos: Photo[]) {
   if (items.length > ITEM_MAX_COUNT) bad(`一面墙最多挂 ${ITEM_MAX_COUNT} 件作品`);
@@ -88,7 +98,7 @@ function parseExhibitionItems(items: Record<string, unknown>[], photos: Photo[])
     const y = Number(item.y);
     const scale = Number(item.scale);
     if ([x, y, scale].some((n) => Number.isNaN(n))) bad('展厅作品坐标不合法');
-    return {
+    const parsed: ExhibitionItem = {
       id: typeof item.id === 'string' && item.id ? item.id : randomUUID(),
       photoId,
       frame: normalizeFrame(item.frame),
@@ -98,6 +108,20 @@ function parseExhibitionItems(items: Record<string, unknown>[], photos: Photo[])
       label: typeof item.label === 'string' ? item.label.slice(0, 80) : '',
       z: Number.isFinite(Number(item.z)) ? Number(item.z) : 1,
     };
+    // 用户拖拽调整过的相框宽高与展签位置
+    const w = optionalNumber(item.w, ITEM_MIN_SIZE, 1);
+    const h = optionalNumber(item.h, ITEM_MIN_SIZE, 1);
+    if (w !== undefined && h !== undefined) {
+      parsed.w = w;
+      parsed.h = h;
+    }
+    const labelX = optionalNumber(item.labelX, 0, 1);
+    const labelY = optionalNumber(item.labelY, 0, 1);
+    const labelSize = optionalNumber(item.labelSize, 8, 32);
+    if (labelX !== undefined) parsed.labelX = labelX;
+    if (labelY !== undefined) parsed.labelY = labelY;
+    if (labelSize !== undefined) parsed.labelSize = labelSize;
+    return parsed;
   });
 }
 

@@ -104,6 +104,13 @@ export interface ExhibitionItem {
   scale: number;
   label: string;
   z: number;
+  /** 拖拽相框边框后自定义的宽高（墙面相对值）；缺省时按 scale 与照片比例换算 */
+  w?: number;
+  h?: number;
+  /** 展签相对墙面的位置与字号；缺省时摆在画框正下方 */
+  labelX?: number;
+  labelY?: number;
+  labelSize?: number;
 }
 
 export interface ExhibitionWall {

@@ -17,6 +17,10 @@ export const ITEM_MIN_SCALE = 0.06;
 export const ITEM_MAX_SCALE = 0.6;
 export const ITEM_MAX_COUNT = 40;
 export const DEFAULT_SCALE = 0.22;
+/** 墙面固定 16:9，作品按照片比例换算成宽高，避免竖图被墙裁掉下半截。 */
+export const WALL_ASPECT = 16 / 9;
+export const WALL_MAX_HEIGHT = 0.86;
+export const ITEM_MIN_SIZE = 0.04;
 
 export function normalizeFrame(value: unknown): FrameStyle {
   return value === 'wood' || value === 'black' || value === 'none' ? value : 'black';
@@ -38,6 +42,67 @@ export interface WallRect {
   top: number;
   width: number;
   height: number;
+}
+
+/** 按照片比例把作品宽度换算成墙面上的高宽（均相对墙面）。 */
+export function displayBox(scale: number, aspect: number): { width: number; height: number } {
+  const safeAspect = Number.isFinite(aspect) && aspect > 0 ? aspect : 4 / 3;
+  const height = scale / safeAspect / WALL_ASPECT;
+  if (height <= WALL_MAX_HEIGHT) return { width: scale, height };
+  return { width: scale * (WALL_MAX_HEIGHT / height), height: WALL_MAX_HEIGHT };
+}
+
+/** 作品在墙面上的实际框：用户拖过边框就按存下来的宽高，否则根据 scale 与照片比例换算。 */
+export function itemDisplayBox(
+  item: Pick<ExhibitionItem, 'scale' | 'w' | 'h'>,
+  aspect: number,
+): { width: number; height: number } {
+  if (typeof item.w === 'number' && typeof item.h === 'number' && item.w > 0 && item.h > 0) {
+    return { width: Math.min(1, item.w), height: Math.min(1, item.h) };
+  }
+  return displayBox(item.scale, aspect);
+}
+
+export interface ItemBox {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+export type ResizeDir = 'n' | 's' | 'e' | 'w' | 'ne' | 'nw' | 'se' | 'sw';
+
+const round4 = (value: number) => Math.round(value * 10000) / 10000;
+
+/**
+ * 拖拽相框某条边/角改变宽高：北/西边移动时左上角跟着走，南/东边只改尺寸。
+ * 宽高不小于 min，也不越出墙面。
+ */
+export function resizeItemBox(box: ItemBox, dir: ResizeDir, dx: number, dy: number, min = ITEM_MIN_SIZE): ItemBox {
+  let { x, y, w, h } = box;
+  if (dir.includes('e')) w = Math.min(Math.max(box.w + dx, min), 1 - box.x);
+  if (dir.includes('s')) h = Math.min(Math.max(box.h + dy, min), 1 - box.y);
+  if (dir.includes('w')) {
+    w = Math.min(Math.max(box.w - dx, min), box.x + box.w);
+    x = box.x + box.w - w;
+  }
+  if (dir.includes('n')) {
+    h = Math.min(Math.max(box.h - dy, min), box.y + box.h);
+    y = box.y + box.h - h;
+  }
+  return { x: round4(x), y: round4(y), w: round4(w), h: round4(h) };
+}
+
+/** 展签默认摆在画框正下方居中；拖动过后使用存下来的位置。 */
+export function labelPoint(
+  item: Pick<ExhibitionItem, 'x' | 'y' | 'scale' | 'w' | 'h' | 'labelX' | 'labelY'>,
+  aspect: number,
+): { x: number; y: number } {
+  const box = itemDisplayBox(item, aspect);
+  return {
+    x: typeof item.labelX === 'number' ? item.labelX : clampCoordinate(item.x),
+    y: typeof item.labelY === 'number' ? item.labelY : clampCoordinate(item.y + box.height / 2 + 0.015),
+  };
 }
 
 /** 指针位置换算成墙面相对坐标（用于拖入照片与拖动作品）。 */

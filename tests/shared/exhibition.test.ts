@@ -9,9 +9,12 @@ import {
   ITEM_MAX_SCALE,
   ITEM_MIN_SCALE,
   itemCountOfHall,
+  itemDisplayBox,
+  labelPoint,
   nextPlacement,
   normalizeExhibition,
   normalizeFrame,
+  resizeItemBox,
   sortForDisplay,
   topZ,
   wallPointFromClient,
@@ -146,5 +149,48 @@ describe('多展厅数据', () => {
     expect(hall.walls[0].items).toEqual([]);
     expect(itemCountOfHall(hall)).toBe(0);
     expect(coverItemOfHall(hall)).toBeUndefined();
+  });
+});
+
+describe('布展：拖拽相框边框调整形状', () => {
+  it('没有自定义宽高时按照片比例换算，有自定义宽高时直接采用', () => {
+    const plain = item({ id: 'a', scale: 0.3 });
+    expect(itemDisplayBox(plain, 4 / 3).width).toBeCloseTo(0.3, 6);
+    const shaped = item({ id: 'b', scale: 0.3, w: 0.42, h: 0.18 });
+    expect(itemDisplayBox(shaped, 4 / 3)).toEqual({ width: 0.42, height: 0.18 });
+  });
+
+  it('拖右边只改宽，拖下边只改高，相框可以变成任意形状', () => {
+    const box = { x: 0.2, y: 0.2, w: 0.3, h: 0.2 };
+    const wider = resizeItemBox(box, 'e', 0.1, 0.1);
+    expect(wider).toEqual({ x: 0.2, y: 0.2, w: 0.4, h: 0.2 });
+    const taller = resizeItemBox(box, 's', 0.1, 0.12);
+    expect(taller.w).toBeCloseTo(0.3, 6);
+    expect(taller.h).toBeCloseTo(0.32, 6);
+  });
+
+  it('拖左边/上边时左上角跟着移动，右下角保持不动', () => {
+    const box = { x: 0.2, y: 0.2, w: 0.4, h: 0.4 };
+    const left = resizeItemBox(box, 'w', -0.1, 0);
+    expect(left.x).toBeCloseTo(0.1, 6);
+    expect(left.w).toBeCloseTo(0.5, 6);
+    expect(left.x + left.w).toBeCloseTo(0.6, 6);
+    const top = resizeItemBox(box, 'n', 0, -0.1);
+    expect(top.y).toBeCloseTo(0.1, 6);
+    expect(top.h).toBeCloseTo(0.5, 6);
+    expect(top.y + top.h).toBeCloseTo(0.6, 6);
+  });
+
+  it('角点同时改宽高，且不会拖出墙面或缩到不可见', () => {
+    const box = { x: 0.5, y: 0.5, w: 0.3, h: 0.3 };
+    const corner = resizeItemBox(box, 'se', 0.5, 0.5);
+    expect(corner.w).toBeCloseTo(0.5, 6);
+    expect(corner.h).toBeCloseTo(0.5, 6);
+    const tiny = resizeItemBox(box, 'se', -5, -5, 0.04);
+    expect(tiny.w).toBeCloseTo(0.04, 6);
+    expect(tiny.h).toBeCloseTo(0.04, 6);
+    const edge = resizeItemBox({ x: 0.8, y: 0.8, w: 0.1, h: 0.1 }, 'nw', 5, 5);
+    expect(edge.x).toBeGreaterThanOrEqual(0);
+    expect(edge.y).toBeGreaterThanOrEqual(0);
   });
 });

@@ -110,6 +110,31 @@ describe('多展厅与多面展墙', () => {
     expect(walls[1].items).toHaveLength(0);
   });
 
+  it('保存用户拖拽相框后的自定义宽高，并把越界尺寸夹回墙面', async () => {
+    const detail = await server.app.inject({ method: 'GET', url: `/api/exhibitions/${hallId}` });
+    const firstWallId = detail.json().walls[0].id;
+
+    const shaped = await server.app.inject({
+      method: 'PATCH',
+      url: `/api/exhibitions/${hallId}/walls/${firstWallId}`,
+      payload: { items: [{ ...work('shape-1', photoB.id), w: 0.42, h: 0.16 }] },
+    });
+    expect(shaped.statusCode).toBe(200);
+    expect(shaped.json().walls[0].items[0]).toMatchObject({ id: 'shape-1', w: 0.42, h: 0.16 });
+
+    const clamped = await server.app.inject({
+      method: 'PATCH',
+      url: `/api/exhibitions/${hallId}/walls/${firstWallId}`,
+      payload: { items: [{ ...work('shape-2', photoB.id), w: 5, h: 0.001 }] },
+    });
+    expect(clamped.statusCode).toBe(200);
+    expect(clamped.json().walls[0].items[0].w).toBe(1);
+    expect(clamped.json().walls[0].items[0].h).toBe(0.04);
+
+    const reloaded = await server.app.inject({ method: 'GET', url: `/api/exhibitions/${hallId}` });
+    expect(reloaded.json().walls[0].items[0]).toMatchObject({ w: 1, h: 0.04 });
+  });
+
   it('拒绝不存在的展厅与展墙', async () => {
     expect((await server.app.inject({ method: 'GET', url: '/api/exhibitions/nope' })).statusCode).toBe(404);
     const missingWall = await server.app.inject({

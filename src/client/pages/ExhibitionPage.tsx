@@ -16,27 +16,24 @@ import {
   clampScale,
   clickedInsideWork,
   coverItemOfHall,
+  displayBox,
   itemCountOfHall,
+  itemDisplayBox,
+  labelPoint,
   nextPlacement,
+  resizeItemBox,
   sortForDisplay,
   topZ,
   wallPointFromClient,
 } from '../../shared/exhibition.ts';
+import type { ItemBox, ResizeDir } from '../../shared/exhibition.ts';
 import type { Exhibition, ExhibitionItem, FrameStyle, Photo } from '../../shared/types.ts';
 import '../styles/exhibition.css';
 
 type Mode = 'card' | 'edit' | 'visit';
 
 const SCALE_STEP = 0.02;
-/** 墙面固定 16:9，作品按照片比例换算成宽高，避免竖图被墙裁掉下半截。 */
-const WALL_ASPECT = 16 / 9;
-const WALL_MAX_HEIGHT = 0.86;
-
-function displayBox(scale: number, aspect: number): { width: number; height: number } {
-  const height = scale / aspect / WALL_ASPECT;
-  if (height <= WALL_MAX_HEIGHT) return { width: scale, height };
-  return { width: scale * (WALL_MAX_HEIGHT / height), height: WALL_MAX_HEIGHT };
-}
+const RESIZE_DIRS: ResizeDir[] = ['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw'];
 
 function frameBorder(frame: FrameStyle, scale: number): number {
   if (frame === 'none') return 0;
@@ -50,6 +47,7 @@ function WorkView({
   selected,
   interactive,
   onPointerDown,
+  onResizeStart,
   onOpen,
 }: {
   item: ExhibitionItem;
@@ -57,11 +55,12 @@ function WorkView({
   selected: boolean;
   interactive: boolean;
   onPointerDown?: (event: ReactPointerEvent<HTMLElement>) => void;
+  onResizeStart?: (event: ReactPointerEvent<HTMLElement>, dir: ResizeDir) => void;
   onOpen?: () => void;
 }) {
   const aspect = photo && photo.width > 0 && photo.height > 0 ? photo.width / photo.height : 4 / 3;
   const border = frameBorder(item.frame, item.scale);
-  const box = displayBox(item.scale, aspect);
+  const box = itemDisplayBox(item, aspect);
   return (
     <figure
       className={`ex-work frame-${item.frame} ${selected ? 'is-selected' : ''} ${interactive ? 'is-interactive' : ''}`}
@@ -89,6 +88,19 @@ function WorkView({
       </div>
       {item.label ? <figcaption>{item.label}</figcaption> : null}
       {selected ? <span className="ex-work-grip" aria-hidden="true" /> : null}
+      {selected && onResizeStart
+        ? RESIZE_DIRS.map((dir) => (
+            <span
+              key={dir}
+              className={`ex-handle dir-${dir}`}
+              aria-hidden="true"
+              onPointerDown={(event) => {
+                event.stopPropagation();
+                onResizeStart(event, dir);
+              }}
+            />
+          ))
+        : null}
     </figure>
   );
 }
@@ -415,6 +427,56 @@ export default function ExhibitionPage() {
     window.addEventListener('pointerup', onUp);
   };
 
+  /** 拖拽相框的边/角，改变作品宽高（可改变相框形状）。 */
+  const beginResize = (event: ReactPointerEvent<HTMLElement>, item: ExhibitionItem, dir: ResizeDir) => {
+    if (mode !== 'edit') return;
+    event.preventDefault();
+    event.stopPropagation();
+    const rect = wallRef.current?.getBoundingClientRect();
+    if (!rect || rect.width <= 0 || rect.height <= 0) return;
+    const photo = photoMap.get(item.photoId);
+    const aspect = photo && photo.width > 0 && photo.height > 0 ? photo.width / photo.height : 4 / 3;
+    const size = itemDisplayBox(item, aspect);
+    // 作品的 x/y 是中心点，换成左上角参与边框拖拽计算
+    const origin: ItemBox = {
+      x: item.x - size.width / 2,
+      y: item.y - size.height / 2,
+      w: size.width,
+      h: size.height,
+    };
+    const startX = event.clientX;
+    const startY = event.clientY;
+    setSelectedId(item.id);
+
+    const onMove = (moveEvent: PointerEvent) => {
+      const dx = (moveEvent.clientX - startX) / rect.width;
+      const dy = (moveEvent.clientY - startY) / rect.height;
+      const next = resizeItemBox(origin, dir, dx, dy);
+      setItems((prev) => {
+        const list = prev.map((entry) =>
+          entry.id === item.id
+            ? {
+                ...entry,
+                x: next.x + next.w / 2,
+                y: next.y + next.h / 2,
+                w: next.w,
+                h: next.h,
+              }
+            : entry,
+        );
+        itemsRef.current = list;
+        return list;
+      });
+    };
+    const onUp = () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      queueSave(itemsRef.current);
+    };
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+  };
+
   const onWallClick = (event: ReactMouseEvent<HTMLDivElement>) => {
     if (mode !== 'edit') return;
     if (pendingPhotoId) {
@@ -478,6 +540,11 @@ export default function ExhibitionPage() {
             selected={item.id === selectedId && mode === 'edit'}
             interactive={interactive}
             onPointerDown={(event) => beginDrag(event, item)}
+            onResizeStart={
+              interactive && mode === 'edit'
+                ? (event, dir) => beginResize(event, item, dir)
+                : undefined
+            }
             onOpen={visiting ? () => setSpotlightId(item.id) : undefined}
           />
         ))
@@ -495,7 +562,7 @@ export default function ExhibitionPage() {
           sortForDisplay(items).map((item) => {
             const photo = photoMap.get(item.photoId);
             const aspect = photo && photo.width > 0 && photo.height > 0 ? photo.width / photo.height : 4 / 3;
-            const box = displayBox(item.scale, aspect);
+            const box = itemDisplayBox(item, aspect);
             return (
               <span
                 key={item.id}
@@ -755,7 +822,14 @@ export default function ExhibitionPage() {
                           max={Math.round(ITEM_MAX_SCALE * 100)}
                           step={Math.round(SCALE_STEP * 100)}
                           value={Math.round(selected.scale * 100)}
-                          onChange={(event) => updateSelected({ scale: clampScale(Number(event.target.value) / 100) })}
+                          onChange={(event) =>
+                            updateSelected({
+                              scale: clampScale(Number(event.target.value) / 100),
+                              // 手动拖过边框后改回按比例缩放，避免两个尺寸来源打架
+                              w: undefined,
+                              h: undefined,
+                            })
+                          }
                         />
                       </div>
                       <div className="ex-field">

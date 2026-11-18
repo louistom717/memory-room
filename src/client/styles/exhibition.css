@@ -302,6 +302,49 @@
   pointer-events: none;
 }
 
+/* 选中作品后，八条边/角都是可拖拽的相框调整点 */
+.ex-handle {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  border: 1.5px solid #2a6df4;
+  border-radius: 2px;
+  background: #fff;
+  z-index: 5;
+}
+
+.ex-handle.dir-n,
+.ex-handle.dir-s {
+  left: 50%;
+  transform: translateX(-50%);
+  cursor: ns-resize;
+}
+
+.ex-handle.dir-e,
+.ex-handle.dir-w {
+  top: 50%;
+  transform: translateY(-50%);
+  cursor: ew-resize;
+}
+
+.ex-handle.dir-n { top: -5px; cursor: ns-resize; }
+.ex-handle.dir-s { bottom: -5px; cursor: ns-resize; }
+.ex-handle.dir-e { right: -5px; cursor: ew-resize; }
+.ex-handle.dir-w { left: -5px; cursor: ew-resize; }
+
+.ex-handle.dir-ne,
+.ex-handle.dir-nw,
+.ex-handle.dir-se,
+.ex-handle.dir-sw {
+  width: 12px;
+  height: 12px;
+}
+
+.ex-handle.dir-ne { top: -6px; right: -6px; cursor: nesw-resize; }
+.ex-handle.dir-nw { top: -6px; left: -6px; cursor: nwse-resize; }
+.ex-handle.dir-se { bottom: -6px; right: -6px; cursor: nwse-resize; }
+.ex-handle.dir-sw { bottom: -6px; left: -6px; cursor: nesw-resize; }
+
 .ex-work figcaption {
   position: absolute;
   left: 50%;
