@@ -131,7 +131,17 @@ export interface Exhibition {
   wallPaper: string;
   updatedAt: string;
   walls: ExhibitionWall[];
+  /** 空间形态预设；旧数据缺省时按通用标准展厅处理 */
+  space?: ExhibitionSpace;
+  /** 墙面 / 地面 / 天光贴图槽位（照片 id） */
+  textures?: {
+    wall?: string;
+    floor?: string;
+    sky?: string;
+  };
 }
+
+export type ExhibitionSpace = 'standard' | 'preface' | 'skylight' | 'corner' | 'corridor';
 
 export interface WallNoteItem {
   id: string;

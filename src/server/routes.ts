@@ -37,6 +37,7 @@ import type {
 } from '../shared/types.ts';
 import { buildAlbumPages, normalizeAlbumLayout, normalizePageRatio, PAGE_PRESETS } from '../shared/albumLayout.ts';
 import { normalizeCoverPreset } from '../shared/coverPresets.ts';
+import { normalizeExhibitionSpace, normalizeSpaceTextures } from '../shared/exhibitionSpace.ts';
 import {
   clampCoordinate,
   clampScale,
@@ -659,6 +660,8 @@ export async function registerRoutes(app: FastifyInstance, ctx: RouteContext): P
       name,
       wallPaper: 'white',
       updatedAt: nowIso(),
+      space: normalizeExhibitionSpace(body.space),
+      textures: normalizeSpaceTextures(body.textures),
       walls: [{ id: `${id}-wall-1`, name: '墙面 1', items: [] }],
     };
     await store.update(['exhibitions'], (draft) => {
@@ -678,6 +681,8 @@ export async function registerRoutes(app: FastifyInstance, ctx: RouteContext): P
       const hall = draft.exhibitions.find((entry) => entry.id === hallId);
       if (!hall) return;
       if (typeof body.name === 'string' && body.name.trim()) hall.name = body.name.trim().slice(0, 24);
+      if ('space' in body) hall.space = normalizeExhibitionSpace(body.space);
+      if ('textures' in body) hall.textures = normalizeSpaceTextures(body.textures);
       hall.updatedAt = nowIso();
     });
     return store.state.exhibitions.find((entry) => entry.id === hallId);

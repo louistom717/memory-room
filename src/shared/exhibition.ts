@@ -1,4 +1,5 @@
 import type { Exhibition, ExhibitionItem, ExhibitionWall, FrameStyle } from './types.ts';
+import { normalizeExhibitionSpace, normalizeSpaceTextures } from './exhibitionSpace.ts';
 
 /** 一间展厅最多几面墙；展厅总数不宜无限增长。 */
 export const HALL_MAX_WALLS = 12;
@@ -175,6 +176,8 @@ export function normalizeExhibition(
   input: Pick<Exhibition, 'id' | 'name' | 'wallPaper' | 'updatedAt'> & {
     walls?: ExhibitionWall[];
     items?: ExhibitionItem[];
+    space?: unknown;
+    textures?: unknown;
   },
 ): Exhibition {
   const walls =
@@ -196,6 +199,8 @@ export function normalizeExhibition(
     name: input.name,
     wallPaper: input.wallPaper,
     updatedAt: input.updatedAt,
+    space: normalizeExhibitionSpace(input.space),
+    textures: normalizeSpaceTextures(input.textures),
     walls,
   };
 }

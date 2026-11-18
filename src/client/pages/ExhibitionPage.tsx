@@ -30,7 +30,13 @@ import {
   wallPointFromClient,
 } from '../../shared/exhibition.ts';
 import type { ItemBox, ResizeDir } from '../../shared/exhibition.ts';
-import type { Exhibition, ExhibitionItem, FrameStyle, Photo } from '../../shared/types.ts';
+import {
+  EXHIBITION_SPACES,
+  EXHIBITION_SPACE_IDS,
+  normalizeExhibitionSpace,
+  spaceCssVars,
+} from '../../shared/exhibitionSpace.ts';
+import type { Exhibition, ExhibitionItem, ExhibitionSpace, FrameStyle, Photo } from '../../shared/types.ts';
 import '../styles/exhibition.css';
 
 type Mode = 'card' | 'edit' | 'visit';
@@ -42,6 +48,65 @@ function frameBorder(frame: FrameStyle, scale: number): number {
   if (frame === 'none') return 0;
   const base = frame === 'wood' ? 30 : 24;
   return Math.max(3, Math.round(scale * base));
+}
+
+/**
+ * 空间构件全部用代码画出来：墙脚、天窗、转角、长廊透视都由渐变和几何块拼成，
+ * 没有贴图也能看出五种空间的差别。
+ */
+function SpaceDecor({ space }: { space: ExhibitionSpace }) {
+  if (space === 'preface') {
+    return (
+      <div className="ex-decor ex-decor-preface" aria-hidden="true">
+        <div className="ex-preface-body">
+          <p className="ex-preface-en">PREFACE</p>
+          <p>记忆不是按时间排列的，它藏在光线、气味和某一次回头的瞬间里。</p>
+          <p>这些照片记录的是一个普通人对日常的凝视，也是一次关于空间的练习。</p>
+        </div>
+        <div className="ex-preface-side">
+          <span>记忆的房间</span>
+          <em>THE ROOM OF MEMORY</em>
+        </div>
+        <span className="ex-preface-curator">策展人 · 本人</span>
+        <span className="ex-floor" />
+      </div>
+    );
+  }
+  if (space === 'skylight') {
+    return (
+      <div className="ex-decor ex-decor-skylight" aria-hidden="true">
+        <span className="ex-skylight-panel" />
+        <span className="ex-skylight-rail" />
+        <span className="ex-floor" />
+      </div>
+    );
+  }
+  if (space === 'corner') {
+    return (
+      <div className="ex-decor ex-decor-corner" aria-hidden="true">
+        <span className="ex-corner-wing is-left" />
+        <span className="ex-corner-wing is-right" />
+        <span className="ex-corner-seam" />
+        <span className="ex-floor" />
+      </div>
+    );
+  }
+  if (space === 'corridor') {
+    return (
+      <div className="ex-decor ex-decor-corridor" aria-hidden="true">
+        <span className="ex-corridor-side is-left" />
+        <span className="ex-corridor-side is-right" />
+        <span className="ex-corridor-ceiling" />
+        <span className="ex-floor" />
+      </div>
+    );
+  }
+  return (
+    <div className="ex-decor ex-decor-standard" aria-hidden="true">
+      <span className="ex-standard-rail" />
+      <span className="ex-floor" />
+    </div>
+  );
 }
 
 function WorkView({
@@ -127,9 +192,15 @@ export default function ExhibitionPage() {
   const [savedAt, setSavedAt] = useState<string | null>(null);
   const [entering, setEntering] = useState(false);
   const [wallMenu, setWallMenu] = useState<{ x: number; y: number; wallId: string } | null>(null);
+  const [createOpen, setCreateOpen] = useState(false);
+  const [createName, setCreateName] = useState('');
+  const [createSpace, setCreateSpace] = useState<ExhibitionSpace>('standard');
+  const [creating, setCreating] = useState(false);
 
   const halls = hallsQuery.data ?? [];
   const hall = halls.find((entry) => entry.id === hallId) ?? null;
+  const spaceId = normalizeExhibitionSpace(hall?.space);
+  const sceneStyle = hall ? spaceCssVars(hall.space, hall.textures) : undefined;
   const safeWallIndex = hall ? Math.min(wallIndex, Math.max(0, hall.walls.length - 1)) : 0;
   const wall = hall?.walls[safeWallIndex] ?? null;
 
@@ -304,17 +375,73 @@ export default function ExhibitionPage() {
   );
 
   const createHall = async () => {
+    if (creating) return;
     const fallback = `展厅 ${halls.length + 1}`;
-    const name = window.prompt('给新展厅起个名字', fallback);
-    if (name === null) return;
+    const name = createName.trim() || fallback;
+    setCreating(true);
     try {
-      const created = await api.createExhibition(name.trim() || fallback);
+      const created = await api.createExhibition(name, createSpace);
       await queryClient.invalidateQueries({ queryKey: ['exhibition-halls'] });
       setHallId(created.id);
       setWallIndex(0);
       setMode('card');
       setSelectedId(null);
+      setCreateOpen(false);
+      setCreateName('');
+      setCreateSpace('standard');
       toast('展厅建好了，可以开始布展');
+    } catch (err) {
+      toast((err as ApiError).message, 'error');
+    } finally {
+      setCreating(false);
+    }
+  };
+
+  /** 切换空间预设：只改场景结构与光影，墙面上的作品不受影响。 */
+  const changeSpace = async (space: ExhibitionSpace) => {
+    if (!hall || space === spaceId) return;
+    try {
+      const saved = await api.updateExhibition(hall.id, { space });
+      cacheHall(saved);
+      toast(`已换成「${EXHIBITION_SPACES[space].label}」`);
+    } catch (err) {
+      toast((err as ApiError).message, 'error');
+    }
+  };
+
+  const pickSpaceTexture = (slot: 'wall' | 'floor' | 'sky') => {
+    if (!hall) return;
+    const labels = { wall: '墙面肌理', floor: '地面材质', sky: '天光贴图' } as const;
+    openDrawer({
+      mode: 'select',
+      multiple: false,
+      title: `选一张照片作为${labels[slot]}`,
+      sourceModule: 'exhibition',
+      onConfirm: (photos) => {
+        const photo = photos[0];
+        if (!photo) return;
+        void (async () => {
+          try {
+            const saved = await api.updateExhibition(hall.id, {
+              textures: { ...hall.textures, [slot]: photo.id },
+            });
+            cacheHall(saved);
+            toast(`${labels[slot]}已换上`);
+          } catch (err) {
+            toast((err as ApiError).message, 'error');
+          }
+        })();
+      },
+    });
+  };
+
+  const clearSpaceTexture = async (slot: 'wall' | 'floor' | 'sky') => {
+    if (!hall) return;
+    const next = { ...hall.textures };
+    delete next[slot];
+    try {
+      const saved = await api.updateExhibition(hall.id, { textures: next });
+      cacheHall(saved);
     } catch (err) {
       toast((err as ApiError).message, 'error');
     }
@@ -618,6 +745,7 @@ export default function ExhibitionPage() {
       }}
       onDrop={onWallDrop}
     >
+      <SpaceDecor space={spaceId} />
       {items.length === 0 ? (
         <div className="ex-wall-empty">
           <p>这面墙还空着</p>
@@ -669,8 +797,9 @@ export default function ExhibitionPage() {
   );
 
   const card = (
-    <div className="ex-card">
-      <div className="ex-card-wall">
+    <div className={`ex-card space-${spaceId}`}>
+      <div className="ex-card-wall" style={sceneStyle}>
+        <SpaceDecor space={spaceId} />
         {items.length === 0 ? (
           <div className="ex-card-empty">空墙</div>
         ) : (
@@ -774,6 +903,52 @@ export default function ExhibitionPage() {
     </>
   ) : null;
 
+  // 新建展厅：先选空间，再起名字；空间只决定结构与光影，不影响之后挂的画
+  const createModal = createOpen ? (
+    <div className="ex-modal-backdrop" onClick={() => setCreateOpen(false)}>
+      <div
+        className="ex-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-label="新建展厅"
+        onClick={(event) => event.stopPropagation()}
+      >
+        <p className="eyebrow">新建展厅</p>
+        <h2>选一个空间</h2>
+        <label className="ex-field">
+          <span className="ex-field-label">展厅名字</span>
+          <input
+            className="input"
+            value={createName}
+            maxLength={40}
+            placeholder="例如：二〇二四 · 夏"
+            onChange={(event) => setCreateName(event.target.value)}
+          />
+        </label>
+        <div className="ex-space-options">
+          {EXHIBITION_SPACE_IDS.map((id) => (
+            <button
+              key={id}
+              className={`ex-space-option ${createSpace === id ? 'is-active' : ''}`}
+              onClick={() => setCreateSpace(id)}
+            >
+              <strong>{EXHIBITION_SPACES[id].label}</strong>
+              <span>{EXHIBITION_SPACES[id].description}</span>
+            </button>
+          ))}
+        </div>
+        <div className="ex-modal-actions">
+          <button className="btn ghost small" onClick={() => setCreateOpen(false)}>
+            取消
+          </button>
+          <button className="btn small" onClick={() => void createHall()} disabled={creating}>
+            {creating ? '创建中…' : '创建展厅'}
+          </button>
+        </div>
+      </div>
+    </div>
+  ) : null;
+
   // 展厅总览：从首页进来先看各展厅入口和新建入口
   if (!hallId || !hall) {
     return (
@@ -818,13 +993,21 @@ export default function ExhibitionPage() {
                     <span className="hall-card-meta">
                       <strong>{entry.name}</strong>
                       <span className="muted small">
-                        {entry.walls.length} 面墙 · {itemCountOfHall(entry)} 件作品
+                        {EXHIBITION_SPACES[normalizeExhibitionSpace(entry.space)].label} · {entry.walls.length} 面墙 ·{' '}
+                        {itemCountOfHall(entry)} 件作品
                       </span>
                     </span>
                   </button>
                 );
               })}
-              <button className="hall-card hall-new" onClick={() => void createHall()}>
+              <button
+                className="hall-card hall-new"
+                onClick={() => {
+                  setCreateName(`展厅 ${halls.length + 1}`);
+                  setCreateSpace('standard');
+                  setCreateOpen(true);
+                }}
+              >
                 <span className="hall-card-preview hall-new-preview">＋</span>
                 <span className="hall-card-meta">
                   <strong>新建展厅</strong>
@@ -833,6 +1016,7 @@ export default function ExhibitionPage() {
               </button>
             </div>
           )}
+          {createModal}
         </div>
       </div>
     );
@@ -856,6 +1040,56 @@ export default function ExhibitionPage() {
                 {hall.walls.length} 面墙 · {itemCountOfHall(hall)} 件作品
               </span>
             </header>
+
+            <section className="ex-space-panel">
+              <div className="ex-space-row">
+                <span className="ex-space-label">展厅空间</span>
+                <div className="ex-space-chips">
+                  {EXHIBITION_SPACE_IDS.map((id) => (
+                    <button
+                      key={id}
+                      className={`ex-space-chip ${spaceId === id ? 'is-active' : ''}`}
+                      title={EXHIBITION_SPACES[id].description}
+                      onClick={() => void changeSpace(id)}
+                    >
+                      {EXHIBITION_SPACES[id].label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="ex-space-row">
+                <span className="ex-space-label">材质槽位</span>
+                <div className="ex-space-slots">
+                  {(
+                    [
+                      ['wall', '墙面肌理'],
+                      ['floor', '地面材质'],
+                      ['sky', '天光贴图'],
+                    ] as const
+                  ).map(([slot, label]) => {
+                    const assigned = Boolean(hall.textures?.[slot]);
+                    return (
+                      <span key={slot} className={`ex-space-slot ${assigned ? 'is-filled' : ''}`}>
+                        <button className="ex-space-slot-pick" onClick={() => pickSpaceTexture(slot)}>
+                          {label}
+                          <em>{assigned ? '已导入' : '未导入'}</em>
+                        </button>
+                        {assigned ? (
+                          <button
+                            className="ex-space-slot-clear"
+                            title="恢复程序化肌理"
+                            onClick={() => void clearSpaceTexture(slot)}
+                          >
+                            ×
+                          </button>
+                        ) : null}
+                      </span>
+                    );
+                  })}
+                </div>
+              </div>
+            </section>
+
             {wallTabs}
             {card}
             {items.length === 0 ? (
@@ -926,7 +1160,7 @@ export default function ExhibitionPage() {
 
             {wallTabs}
 
-            <div className="ex-stage">
+            <div className={`ex-stage space-${spaceId}`} style={sceneStyle}>
               <div className={`ex-stage-wall ${entering ? 'is-entering' : ''}`}>
                 {renderWall(true, mode === 'visit')}
               </div>
