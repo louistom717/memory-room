@@ -1,4 +1,4 @@
-import type { WallItem } from './types.ts';
+import type { Note, WallItem } from './types.ts';
 
 /** 三套墙纸（PRD 5.4：墙纸与材质可更换，换后已贴物品位置不变） */
 export const WALLPAPERS = {
@@ -95,6 +95,11 @@ export function zTop(items: Pick<WallItem, 'zIndex'>[]): number {
 
 export function zBottom(items: Pick<WallItem, 'zIndex'>[]): number {
   return items.reduce((min, item) => Math.min(min, item.zIndex), 0);
+}
+
+/** 把新写的便签放进列表最前，并按 id 去重，保证墙上的便签立刻有内容。 */
+export function upsertWallNote(notes: Note[], note: Note): Note[] {
+  return [note, ...notes.filter((entry) => entry.id !== note.id)];
 }
 
 /** 便签纸色的可读墨色：深色纸用浅字，浅色纸用深字。 */

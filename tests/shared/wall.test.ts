@@ -11,9 +11,21 @@ import {
   nextWallPlacement,
   normalizePaperColor,
   normalizeWallpaper,
+  upsertWallNote,
   zBottom,
   zTop,
 } from '../../src/shared/wall.ts';
+import type { Note } from '../../src/shared/types.ts';
+
+const note = (id: string, text: string): Note => ({
+  id,
+  text,
+  createdAt: '2025-08-01T10:00:00.000Z',
+  updatedAt: '2025-08-01T10:00:00.000Z',
+  photoIds: [],
+  sourceModule: 'wall',
+  calendarReminder: null,
+});
 
 describe('随心贴墙面数学与纸色', () => {
   it('三套墙纸，未知值退回默认软木墙', () => {
@@ -75,5 +87,16 @@ describe('随心贴墙面数学与纸色', () => {
     expect(zBottom(items)).toBe(-2);
     expect(zTop([])).toBe(0);
     expect(zBottom([])).toBe(0);
+  });
+
+  it('新写的便签会立即并入本地与缓存列表，且不会重复', () => {
+    const old = note('old', '旧便签');
+    const fresh = note('fresh', '刚写的内容');
+    const merged = upsertWallNote([old], fresh);
+    expect(merged.map((entry) => entry.id)).toEqual(['fresh', 'old']);
+
+    const again = upsertWallNote(merged, fresh);
+    expect(again.map((entry) => entry.id)).toEqual(['fresh', 'old']);
+    expect(again.find((entry) => entry.id === 'fresh')?.text).toBe('刚写的内容');
   });
 });

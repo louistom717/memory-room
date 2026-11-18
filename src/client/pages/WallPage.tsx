@@ -16,6 +16,7 @@ import {
   inkForPaper,
   nextWallPlacement,
   normalizeWallpaper,
+  upsertWallNote,
   zBottom,
   zTop,
 } from '../../shared/wall.ts';
@@ -60,9 +61,17 @@ export default function WallPage() {
     // 有未落盘的改动时不回灌服务端数据，避免把正在拖动的结果冲掉
     if (saveTimer.current || savingRef.current) return;
     setItems(wallQuery.data.wall.items);
-    setNotes(wallQuery.data.notes);
     setWallpaper(normalizeWallpaper(wallQuery.data.wall.wallpaper));
     itemsRef.current = wallQuery.data.wall.items;
+  }, [wallQuery.data]);
+
+  // 随笔只在首次进入时从服务端回填；之后由新建/编辑直接维护，
+  // 避免拖动保存刷新 wall 数据时把刚写好的便签冲成“随笔被删掉了”。
+  const notesHydrated = useRef(false);
+  useEffect(() => {
+    if (!wallQuery.data || notesHydrated.current) return;
+    notesHydrated.current = true;
+    setNotes(wallQuery.data.notes);
   }, [wallQuery.data]);
 
   const polaroidIds = useMemo(
@@ -175,7 +184,11 @@ export default function WallPage() {
         sourceModule: 'wall',
         calendarReminder: draftReminder ? { enabled: true, month, day } : undefined,
       });
-      setNotes((prev) => [note, ...prev]);
+      setNotes((prev) => upsertWallNote(prev, note));
+      // 同步进 wall 查询缓存：离开再回来或页面重新挂载时，刚写的便签不会缺失
+      queryClient.setQueryData<WallPayload>(['wall'], (old) =>
+        old ? { ...old, notes: upsertWallNote(old.notes, note) } : old,
+      );
       addItem({ type: 'note', noteId: note.id, paperColor: draftColor });
       setComposerOpen(false);
       setDraftText('');
