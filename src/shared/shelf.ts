@@ -30,7 +30,7 @@ export interface ShelfStylePreset {
 export const SHELF_STYLES: Record<ShelfStyle, ShelfStylePreset> = {
   'oak-wall': {
     id: 'oak-wall',
-    label: '通用实木整墙',
+    label: '通用实木整面墙',
     description: '整面实木书架填满背景，书与摆件错落，暖调居家',
     wall: '#6f5945',
     wood: '#a9825c',
@@ -48,7 +48,7 @@ export const SHELF_STYLES: Record<ShelfStyle, ShelfStylePreset> = {
   },
   walnut: {
     id: 'walnut',
-    label: '复古深胡桃',
+    label: '复古胡桃',
     description: '做旧深胡桃木、黄铜书立与暖黄台灯，电影感暗调',
     wall: '#3b2d25',
     wood: '#5c4030',

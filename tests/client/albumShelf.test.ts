@@ -41,9 +41,9 @@ describe('书架外观：六种预设', () => {
     expect(Object.keys(SHELF_STYLES)).toHaveLength(6);
     const labels = SHELF_STYLE_IDS.map((id) => SHELF_STYLES[id].label);
     expect(labels).toEqual([
-      '通用实木整墙',
+      '通用实木整面墙',
       '日系原木',
-      '复古深胡桃',
+      '复古胡桃',
       '极简纯白',
       '悬浮壁挂',
       '嵌入式壁龛',
