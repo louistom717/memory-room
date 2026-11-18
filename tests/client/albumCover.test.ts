@@ -13,21 +13,31 @@ const editor = readFileSync(new URL('../../src/client/pages/AlbumEditor.tsx', im
 const reader = readFileSync(new URL('../../src/client/pages/AlbumReader.tsx', import.meta.url), 'utf8');
 const css = readFileSync(new URL('../../src/client/styles/albums.css', import.meta.url), 'utf8');
 
-describe('封面版式：四种杂志预设', () => {
-  it('提供高端时尚、家居建筑、旅行地理与先锋潮流', () => {
-    expect(COVER_PRESET_IDS).toEqual(['fashion', 'home', 'travel', 'street']);
+describe('封面版式：五套杂志预设', () => {
+  it('提供旅行地理、极简文艺、现代生活、黑白纪实与轻学术', () => {
+    expect(COVER_PRESET_IDS).toEqual(['travel', 'minimal', 'lifestyle', 'bw', 'academic']);
     expect(COVER_PRESET_IDS.map((id) => COVER_PRESETS[id].label)).toEqual([
-      '高端时尚',
-      '家居建筑',
-      '旅行地理',
-      '先锋潮流',
+      '经典旅行地理',
+      '极简文艺摄影集',
+      '现代生活方式',
+      '黑白人文纪实',
+      '轻学术人文',
     ]);
     for (const id of COVER_PRESET_IDS) {
       expect(COVER_PRESETS[id].placeholder).toContain('待选择');
       expect(COVER_PRESETS[id].description.length).toBeGreaterThan(8);
     }
+  });
+
+  it('旧版式迁移到新五套，未知值回到默认旅行地理', () => {
     expect(normalizeCoverPreset('travel')).toBe('travel');
-    expect(normalizeCoverPreset('unknown')).toBe('classic');
+    expect(normalizeCoverPreset('minimal')).toBe('minimal');
+    expect(normalizeCoverPreset('classic')).toBe('travel');
+    expect(normalizeCoverPreset('fashion')).toBe('lifestyle');
+    expect(normalizeCoverPreset('home')).toBe('minimal');
+    expect(normalizeCoverPreset('street')).toBe('bw');
+    expect(normalizeCoverPreset('unknown')).toBe('travel');
+    expect(normalizeCoverPreset(undefined)).toBe('travel');
   });
 
   it('每个版式都有刊名、主标题与栏目说明的文字层级', () => {
@@ -40,7 +50,7 @@ describe('封面版式：四种杂志预设', () => {
       expect(texts.columns[1]).toContain('12');
       expect(texts.credit.length).toBeGreaterThan(0);
     }
-    expect(coverTexts('home', '').title).toBe('未命名影集');
+    expect(coverTexts('minimal', '').title).toBe('未命名影集');
   });
 
   it('主体画面使用用户照片，没有照片时只显示占位', () => {
@@ -53,23 +63,36 @@ describe('封面版式：四种杂志预设', () => {
     expect(component).not.toContain('unsplash');
   });
 
-  it('编辑器可切换四种版式并随影集保存，阅读器按版式渲染封面', () => {
+  it('封面文字框独立渲染，内容、字体、字号与位置都来自影集数据', () => {
+    expect(component).toContain('textBlocks?: AlbumTextBlock[]');
+    expect(component).toContain('textBlocks!.map((block) => (');
+    expect(component).toContain('className={`cover-text ${block.role ?? \'body\'}`}');
+    expect(component).toContain('left: `${block.x * 100}%`');
+    expect(component).toContain('fontSize: `${textFontSize(block)}cqw`');
+    expect(component).toContain('color: block.color');
+    expect(css).toMatch(/\.album-cover-art \.cover-text \{[^}]*position: absolute/s);
+  });
+
+  it('编辑器可切换五套版式并随影集保存，阅读器按版式渲染封面', () => {
     expect(editor).toContain('COVER_PRESET_IDS.map');
     expect(editor).toContain('setCoverPreset(presetId)');
     expect(editor).toContain('coverPreset,');
-    expect(reader).toContain('normalizeCoverPreset(album.coverPreset) !== \'classic\'');
     expect(reader).toContain('<AlbumCover');
+    expect(reader).toContain('textBlocks={page.textBlocks}');
+    expect(reader).not.toContain("!== 'classic'");
   });
 
-  it('封面画幅是 2:3 竖版，版式全部由 CSS 层级排版', () => {
+  it('封面画幅是 2:3 竖版，五套版式各有独立层级', () => {
     expect(css).toContain('.album-cover-art');
     expect(css).toMatch(/\.album-cover-art \{[^}]*aspect-ratio: 2 \/ 3/s);
     for (const id of COVER_PRESET_IDS) {
+      expect(css).toContain(`.cover-${id} .cover-placeholder`);
       expect(css).toContain(`.cover-${id} .cover-masthead`);
       expect(css).toContain(`.cover-${id} .cover-main-title`);
     }
-    expect(css).toMatch(/\.cover-fashion \.cover-masthead \{[^}]*font-size: 16cqw/s);
-    expect(css).toMatch(/\.cover-street \.cover-main-title \{[^}]*transform: rotate\(-2\.4deg\)/s);
+    expect(css).toMatch(/\.cover-travel \.cover-masthead \{[^}]*font-size: 11\.4cqw/s);
+    expect(css).toMatch(/\.cover-academic \.cover-wash \{[^}]*#2c3444 50%/s);
+    expect(css).toMatch(/\.cover-bw::after \{[^}]*repeating-linear-gradient/s);
   });
 });
 
@@ -87,7 +110,7 @@ describe('封面版式：写入接口', () => {
     await cleanupDir(dir);
   });
 
-  it('创建时保存版式，更新时切换，非法值回到经典', async () => {
+  it('创建时保存版式，更新时切换，旧值与非法值都会迁移', async () => {
     const created = await server.app.inject({
       method: 'POST',
       url: '/api/albums',
@@ -96,25 +119,67 @@ describe('封面版式：写入接口', () => {
         photoIds: ['photo-1'],
         stylePreset: 'editorial',
         typography: { titleFont: 'serif', bodyPosition: 'bottom', bodySize: 'md' },
-        coverPreset: 'street',
+        coverPreset: 'bw',
       },
     });
     expect(created.statusCode).toBe(201);
     const album = created.json();
-    expect(album.coverPreset).toBe('street');
+    expect(album.coverPreset).toBe('bw');
 
     const patched = await server.app.inject({
       method: 'PATCH',
       url: `/api/albums/${album.id}`,
-      payload: { coverPreset: 'home' },
+      payload: { coverPreset: 'academic' },
     });
-    expect(patched.json().coverPreset).toBe('home');
+    expect(patched.json().coverPreset).toBe('academic');
+
+    const legacy = await server.app.inject({
+      method: 'PATCH',
+      url: `/api/albums/${album.id}`,
+      payload: { coverPreset: 'street' },
+    });
+    expect(legacy.json().coverPreset).toBe('bw');
 
     const invalid = await server.app.inject({
       method: 'PATCH',
       url: `/api/albums/${album.id}`,
       payload: { coverPreset: 'vogue' },
     });
-    expect(invalid.json().coverPreset).toBe('classic');
+    expect(invalid.json().coverPreset).toBe('travel');
+  });
+
+  it('改名后封面刊名文本框同步新书名，其余封面文字保持不变', async () => {
+    const created = await server.app.inject({
+      method: 'POST',
+      url: '/api/albums',
+      payload: {
+        title: '旧书名',
+        photoIds: ['photo-1'],
+        coverPreset: 'travel',
+        layout: [
+          {
+            id: 'cover',
+            elements: [
+              { id: 'cover-photo', kind: 'photo', photoId: 'photo-1', x: 0, y: 0, w: 1, h: 1 },
+              { id: 'cover-title', kind: 'text', role: 'title', text: '旧书名', x: 0.06, y: 0.05, w: 0.88, h: 0.1 },
+            ],
+          },
+        ],
+      },
+    });
+    const album = created.json();
+    const patched = await server.app.inject({
+      method: 'PATCH',
+      url: `/api/albums/${album.id}`,
+      payload: { title: '新书名' },
+    });
+    const updated = patched.json();
+    const coverTextsInLayout = updated.layout[0].elements.filter(
+      (element: { kind: string }) => element.kind === 'text',
+    );
+    const titles = coverTextsInLayout.filter((element: { role?: string }) => element.role === 'title');
+    expect(titles).toHaveLength(1);
+    expect(titles[0].text).toBe('新书名');
+    expect(coverTextsInLayout.some((element: { id: string }) => element.id === 'cover-kicker')).toBe(true);
   });
 });

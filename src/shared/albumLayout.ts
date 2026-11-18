@@ -6,10 +6,12 @@ import type {
   AlbumStyle,
   BodyPosition,
   BodySize,
+  CoverPreset,
   Note,
   Photo,
   TitleFont,
 } from './types.ts';
+import { defaultCoverBlocks } from './coverLayout.ts';
 
 export interface AlbumBlock {
   photoId: string;
@@ -308,6 +310,7 @@ export function defaultLayoutFor(params: {
   coverPhotoId: string | null;
   photoIds: string[];
   stylePreset: AlbumStyle;
+  coverPreset?: CoverPreset;
 }): AlbumLayoutPage[] {
   const pages: AlbumLayoutPage[] = [];
   const cover: AlbumLayoutElement[] = [];
@@ -316,22 +319,14 @@ export function defaultLayoutFor(params: {
       id: 'cover-photo',
       kind: 'photo',
       photoId: params.coverPhotoId,
-      x: 0.08,
-      y: 0.12,
-      w: 0.84,
-      h: 0.66,
+      x: 0,
+      y: 0,
+      w: 1,
+      h: 1,
     });
   }
-  cover.push({
-    id: 'cover-title',
-    kind: 'text',
-    text: params.title || '未命名影集',
-    role: 'title',
-    x: 0.08,
-    y: 0.8,
-    w: 0.84,
-    h: 0.12,
-  });
+  // 封面文字按版式铺好，全部是独立文本框，可在排版页自由增删与拖动。
+  cover.push(...defaultCoverBlocks(params.coverPreset ?? 'travel', params.title));
   pages.push({ id: 'page-1', elements: cover });
 
   const perPage = STYLE_PRESETS[params.stylePreset].photosPerPage;

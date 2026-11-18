@@ -75,7 +75,7 @@ export default function AlbumEditor() {
   const [pageRatio, setPageRatio] = useState<AlbumPageRatio>('portrait');
   const [typo, setTypo] = useState<AlbumTypography>(DEFAULT_TYPO);
   const [coverId, setCoverId] = useState<string | null>(null);
-  const [coverPreset, setCoverPreset] = useState<CoverPreset>('classic');
+  const [coverPreset, setCoverPreset] = useState<CoverPreset>('travel');
   const [spineTexts, setSpineTexts] = useState<AlbumSpineText[]>(defaultSpineTexts);
   const [saving, setSaving] = useState(false);
   const [knownPhotos, setKnownPhotos] = useState<Record<string, Photo>>({});
@@ -140,7 +140,6 @@ export default function AlbumEditor() {
     () => ids.map((photoId) => knownPhotos[photoId]).filter((p): p is Photo => Boolean(p)),
     [ids, knownPhotos],
   );
-  const coverPhoto = coverId ? knownPhotos[coverId] : undefined;
 
   const pickPhotos = () => {
     openDrawer({
@@ -179,7 +178,13 @@ export default function AlbumEditor() {
   };
 
   const makeLayout = () =>
-    defaultLayoutFor({ title, coverPhotoId: coverId, photoIds: ids, stylePreset: style });
+    defaultLayoutFor({
+      title,
+      coverPhotoId: coverId,
+      photoIds: ids,
+      stylePreset: style,
+      coverPreset,
+    });
 
   useEffect(() => {
     if (step !== 5 || layoutPages || orderedPhotos.length === 0) return;
@@ -646,24 +651,13 @@ export default function AlbumEditor() {
               </div>
               <p className="muted small">封面是影集在书架上的样子。</p>
               <div className="cover-layout">
-                {coverPreset === 'classic' ? (
-                  <div className={`cover-preview style-${style}`}>
-                    {coverPhoto ? (
-                      <img src={thumbUrl(coverPhoto, '640')} alt="封面" />
-                    ) : (
-                      <span className="cover-empty">尚未选择封面</span>
-                    )}
-                    <span className="cover-title">{title || '未命名影集'}</span>
-                  </div>
-                ) : (
-                  <AlbumCover
-                    preset={coverPreset}
-                    title={title}
-                    photoId={coverId}
-                    photoCount={ids.length}
-                    className="cover-preview-art"
-                  />
-                )}
+                <AlbumCover
+                  preset={coverPreset}
+                  title={title}
+                  photoId={coverId}
+                  photoCount={ids.length}
+                  className="cover-preview-art"
+                />
                 <div className="cover-choices">
                   {orderedPhotos.map((photo) => (
                     <button
@@ -697,13 +691,9 @@ export default function AlbumEditor() {
                     </button>
                   ))}
                 </div>
-                {coverPreset !== 'classic' ? (
-                  <button className="btn text small" onClick={() => setCoverPreset('classic')}>
-                    回到经典自由排版
-                  </button>
-                ) : (
-                  <p className="muted small">经典排版下，封面照片与文字可在第 5 步自由拖拽。</p>
-                )}
+                <p className="muted small">
+                  封面文字全部是独立文本框，可在第 5 步修改内容、字体字号与位置，也可以增删。
+                </p>
               </div>
               <div className="field" style={{ marginTop: 22 }}>
                 <span>书脊文字</span>
@@ -986,11 +976,6 @@ export default function AlbumEditor() {
                       {layoutPageIndex === 0 ? '封面' : `第 ${layoutPageIndex + 1} 页`} ·{' '}
                       {currentPage.elements.length} 个元素 · 位置会随影集一起保存
                     </p>
-                    {layoutPageIndex === 0 && coverPreset !== 'classic' ? (
-                      <p className="muted small">
-                        封面正在使用「{COVER_PRESETS[coverPreset].label}」版式；要自由拖拽封面元素，请在第 5 步切换为经典自由排版。
-                      </p>
-                    ) : null}
                   </div>
                 </div>
               )}
@@ -1045,24 +1030,13 @@ export default function AlbumEditor() {
                     {saving ? '正在写入…' : isEdit ? '保存修改' : '生成影集'}
                   </button>
                 </div>
-                {coverPreset === 'classic' ? (
-                  <div className={`cover-preview small style-${style}`}>
-                    {coverPhoto ? (
-                      <img src={thumbUrl(coverPhoto, '640')} alt="封面" />
-                    ) : (
-                      <span className="cover-empty">尚未选择封面</span>
-                    )}
-                    <span className="cover-title">{title || '未命名影集'}</span>
-                  </div>
-                ) : (
-                  <AlbumCover
-                    preset={coverPreset}
-                    title={title}
-                    photoId={coverId}
-                    photoCount={ids.length}
-                    className="cover-preview-art small"
-                  />
-                )}
+                <AlbumCover
+                  preset={coverPreset}
+                  title={title}
+                  photoId={coverId}
+                  photoCount={ids.length}
+                  className="cover-preview-art small"
+                />
               </div>
             </section>
           )}

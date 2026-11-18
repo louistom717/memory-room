@@ -77,8 +77,10 @@ describe('P2 随笔 / 引用删除 / 备份恢复', () => {
     expect(updated.text).toContain('第二天下了雨');
     expect(updated.calendarReminder.enabled).toBe(true);
     expect(updated.calendarReminder.repeatYearly).toBe(true);
-    expect(updated.calendarReminder.month).toBe(Number(note.createdAt.slice(5, 7)));
-    expect(updated.calendarReminder.day).toBe(Number(note.createdAt.slice(8, 10)));
+    // createdAt 是 UTC ISO，提醒按本机日历日回填，和日历里随笔落点一致
+    const createdAtLocal = new Date(note.createdAt);
+    expect(updated.calendarReminder.month).toBe(createdAtLocal.getMonth() + 1);
+    expect(updated.calendarReminder.day).toBe(createdAtLocal.getDate());
 
     const home = (await server.app.inject({ method: 'GET', url: '/api/home' })).json();
     expect(home.recentNotes[0].id).toBe(note.id);

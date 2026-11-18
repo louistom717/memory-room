@@ -24,7 +24,8 @@ describe('影集数据模型迁移', () => {
     const album = normalizeAlbumRecord({ ...baseAlbum });
     expect(album.title).toBe('旧影集');
     expect(album.pageRatio).toBe('portrait');
-    expect(album.coverPreset).toBe('classic');
+    expect(album.coverPreset).toBe('travel');
+    expect(album.coverTextsSeeded).toBe(true);
     expect(album.spineTexts?.map((entry) => entry.slot)).toEqual(['author', 'issue', 'publisher']);
     expect(album.photoIds).toEqual(['p1', 'p2']);
     expect(album.stylePreset).toBe('gallery');
@@ -59,6 +60,42 @@ describe('影集数据模型迁移', () => {
     const titles = album.layout?.[0].elements.filter((element) => element.role === 'title') ?? [];
     expect(titles).toHaveLength(1);
     expect(titles[0].text).toBe('旧影集');
+  });
+
+  it('旧封面只有默认标题时，按版式铺好可编辑文字框', () => {
+    const album = normalizeAlbumRecord({
+      ...baseAlbum,
+      coverPreset: 'bw',
+      layout: [
+        {
+          id: 'cover',
+          elements: [
+            { id: 'cover-photo', kind: 'photo', photoId: 'p1', x: 0, y: 0, w: 1, h: 1 },
+            { id: 'cover-title', kind: 'text', role: 'title', text: '旧影集', x: 0.08, y: 0.8, w: 0.84, h: 0.12 },
+          ],
+        },
+      ],
+    });
+    const elements = album.layout?.[0].elements ?? [];
+    expect(elements.filter((element) => element.kind === 'photo')).toHaveLength(1);
+    expect(elements.some((element) => element.id === 'cover-kicker')).toBe(true);
+    expect(elements.some((element) => element.id === 'cover-theme')).toBe(true);
+    const titles = elements.filter((element) => element.role === 'title');
+    expect(titles).toHaveLength(1);
+    expect(titles[0].text).toBe('旧影集');
+  });
+
+  it('用户删光封面文字后再次读取只保留刊名，不会塞回默认文字', () => {
+    const seeded = normalizeAlbumRecord({ ...baseAlbum });
+    const cleared = normalizeAlbumRecord({
+      ...seeded,
+      coverTextsSeeded: true,
+      layout: [{ id: 'cover', elements: [{ id: 'cover-photo', kind: 'photo', photoId: 'p1', x: 0, y: 0, w: 1, h: 1 }] }],
+    });
+    const texts = (cleared.layout?.[0].elements ?? []).filter((element) => element.kind === 'text');
+    expect(texts).toHaveLength(1);
+    expect(texts[0].id).toBe('cover-title');
+    expect(texts[0].text).toBe('旧影集');
   });
 
   it('书名空白时使用统一临时名', () => {

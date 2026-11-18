@@ -54,11 +54,12 @@ describe('书脊五套风格', () => {
     expect(SPINE_STYLES.academic.tones.length).toBeGreaterThan(1);
   });
 
-  it('封面风格映射到对应的书脊风格', () => {
+  it('封面五套版式与书脊五套风格一一对应', () => {
     expect(spineStyleForCover('travel')).toBe('travel');
-    expect(spineStyleForCover('classic')).toBe('travel');
-    expect(spineStyleForCover('street')).toBe('bw');
-    expect(spineStyleForCover('fashion')).toBe('lifestyle');
+    expect(spineStyleForCover('minimal')).toBe('minimal');
+    expect(spineStyleForCover('lifestyle')).toBe('lifestyle');
+    expect(spineStyleForCover('bw')).toBe('bw');
+    expect(spineStyleForCover('academic')).toBe('academic');
     expect(spineStyleForCover(undefined)).toBe('travel');
   });
 });

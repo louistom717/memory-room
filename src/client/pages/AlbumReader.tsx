@@ -65,50 +65,14 @@ function PageSheet({
 
   return (
     <div className="reader-page" style={{ background: presetStyle.background, color: presetStyle.ink }}>
-      {page.kind === 'cover' && normalizeCoverPreset(album.coverPreset) !== 'classic' ? (
+      {page.kind === 'cover' ? (
         <AlbumCover
           preset={normalizeCoverPreset(album.coverPreset)}
           title={album.title}
           photoId={album.coverPhotoId ?? album.photoIds[0]}
           photoCount={album.photoIds.length}
+          textBlocks={page.textBlocks}
         />
-      ) : page.kind === 'cover' ? (
-        <>
-          {page.blocks.map((block) => (
-            <button
-              key={block.photoId}
-              className="reader-photo"
-              style={{
-                left: `${block.x * 100}%`,
-                top: `${block.y * 100}%`,
-                width: `${block.w * 100}%`,
-                height: `${block.h * 100}%`,
-              }}
-              onClick={(event) => {
-                event.stopPropagation();
-                onOpenPhoto(block.photoId);
-              }}
-            >
-              <img src={`/media/thumb/${block.photoId}/1600`} alt="" />
-            </button>
-          ))}
-          <h1
-            className="reader-cover-title"
-            style={{
-              fontFamily: album.typography.titleFont === 'serif' ? 'var(--serif)' : 'var(--sans)',
-              bottom: `${(1 - page.captionY) * 100}%`,
-              display: page.textBlocks?.length ? 'none' : undefined,
-            }}
-          >
-            {album.title}
-          </h1>
-          {!page.textBlocks?.length && (
-            <span className="reader-cover-meta">
-              {formatShortDate(album.updatedAt)} · {album.photoIds.length} 张
-            </span>
-          )}
-          {textLayers}
-        </>
       ) : (
         <>
           {page.blocks.map((block) => (

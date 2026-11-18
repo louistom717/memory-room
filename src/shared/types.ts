@@ -52,7 +52,7 @@ export interface Location {
 
 export type AlbumStyle = 'editorial' | 'gallery' | 'diary' | 'cinema';
 export type AlbumPageRatio = 'portrait' | 'square' | 'landscape';
-export type CoverPreset = 'classic' | 'fashion' | 'home' | 'travel' | 'street';
+export type CoverPreset = 'travel' | 'minimal' | 'lifestyle' | 'bw' | 'academic';
 export type TitleFont = 'serif' | 'sans';
 export type BodyPosition = 'bottom' | 'side' | 'top';
 export type BodySize = 'sm' | 'md' | 'lg';
@@ -110,8 +110,10 @@ export interface Album {
   layout?: AlbumLayoutPage[] | null;
   /** 页面比例；旧数据缺省时按竖版处理 */
   pageRatio?: AlbumPageRatio;
-  /** 封面版式预设；classic 表示沿用自由排版 */
+  /** 封面版式预设；旧数据会迁移到五套新版式之一 */
   coverPreset?: CoverPreset;
+  /** 封面默认文字是否已按版式铺好（只在迁移时铺一次，之后增删都由用户决定） */
+  coverTextsSeeded?: boolean;
   /** 书脊上的作者 / 期数 / 出版社等可选版面文字，可增删、可留空 */
   spineTexts?: AlbumSpineText[];
   createdAt: string;

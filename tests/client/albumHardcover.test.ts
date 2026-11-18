@@ -14,14 +14,14 @@ function block(selector: string): string {
 
 describe('影集翻页：硬壳精装半翻质感', () => {
   it('书脊与纸页厚度独立成形，翻页时仍然保留 3D 旋转', () => {
-    expect(block('.reader-book::before')).toContain('linear-gradient');
-    expect(block('.reader-book::before')).toMatch(/left:\s*0/);
-    expect(block('.reader-book::after')).toMatch(/repeating-linear-gradient/);
-    expect(block('.reader-book::after')).toMatch(/right:\s*-6px/);
+    expect(block('.reader-spread::before')).toMatch(/repeating-linear-gradient/);
+    expect(css).toMatch(/\.reader-spread::before \{[^}]*left: -7px/s);
+    expect(css).toMatch(/\.reader-spread::after \{[^}]*right: -7px/s);
+    expect(block('.reader-spine')).toContain('linear-gradient');
 
     expect(css).toContain('@keyframes page-flip-next');
     expect(css).toContain('rotateY(-168deg)');
-    expect(block('.reader-turn.next')).toContain('680ms');
+    expect(block('.reader-turn.next')).toContain('800ms');
     expect(reader).toContain('reader-turn');
   });
 

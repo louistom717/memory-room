@@ -1,4 +1,5 @@
 import { COVER_PRESETS, coverTexts } from '../../shared/coverPresets.ts';
+import { textFontSize, type AlbumTextBlock } from '../../shared/albumLayout.ts';
 import type { CoverPreset } from '../../shared/types.ts';
 
 export default function AlbumCover({
@@ -7,15 +8,19 @@ export default function AlbumCover({
   photoId,
   photoCount = 0,
   className = '',
+  textBlocks,
 }: {
   preset: CoverPreset;
   title: string;
   photoId?: string | null;
   photoCount?: number;
   className?: string;
+  /** 封面页上的文字框；传入时全部按用户编辑后的内容与位置渲染 */
+  textBlocks?: AlbumTextBlock[];
 }) {
   const meta = COVER_PRESETS[preset];
   const text = coverTexts(preset, title, photoCount);
+  const hasBlocks = Boolean(textBlocks && textBlocks.length > 0);
 
   return (
     <div className={`album-cover-art cover-${preset} ${className}`.trim()} data-cover-preset={preset}>
@@ -27,18 +32,41 @@ export default function AlbumCover({
         </div>
       )}
       <span className="cover-wash" aria-hidden="true" />
-      <span className="cover-monogram" aria-hidden="true">
-        {text.monogram}
-      </span>
-      <span className="cover-masthead">{text.masthead}</span>
-      {text.kicker ? <span className="cover-kicker">{text.kicker}</span> : null}
-      <span className="cover-main-title">{text.title}</span>
-      <span className="cover-columns">
-        {text.columns.map((line) => (
-          <span key={line}>{line}</span>
-        ))}
-      </span>
-      {text.credit ? <span className="cover-credit">{text.credit}</span> : null}
+      {hasBlocks ? (
+        textBlocks!.map((block) => (
+          <span
+            key={block.id}
+            className={`cover-text ${block.role ?? 'body'}`}
+            style={{
+              left: `${block.x * 100}%`,
+              top: `${block.y * 100}%`,
+              width: `${block.w * 100}%`,
+              height: `${block.h * 100}%`,
+              color: block.color,
+              fontFamily:
+                (block.fontFamily ?? 'serif') === 'sans' ? 'var(--sans)' : 'var(--serif)',
+              fontSize: `${textFontSize(block)}cqw`,
+            }}
+          >
+            {block.text}
+          </span>
+        ))
+      ) : (
+        <>
+          <span className="cover-monogram" aria-hidden="true">
+            {text.monogram}
+          </span>
+          <span className="cover-masthead">{text.masthead}</span>
+          {text.kicker ? <span className="cover-kicker">{text.kicker}</span> : null}
+          <span className="cover-main-title">{text.title}</span>
+          <span className="cover-columns">
+            {text.columns.map((line) => (
+              <span key={line}>{line}</span>
+            ))}
+          </span>
+          {text.credit ? <span className="cover-credit">{text.credit}</span> : null}
+        </>
+      )}
     </div>
   );
 }

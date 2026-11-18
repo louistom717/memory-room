@@ -60,18 +60,19 @@ export const SPINE_STYLES: Record<SpineStyle, SpineStylePreset> = {
 export const SPINE_STYLE_IDS: SpineStyle[] = ['travel', 'minimal', 'lifestyle', 'bw', 'academic'];
 
 /**
- * 当前封面预设到书脊风格的映射。
- * 最终五套封面风格落地后，这里会变成同名一一对应。
+ * 封面五套版式与书脊五套风格一一对应。
  */
 export function spineStyleForCover(preset: CoverPreset | undefined): SpineStyle {
   switch (preset) {
-    case 'street':
-      return 'bw';
-    case 'fashion':
-    case 'home':
+    case 'minimal':
+      return 'minimal';
+    case 'lifestyle':
       return 'lifestyle';
+    case 'bw':
+      return 'bw';
+    case 'academic':
+      return 'academic';
     case 'travel':
-    case 'classic':
     default:
       return 'travel';
   }

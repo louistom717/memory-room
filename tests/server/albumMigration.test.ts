@@ -53,7 +53,8 @@ describe('旧影集数据迁移', () => {
     expect(res.statusCode).toBe(200);
     const { album, pages } = res.json();
     expect(album.pageRatio).toBe('portrait');
-    expect(album.coverPreset).toBe('classic');
+    expect(album.coverPreset).toBe('travel');
+    expect(album.coverTextsSeeded).toBe(true);
     expect(album.spineTexts.map((entry: { slot: string }) => entry.slot)).toEqual([
       'author',
       'issue',
@@ -70,6 +71,7 @@ describe('旧影集数据迁移', () => {
     const stored = raw.albums[0];
     expect(stored.spineTexts).toHaveLength(3);
     expect(stored.pageRatio).toBe('portrait');
+    expect(stored.coverTextsSeeded).toBe(true);
     expect(stored.layout[0].elements[0].text).toBe('旧影集');
   });
 

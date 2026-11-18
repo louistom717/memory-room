@@ -14,6 +14,7 @@ import {
   normalizeTextFontFamily,
 } from './albumLayout.ts';
 import { normalizeCoverPreset } from './coverPresets.ts';
+import { defaultCoverBlocks } from './coverLayout.ts';
 import { nowIso } from './dates.ts';
 
 export const ALBUM_STYLE_IDS: AlbumStyle[] = ['editorial', 'gallery', 'diary', 'cinema'];
@@ -118,12 +119,38 @@ export function syncCoverTitle(layout: AlbumLayoutPage[] | null, title: string):
 }
 
 /**
+ * 给旧影集的封面补上所选版式的默认文字框。
+ * 只覆盖「没有文字」或「只有默认标题」的封面；用户自己改过的文字原样保留。
+ */
+export function seedCoverTexts(
+  layout: AlbumLayoutPage[] | null,
+  preset: unknown,
+  title: string,
+): AlbumLayoutPage[] | null {
+  if (!layout || layout.length === 0) return layout;
+  const [cover, ...rest] = layout;
+  const texts = cover.elements.filter((element) => element.kind === 'text');
+  const hasCustomText = texts.some(
+    (element) => !(element.id === 'cover-title' && element.role === 'title'),
+  );
+  if (hasCustomText) return layout;
+  const photos = cover.elements.filter((element) => element.kind !== 'text');
+  return [{ ...cover, elements: [...photos, ...defaultCoverBlocks(preset, title)] }, ...rest];
+}
+
+/**
  * 把旧版影集（可能缺 pageRatio / coverPreset / spineTexts，或缺少封面标题元素）
  * 迁移到当前模型。照片、排版、风格等已有数据原样保留。
  */
 export function normalizeAlbumRecord(raw: Record<string, unknown>): Album {
   const title = albumTitle(raw.title);
-  const layout = syncCoverTitle(normalizeAlbumLayout(raw.layout), title);
+  const coverPreset = normalizeCoverPreset(raw.coverPreset);
+  const seeded = raw.coverTextsSeeded === true;
+  const normalizedLayout = normalizeAlbumLayout(raw.layout);
+  const layout = syncCoverTitle(
+    seeded ? normalizedLayout : seedCoverTexts(normalizedLayout, coverPreset, title),
+    title,
+  );
   const createdAt = typeof raw.createdAt === 'string' && raw.createdAt ? raw.createdAt : nowIso();
   const updatedAt = typeof raw.updatedAt === 'string' && raw.updatedAt ? raw.updatedAt : createdAt;
   const photoIds = Array.isArray(raw.photoIds)
@@ -144,7 +171,8 @@ export function normalizeAlbumRecord(raw: Record<string, unknown>): Album {
     typography: normalizeAlbumTypography(raw.typography),
     layout,
     pageRatio: normalizeAlbumPageRatio(raw.pageRatio),
-    coverPreset: normalizeCoverPreset(raw.coverPreset),
+    coverPreset,
+    coverTextsSeeded: true,
     spineTexts: normalizeSpineTexts(raw.spineTexts),
     createdAt,
     updatedAt,

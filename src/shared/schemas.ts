@@ -124,7 +124,10 @@ export const albumSchema = z
     }),
     layout: z.array(albumLayoutPageSchema).nullable().default(null),
     pageRatio: z.enum(['portrait', 'square', 'landscape']).default('portrait'),
-    coverPreset: z.enum(['classic', 'fashion', 'home', 'travel', 'street']).default('classic'),
+    coverPreset: z
+      .enum(['travel', 'minimal', 'lifestyle', 'bw', 'academic', 'classic', 'fashion', 'home', 'street'])
+      .default('travel'),
+    coverTextsSeeded: z.boolean().optional(),
     spineTexts: z.array(albumSpineTextSchema).optional(),
     createdAt: iso,
     updatedAt: iso,
