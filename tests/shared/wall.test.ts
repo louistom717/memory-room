@@ -22,6 +22,7 @@ import {
   patchWallNote,
   resizeWallShape,
   upsertWallNote,
+  wallBackdropVars,
   zoomWallView,
   zBottom,
   zTop,
@@ -75,6 +76,27 @@ describe('随心贴墙面数学与纸色', () => {
     expect(normalizePaperColor('#000000')).toBe(allowed[0]);
     expect(inkForPaper('#f3e7c9')).toBe('#3a322a');
     expect(inkForPaper('#2c2c2c')).toBe('#f7f2e8');
+  });
+
+  it('背景层拿到与便签层同一套缩放/平移参数', () => {
+    expect(wallBackdropVars({ zoom: 1, panX: 0, panY: 0 })).toEqual({
+      '--wall-zoom': 1,
+      '--wall-pan-x': '0px',
+      '--wall-pan-y': '0px',
+    });
+    expect(wallBackdropVars({ zoom: 2.3456, panX: 12.3456, panY: -8.2 })).toEqual({
+      '--wall-zoom': 2.346,
+      '--wall-pan-x': '12.35px',
+      '--wall-pan-y': '-8.2px',
+    });
+    // 缩放沿用视图的 20%～300% 限制，非法值退回默认
+    expect(wallBackdropVars({ zoom: 99, panX: 1, panY: 1 })['--wall-zoom']).toBe(3);
+    expect(wallBackdropVars({ zoom: 0.05, panX: 1, panY: 1 })['--wall-zoom']).toBe(0.2);
+    expect(wallBackdropVars({ zoom: Number.NaN, panX: Number.NaN, panY: Number.NaN })).toEqual({
+      '--wall-zoom': 1,
+      '--wall-pan-x': '0px',
+      '--wall-pan-y': '0px',
+    });
   });
 
   it('新贴物品落在空格子里，12 次内不重叠且都在墙内', () => {

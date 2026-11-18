@@ -40,3 +40,35 @@ describe('随心贴拖拽背景板更灵敏', () => {
     expect(wallPage).toMatch(/setView\(panWallView\(origin, latest\.dx, latest\.dy\)\)/);
   });
 });
+
+describe('背景墙随缩放与拖拽同步变化', () => {
+  it('画布把视图的缩放与平移写成 CSS 变量，纹理层跟着一起动', () => {
+    expect(wallPage).toMatch(/style=\{wallBackdropVars\(view\) as CSSProperties\}/);
+    const canvas = rule('.wall-canvas');
+    expect(canvas).toMatch(/--wall-zoom:\s*1/);
+    expect(canvas).toMatch(/--wall-pan-x:\s*0px/);
+    expect(canvas).toMatch(/--wall-pan-y:\s*0px/);
+  });
+
+  it('纹理放在独立的 ::before 层：瓦片大小乘缩放、原点跟平移，并且是重复图案', () => {
+    const layer = rule('.wall-canvas::before');
+    expect(layer).toMatch(/background-repeat:\s*repeat/);
+    expect(layer).toMatch(/inset:\s*0/);
+
+    for (const key of ['cork', 'linen', 'dusk']) {
+      const texture = rule(`.wallpaper-${key}::before`);
+      expect(texture).toMatch(/background-image:/);
+      expect(texture).toMatch(/background-size:[^;]*var\(--wall-zoom\)/);
+      expect(texture).toMatch(/background-position:[^;]*var\(--wall-pan-x\)[^;]*var\(--wall-pan-y\)/);
+    }
+  });
+
+  it('墙纸选择器只负责底色与侧光，色块预览不再复用画布纹理类', () => {
+    expect(wallPage).toMatch(/wall-paper-dot swatch-\$\{key\}/);
+    expect(wallPage).not.toMatch(/wall-paper-dot wallpaper-\$\{key\}/);
+    for (const key of ['cork', 'linen', 'dusk']) {
+      expect(rule(`.swatch-${key}`)).toMatch(/background/);
+    }
+    expect(rule('.wallpaper-cork')).not.toMatch(/radial-gradient/);
+  });
+});

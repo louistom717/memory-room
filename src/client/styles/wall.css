@@ -156,6 +156,24 @@
   touch-action: none;
   background-color: #c9a877;
   user-select: none;
+  --wall-zoom: 1;
+  --wall-pan-x: 0px;
+  --wall-pan-y: 0px;
+}
+
+/*
+ * 墙面纹理层：瓦片大小乘以缩放、原点跟着平移，
+ * 与便签层共用 view.zoom / view.panX / view.panY，拖动缩放时墙纸一起动。
+ * 纹理是重复图案，所以画布无限平移也不会露出空白边。
+ */
+.wall-canvas::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-repeat: repeat;
+  will-change: background-position, background-size;
 }
 
 .wall-canvas.is-panning {
@@ -208,32 +226,74 @@
   cursor: copy;
 }
 
-/* 三种墙纸：软木 / 亚麻 / 暮色 */
+/* 三种墙纸：底色与固定侧光留在画布上，纹理交给随视图移动的 ::before 层 */
 .wallpaper-cork {
   background-color: #c9a877;
+  background-image: linear-gradient(150deg, #d3b284 0%, #c2a06d 55%, #b38f5d 100%);
+}
+
+.wallpaper-cork::before {
   background-image:
     radial-gradient(rgba(96, 66, 34, 0.3) 1px, transparent 1.7px),
-    radial-gradient(rgba(255, 246, 230, 0.55) 1px, transparent 1.7px),
-    linear-gradient(150deg, #d3b284 0%, #c2a06d 55%, #b38f5d 100%);
-  background-size: 9px 9px, 13px 13px, 100% 100%;
-  background-position: 0 0, 4px 7px, 0 0;
+    radial-gradient(rgba(255, 246, 230, 0.55) 1px, transparent 1.7px);
+  background-size:
+    calc(9px * var(--wall-zoom)) calc(9px * var(--wall-zoom)),
+    calc(13px * var(--wall-zoom)) calc(13px * var(--wall-zoom));
+  background-position:
+    var(--wall-pan-x) var(--wall-pan-y),
+    calc(4px * var(--wall-zoom) + var(--wall-pan-x)) calc(7px * var(--wall-zoom) + var(--wall-pan-y));
 }
 
 .wallpaper-linen {
   background-color: #e6dbc6;
+  background-image: linear-gradient(160deg, #eee4d1 0%, #ddd0b8 100%);
+}
+
+.wallpaper-linen::before {
   background-image:
     repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.55) 0 1px, transparent 1px 3px),
-    repeating-linear-gradient(90deg, rgba(150, 128, 96, 0.16) 0 1px, transparent 1px 3px),
-    linear-gradient(160deg, #eee4d1 0%, #ddd0b8 100%);
+    repeating-linear-gradient(90deg, rgba(150, 128, 96, 0.16) 0 1px, transparent 1px 3px);
+  background-size:
+    calc(3px * var(--wall-zoom)) calc(3px * var(--wall-zoom)),
+    calc(3px * var(--wall-zoom)) calc(3px * var(--wall-zoom));
+  background-position: var(--wall-pan-x) var(--wall-pan-y), var(--wall-pan-x) var(--wall-pan-y);
 }
 
 .wallpaper-dusk {
   background-color: #59616d;
   background-image:
-    radial-gradient(rgba(255, 255, 255, 0.1) 1px, transparent 1.6px),
     radial-gradient(120% 100% at 20% 0%, rgba(255, 214, 170, 0.22), transparent 55%),
     linear-gradient(165deg, #6d7684 0%, #4d5561 60%, #3c434d 100%);
-  background-size: 11px 11px, 100% 100%, 100% 100%;
+}
+
+.wallpaper-dusk::before {
+  background-image: radial-gradient(rgba(255, 255, 255, 0.1) 1px, transparent 1.6px);
+  background-size: calc(11px * var(--wall-zoom)) calc(11px * var(--wall-zoom));
+  background-position: var(--wall-pan-x) var(--wall-pan-y);
+}
+
+/* 选择器上的小色块预览：尺寸固定，不跟画布缩放 */
+.swatch-cork {
+  background-color: #c9a877;
+  background-image:
+    radial-gradient(rgba(96, 66, 34, 0.3) 1px, transparent 1.7px),
+    radial-gradient(rgba(255, 246, 230, 0.55) 1px, transparent 1.7px);
+  background-size: 6px 6px, 8px 8px;
+}
+
+.swatch-linen {
+  background-color: #e6dbc6;
+  background-image:
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.55) 0 1px, transparent 1px 3px),
+    repeating-linear-gradient(90deg, rgba(150, 128, 96, 0.16) 0 1px, transparent 1px 3px);
+}
+
+.swatch-dusk {
+  background-color: #59616d;
+  background-image:
+    radial-gradient(rgba(255, 255, 255, 0.1) 1px, transparent 1.6px),
+    linear-gradient(165deg, #6d7684 0%, #4d5561 60%, #3c434d 100%);
+  background-size: 7px 7px, 100% 100%;
 }
 
 .wall-empty {

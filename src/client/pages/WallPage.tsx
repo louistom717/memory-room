@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { PointerEvent as ReactPointerEvent } from 'react';
+import type { CSSProperties, PointerEvent as ReactPointerEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError, thumbUrl } from '../api.ts';
@@ -24,6 +24,7 @@ import {
   patchWallNote,
   resizeWallShape,
   upsertWallNote,
+  wallBackdropVars,
   zBottom,
   zTop,
   zoomWallView,
@@ -543,7 +544,7 @@ export default function WallPage() {
               title={WALLPAPERS[key].hint}
               onClick={() => changeWallpaper(key)}
             >
-              <span className={`wall-paper-dot wallpaper-${key}`} />
+              <span className={`wall-paper-dot swatch-${key}`} />
               {WALLPAPERS[key].label}
             </button>
           ))}
@@ -553,6 +554,7 @@ export default function WallPage() {
           <div
             className={`wall-canvas wallpaper-${wallpaper} ${panning ? 'is-panning' : ''}`}
             ref={wallRef}
+            style={wallBackdropVars(view) as CSSProperties}
             onPointerDown={beginCanvasPan}
             onClick={(event) => {
               if (pannedRef.current) {

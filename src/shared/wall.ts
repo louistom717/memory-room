@@ -114,6 +114,24 @@ export function panWallView(view: WallView, dx: number, dy: number): WallView {
   };
 }
 
+/**
+ * 背景墙纹理层用的 CSS 变量：瓦片大小 × 缩放、纹理原点跟随平移，
+ * 与便签层共用同一套视图参数，缩放和拖动时墙纸不会“钉”在原地。
+ */
+export function wallBackdropVars(view: WallView): {
+  '--wall-zoom': number;
+  '--wall-pan-x': string;
+  '--wall-pan-y': string;
+} {
+  const zoom = clampWallZoom(view.zoom);
+  const round = (value: number) => Math.round((Number.isFinite(value) ? value : 0) * 100) / 100;
+  return {
+    '--wall-zoom': zoom,
+    '--wall-pan-x': `${round(view.panX)}px`,
+    '--wall-pan-y': `${round(view.panY)}px`,
+  };
+}
+
 /** 轻微的、可复现的随机倾斜：同样数量的物品得到同样的角度，便于测试与重绘稳定。 */
 export function tiltForIndex(index: number): number {
   const table = [-4.5, 3.2, -2.1, 5.4, -5.8, 1.8, 4.1, -3.6, 2.6, -1.2, 5.9, -4.9];
