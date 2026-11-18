@@ -41,6 +41,6 @@ describe('影集阅读器：仿真翻页', () => {
 
   it('开启减少动态效果时翻页几乎瞬时完成', () => {
     expect(css).toMatch(/prefers-reduced-motion:\s*reduce/);
-    expect(rule('.reader-turn.next')).toMatch(/animation:\s*page-flip-next\s+680ms/);
+    expect(rule('.reader-turn.next')).toMatch(/animation:\s*page-flip-next\s+800ms/);
   });
 });

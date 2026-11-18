@@ -8,7 +8,10 @@ import { normalizeCoverPreset } from '../../shared/coverPresets.ts';
 import AlbumCover from '../components/AlbumCover.tsx';
 import type { AlbumPage, StylePreset } from '../../shared/albumLayout.ts';
 import {
+  TURN_DURATION,
+  TURN_EASING,
   dragProgress,
+  pageCurl,
   readerHitZone,
   settleDuration,
   shouldCompleteTurn,
@@ -78,7 +81,10 @@ function PageSheet({
                 width: `${block.w * 100}%`,
                 height: `${block.h * 100}%`,
               }}
-              onClick={() => onOpenPhoto(block.photoId)}
+              onClick={(event) => {
+                event.stopPropagation();
+                onOpenPhoto(block.photoId);
+              }}
             >
               <img src={`/media/thumb/${block.photoId}/1600`} alt="" />
             </button>
@@ -112,7 +118,10 @@ function PageSheet({
                 width: `${block.w * 100}%`,
                 height: `${block.h * 100}%`,
               }}
-              onClick={() => onOpenPhoto(block.photoId)}
+              onClick={(event) => {
+                event.stopPropagation();
+                onOpenPhoto(block.photoId);
+              }}
             >
               <img src={`/media/thumb/${block.photoId}/1600`} alt="" />
             </button>
@@ -212,7 +221,7 @@ export default function AlbumReader() {
       playPaperTurn(1);
       requestAnimationFrame(() => {
         requestAnimationFrame(() => {
-          const duration = settleDuration(0);
+          const duration = TURN_DURATION;
           setTurn((prev) => (prev ? { ...prev, progress: 1, settle: duration } : prev));
           finishTimer.current = window.setTimeout(() => setTurn(null), duration + 30);
         });
@@ -432,22 +441,27 @@ export default function AlbumReader() {
               className={`reader-spread ${spread === 0 ? 'is-cover' : ''}`}
               style={{ aspectRatio: spreadRatioCss(album.pageRatio) }}
             >
-              <div className="reader-half left">
+              <div className="reader-half left" onClick={() => go(spread - 1)}>
                 {current.left ? renderSheet(current.left) : <div className="reader-endpaper" />}
               </div>
-              <div className="reader-half right">{renderSheet(current.right)}</div>
+              <div className="reader-half right" onClick={() => go(spread + 1)}>
+                {renderSheet(current.right)}
+              </div>
               <span className="reader-spine" aria-hidden="true" />
               {turn && (turnFront || turnBack) ? (
                 <div
                   key={`${turn.from}-${turn.dir}-${turn.mode}`}
                   className={`reader-turn driven ${turn.dir}`}
+                  data-settling={turn.settle > 0 || undefined}
                   style={
                     {
                       transform: `rotateY(${turnAngle(turn.progress, turn.dir)}deg)`,
                       transition: turn.settle
-                        ? `transform ${turn.settle}ms cubic-bezier(0.22, 0.61, 0.36, 1)`
+                        ? `transform ${turn.settle}ms ${TURN_EASING}`
                         : 'none',
                       '--turn-progress': String(turn.progress),
+                      '--turn-curl': String(pageCurl(turn.progress)),
+                      '--turn-settle-duration': turn.settle ? `${turn.settle}ms` : undefined,
                     } as CSSProperties
                   }
                   onTransitionEnd={(event) => {

@@ -37,8 +37,8 @@ describe('全局约束：写实纸张、短动效、无突兀跳变', () => {
   });
 
   it('翻页释放时长来自统一的缓动参数，不会出现瞬跳', () => {
-    expect(reader).toContain('const duration = settleDuration(0);');
+    expect(reader).toContain('const duration = TURN_DURATION;');
     expect(reader).toContain('const duration = settleDuration(drag.velocity);');
-    expect(reader).toContain('cubic-bezier(0.22, 0.61, 0.36, 1)');
+    expect(reader).toContain('TURN_EASING');
   });
 });

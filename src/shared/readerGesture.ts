@@ -9,6 +9,21 @@ export const TURN_EDGE_RATIO = 0.1;
 /** 拖动超过页宽 30% 完成翻页，否则回弹。 */
 export const TURN_COMPLETE_RATIO = 0.3;
 
+/** 单击翻页的固定时长：翻起 800ms，含落地前的极轻回弹。 */
+export const TURN_DURATION = 800;
+
+/**
+ * 前快后慢的缓动，终点略微越过 1 再回落，形成落地回弹。
+ * 阅读器内的 800ms 翻页都用同一条曲线。
+ */
+export const TURN_EASING = 'cubic-bezier(0.2, 0.72, 0.24, 1.02)';
+
+/** 卷曲程度：翻页到一半时最大，起落两端归零。 */
+export function pageCurl(progress: number): number {
+  const p = clamp(Number.isFinite(progress) ? progress : 0, 0, 1);
+  return Math.sin(Math.PI * p);
+}
+
 export type ReaderHitZone = 'turn-prev' | 'turn-next' | 'body';
 export type TurnDirection = 'next' | 'prev';
 

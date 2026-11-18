@@ -106,7 +106,7 @@ describe('翻页手势接到阅读器与纸张音', () => {
     expect(reader).toContain("'--turn-progress': String(turn.progress)");
     expect(css).toContain('.reader-turn.driven,');
     expect(css).toContain('animation: none;');
-    expect(css).toContain('calc(var(--turn-progress, 0) * 0.78)');
+    expect(css).toContain('calc(var(--turn-progress, 0) * 0.85)');
   });
 
   it('纸张摩擦声用 WebAudio 合成，不依赖外部音频文件', () => {
