@@ -113,6 +113,7 @@ export const albumSchema = z
     }),
     layout: z.array(albumLayoutPageSchema).nullable().default(null),
     pageRatio: z.enum(['portrait', 'square', 'landscape']).default('portrait'),
+    coverPreset: z.enum(['classic', 'fashion', 'home', 'travel', 'street']).default('classic'),
     createdAt: iso,
     updatedAt: iso,
     lastExportAt: z.string().nullable().default(null),

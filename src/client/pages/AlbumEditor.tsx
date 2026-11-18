@@ -3,6 +3,8 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError, thumbUrl } from '../api.ts';
 import { useApp } from '../state.ts';
+import AlbumCover from '../components/AlbumCover.tsx';
+import { COVER_PRESETS, COVER_PRESET_IDS, normalizeCoverPreset } from '../../shared/coverPresets.ts';
 import {
   PAGE_RATIOS,
   STYLE_PRESETS,
@@ -22,6 +24,7 @@ import type {
   AlbumTypography,
   BodyPosition,
   BodySize,
+  CoverPreset,
   Photo,
   TitleFont,
 } from '../../shared/types.ts';
@@ -49,6 +52,7 @@ export default function AlbumEditor() {
   const [pageRatio, setPageRatio] = useState<AlbumPageRatio>('portrait');
   const [typo, setTypo] = useState<AlbumTypography>(DEFAULT_TYPO);
   const [coverId, setCoverId] = useState<string | null>(null);
+  const [coverPreset, setCoverPreset] = useState<CoverPreset>('classic');
   const [saving, setSaving] = useState(false);
   const [knownPhotos, setKnownPhotos] = useState<Record<string, Photo>>({});
   const [posEdit, setPosEdit] = useState<{ id: string; value: string } | null>(null);
@@ -87,6 +91,7 @@ export default function AlbumEditor() {
     setPageRatio(normalizePageRatio(album.pageRatio));
     setTypo(album.typography);
     setCoverId(album.coverPhotoId);
+    setCoverPreset(normalizeCoverPreset(album.coverPreset));
     setLayoutPages(album.layout ?? null);
     setHydrated(true);
   }, [isEdit, albumQuery.data, hydrated]);
@@ -385,6 +390,7 @@ export default function AlbumEditor() {
           typography: typo,
           layout: layoutPages,
           pageRatio,
+          coverPreset,
         });
         await queryClient.invalidateQueries();
         toast('影集已更新');
@@ -398,6 +404,7 @@ export default function AlbumEditor() {
           typography: typo,
           layout: layoutPages,
           pageRatio,
+          coverPreset,
         });
         await queryClient.invalidateQueries();
         toast('影集已生成');
@@ -687,14 +694,24 @@ export default function AlbumEditor() {
               </div>
               <p className="muted small">封面是影集在书架上的样子。</p>
               <div className="cover-layout">
-                <div className={`cover-preview style-${style}`}>
-                  {coverPhoto ? (
-                    <img src={thumbUrl(coverPhoto, '640')} alt="封面" />
-                  ) : (
-                    <span className="cover-empty">尚未选择封面</span>
-                  )}
-                  <span className="cover-title">{title || '未命名影集'}</span>
-                </div>
+                {coverPreset === 'classic' ? (
+                  <div className={`cover-preview style-${style}`}>
+                    {coverPhoto ? (
+                      <img src={thumbUrl(coverPhoto, '640')} alt="封面" />
+                    ) : (
+                      <span className="cover-empty">尚未选择封面</span>
+                    )}
+                    <span className="cover-title">{title || '未命名影集'}</span>
+                  </div>
+                ) : (
+                  <AlbumCover
+                    preset={coverPreset}
+                    title={title}
+                    photoId={coverId}
+                    photoCount={ids.length}
+                    className="cover-preview-art"
+                  />
+                )}
                 <div className="cover-choices">
                   {orderedPhotos.map((photo) => (
                     <button
@@ -706,6 +723,35 @@ export default function AlbumEditor() {
                     </button>
                   ))}
                 </div>
+              </div>
+              <div className="field" style={{ marginTop: 22 }}>
+                <span>封面版式</span>
+                <div className="cover-presets">
+                  {COVER_PRESET_IDS.map((presetId) => (
+                    <button
+                      key={presetId}
+                      className={`cover-preset ${coverPreset === presetId ? 'active' : ''}`}
+                      title={COVER_PRESETS[presetId].description}
+                      onClick={() => setCoverPreset(presetId)}
+                    >
+                      <AlbumCover
+                        preset={presetId}
+                        title={title}
+                        photoId={coverId}
+                        photoCount={ids.length}
+                        className="cover-preset-thumb"
+                      />
+                      <span>{COVER_PRESETS[presetId].label}</span>
+                    </button>
+                  ))}
+                </div>
+                {coverPreset !== 'classic' ? (
+                  <button className="btn text small" onClick={() => setCoverPreset('classic')}>
+                    回到经典自由排版
+                  </button>
+                ) : (
+                  <p className="muted small">经典排版下，封面照片与文字可在第 6 步自由拖拽。</p>
+                )}
               </div>
             </section>
           )}
@@ -913,6 +959,11 @@ export default function AlbumEditor() {
                       {layoutPageIndex === 0 ? '封面' : `第 ${layoutPageIndex + 1} 页`} ·{' '}
                       {currentPage.elements.length} 个元素 · 位置会随影集一起保存
                     </p>
+                    {layoutPageIndex === 0 && coverPreset !== 'classic' ? (
+                      <p className="muted small">
+                        封面正在使用「{COVER_PRESETS[coverPreset].label}」版式；要自由拖拽封面元素，请在第 5 步切换为经典自由排版。
+                      </p>
+                    ) : null}
                   </div>
                 </div>
               )}
@@ -978,14 +1029,24 @@ export default function AlbumEditor() {
                     {saving ? '正在写入…' : isEdit ? '保存修改' : '生成影集'}
                   </button>
                 </div>
-                <div className={`cover-preview small style-${style}`}>
-                  {coverPhoto ? (
-                    <img src={thumbUrl(coverPhoto, '640')} alt="封面" />
-                  ) : (
-                    <span className="cover-empty">尚未选择封面</span>
-                  )}
-                  <span className="cover-title">{title || '未命名影集'}</span>
-                </div>
+                {coverPreset === 'classic' ? (
+                  <div className={`cover-preview small style-${style}`}>
+                    {coverPhoto ? (
+                      <img src={thumbUrl(coverPhoto, '640')} alt="封面" />
+                    ) : (
+                      <span className="cover-empty">尚未选择封面</span>
+                    )}
+                    <span className="cover-title">{title || '未命名影集'}</span>
+                  </div>
+                ) : (
+                  <AlbumCover
+                    preset={coverPreset}
+                    title={title}
+                    photoId={coverId}
+                    photoCount={ids.length}
+                    className="cover-preview-art small"
+                  />
+                )}
               </div>
             </section>
           )}

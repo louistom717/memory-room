@@ -36,6 +36,7 @@ import type {
   WallItem,
 } from '../shared/types.ts';
 import { buildAlbumPages, normalizeAlbumLayout, normalizePageRatio, PAGE_PRESETS } from '../shared/albumLayout.ts';
+import { normalizeCoverPreset } from '../shared/coverPresets.ts';
 import {
   clampCoordinate,
   clampScale,
@@ -513,6 +514,7 @@ export async function registerRoutes(app: FastifyInstance, ctx: RouteContext): P
       typography,
       layout: normalizeAlbumLayout(body.layout),
       pageRatio: normalizePageRatio(body.pageRatio),
+      coverPreset: normalizeCoverPreset(body.coverPreset),
       createdAt: now,
       updatedAt: now,
       lastExportAt: null,
@@ -545,6 +547,7 @@ export async function registerRoutes(app: FastifyInstance, ctx: RouteContext): P
       if (body.typography) album.typography = normalizeTypography(body.typography);
       if ('layout' in body) album.layout = normalizeAlbumLayout(body.layout);
       if ('pageRatio' in body) album.pageRatio = normalizePageRatio(body.pageRatio);
+      if ('coverPreset' in body) album.coverPreset = normalizeCoverPreset(body.coverPreset);
       album.updatedAt = nowIso();
     });
     return store.state.albums.find((a) => a.id === id);

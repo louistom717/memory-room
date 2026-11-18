@@ -894,6 +894,401 @@
   z-index: 1;
 }
 
+/* 封面版式预设：2:3 竖版，全部层级由代码排版 */
+.album-cover-art {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 2 / 3;
+  overflow: hidden;
+  background: #2c2722;
+  container-type: inline-size;
+  isolation: isolate;
+}
+
+.cover-preview-art {
+  width: 240px;
+  height: auto;
+  box-shadow: var(--shadow-card);
+}
+
+.cover-preview-art.small {
+  width: 190px;
+}
+
+.cover-preset-thumb {
+  width: 100%;
+  pointer-events: none;
+}
+
+.reader-page .album-cover-art {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  aspect-ratio: auto;
+}
+
+.album-cover-art .cover-subject {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.album-cover-art .cover-wash {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: linear-gradient(180deg, rgba(12, 10, 9, 0.46), transparent 34%, transparent 58%, rgba(12, 10, 9, 0.68));
+}
+
+.album-cover-art .cover-placeholder {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 12%;
+  font-size: 3.2cqw;
+  letter-spacing: 0.18em;
+  color: rgba(255, 255, 255, 0.72);
+}
+
+.cover-fashion .cover-placeholder {
+  background: linear-gradient(145deg, #cdbba6, #8d7a68 52%, #4a4038);
+}
+
+.cover-home .cover-placeholder {
+  background: linear-gradient(145deg, #d8d3ca, #a29a8e 60%, #6d675f);
+}
+
+.cover-travel .cover-placeholder {
+  background: linear-gradient(145deg, #9fb3a8, #5d7a74 55%, #33474a);
+}
+
+.cover-street .cover-placeholder {
+  background: linear-gradient(140deg, #d0476d, #6d2e52 46%, #191317);
+}
+
+.album-cover-art .cover-masthead,
+.album-cover-art .cover-kicker,
+.album-cover-art .cover-main-title,
+.album-cover-art .cover-columns,
+.album-cover-art .cover-credit,
+.album-cover-art .cover-monogram {
+  position: absolute;
+  z-index: 2;
+}
+
+.album-cover-art .cover-columns {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7cqw;
+}
+
+/* 高端时尚：超大粗衬线刊名压叠人物 */
+.cover-fashion .cover-masthead {
+  top: 2cqw;
+  left: 0;
+  right: 0;
+  text-align: center;
+  font-family: var(--serif);
+  font-weight: 600;
+  font-size: 16cqw;
+  line-height: 1;
+  letter-spacing: 0.04em;
+  color: #f7eddc;
+  text-shadow: 0 1cqw 3cqw rgba(0, 0, 0, 0.38);
+}
+
+.cover-fashion .cover-kicker {
+  top: 18.5cqw;
+  left: 5cqw;
+  font-family: var(--sans);
+  font-size: 2.2cqw;
+  letter-spacing: 0.3em;
+  color: #efe3d0;
+}
+
+.cover-fashion .cover-main-title {
+  left: 5cqw;
+  bottom: 11cqw;
+  width: 62%;
+  font-family: var(--serif);
+  font-size: 6.6cqw;
+  line-height: 1.12;
+  color: #fff;
+  text-shadow: 0 1cqw 2cqw rgba(0, 0, 0, 0.4);
+}
+
+.cover-fashion .cover-columns {
+  right: 5cqw;
+  bottom: 11.5cqw;
+  text-align: right;
+  font-family: var(--sans);
+  font-size: 2cqw;
+  line-height: 1.5;
+  letter-spacing: 0.08em;
+  color: rgba(255, 255, 255, 0.86);
+}
+
+.cover-fashion .cover-credit {
+  left: 5cqw;
+  bottom: 3.4cqw;
+  font-family: var(--sans);
+  font-size: 1.8cqw;
+  letter-spacing: 0.32em;
+  color: rgba(255, 255, 255, 0.68);
+}
+
+.cover-fashion .cover-monogram {
+  display: none;
+}
+
+/* 家居建筑：左上角字母缩写 + 中文刊名，底部主题标题 */
+.cover-home .cover-wash {
+  background: linear-gradient(180deg, rgba(20, 18, 16, 0.34), transparent 32%, transparent 62%, rgba(16, 14, 12, 0.62));
+}
+
+.cover-home .cover-monogram {
+  top: 5cqw;
+  left: 5cqw;
+  width: 10cqw;
+  height: 10cqw;
+  display: grid;
+  place-items: center;
+  border: 0.35cqw solid rgba(255, 255, 255, 0.85);
+  font-family: var(--sans);
+  font-size: 3.2cqw;
+  letter-spacing: 0.04em;
+  color: #fff;
+}
+
+.cover-home .cover-masthead {
+  top: 5.6cqw;
+  left: 17.5cqw;
+  font-family: var(--sans);
+  font-weight: 600;
+  font-size: 5.6cqw;
+  letter-spacing: 0.08em;
+  color: #fff;
+}
+
+.cover-home .cover-kicker {
+  top: 13cqw;
+  left: 17.8cqw;
+  font-family: var(--sans);
+  font-size: 1.9cqw;
+  letter-spacing: 0.22em;
+  color: rgba(255, 255, 255, 0.72);
+}
+
+.cover-home .cover-main-title {
+  left: 5cqw;
+  bottom: 10cqw;
+  width: 72%;
+  font-family: var(--serif);
+  font-size: 6.2cqw;
+  line-height: 1.16;
+  color: #fff;
+  text-shadow: 0 0.8cqw 2cqw rgba(0, 0, 0, 0.35);
+}
+
+.cover-home .cover-columns {
+  left: 5cqw;
+  bottom: 4.6cqw;
+  font-family: var(--sans);
+  font-size: 2cqw;
+  color: rgba(255, 255, 255, 0.82);
+}
+
+.cover-home .cover-credit {
+  right: 5cqw;
+  bottom: 4.6cqw;
+  font-family: var(--sans);
+  font-size: 1.8cqw;
+  letter-spacing: 0.18em;
+  color: rgba(255, 255, 255, 0.6);
+}
+
+/* 旅行地理：品牌识别区 + 横跨画面的白色粗衬线刊名 + 侧边色带 */
+.cover-travel::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 2.6cqw;
+  z-index: 2;
+  background: #d8a33c;
+}
+
+.cover-travel .cover-wash {
+  background: linear-gradient(180deg, rgba(10, 14, 16, 0.5), transparent 38%, transparent 56%, rgba(10, 14, 16, 0.66));
+}
+
+.cover-travel .cover-monogram {
+  display: none;
+}
+
+.cover-travel .cover-masthead {
+  top: 10cqw;
+  left: 5cqw;
+  right: 8cqw;
+  font-family: var(--serif);
+  font-weight: 700;
+  font-size: 13cqw;
+  line-height: 1;
+  letter-spacing: 0.02em;
+  color: #fff;
+  text-shadow: 0 1cqw 3cqw rgba(0, 0, 0, 0.34);
+}
+
+.cover-travel .cover-kicker {
+  top: 5.4cqw;
+  left: 5cqw;
+  font-family: var(--sans);
+  font-size: 2.1cqw;
+  letter-spacing: 0.32em;
+  color: #f0d79a;
+}
+
+.cover-travel .cover-main-title {
+  left: 5cqw;
+  bottom: 14cqw;
+  width: 70%;
+  font-family: var(--serif);
+  font-weight: 700;
+  font-size: 7cqw;
+  line-height: 1.1;
+  color: #fff;
+}
+
+.cover-travel .cover-columns {
+  left: 5cqw;
+  bottom: 5cqw;
+  font-family: var(--sans);
+  font-size: 2cqw;
+  color: rgba(255, 255, 255, 0.84);
+}
+
+.cover-travel .cover-credit {
+  right: 7cqw;
+  bottom: 5cqw;
+  font-family: var(--sans);
+  font-size: 1.7cqw;
+  letter-spacing: 0.26em;
+  color: rgba(255, 255, 255, 0.65);
+}
+
+/* 先锋潮流：小型前卫字标、错位标题、高对比度 */
+.cover-street .cover-wash {
+  background: linear-gradient(180deg, rgba(10, 8, 10, 0.34), transparent 36%, transparent 52%, rgba(10, 8, 10, 0.76));
+}
+
+.cover-street .cover-monogram {
+  top: 4.5cqw;
+  right: 4.5cqw;
+  font-family: var(--sans);
+  font-weight: 800;
+  font-size: 12cqw;
+  line-height: 1;
+  color: transparent;
+  -webkit-text-stroke: 0.32cqw rgba(255, 255, 255, 0.65);
+}
+
+.cover-street .cover-masthead {
+  top: 5cqw;
+  left: 5cqw;
+  padding: 1.2cqw 2.2cqw;
+  background: #f4f1e8;
+  color: #161215;
+  font-family: var(--sans);
+  font-weight: 800;
+  font-size: 4.4cqw;
+  letter-spacing: 0.06em;
+}
+
+.cover-street .cover-kicker {
+  top: 13.5cqw;
+  left: 5cqw;
+  font-family: var(--sans);
+  font-weight: 700;
+  font-size: 2.1cqw;
+  letter-spacing: 0.22em;
+  color: #f2c94c;
+}
+
+.cover-street .cover-main-title {
+  left: 4.6cqw;
+  bottom: 13cqw;
+  width: 74%;
+  font-family: var(--sans);
+  font-weight: 800;
+  font-size: 8.2cqw;
+  line-height: 1.02;
+  letter-spacing: -0.01em;
+  color: #fff;
+  transform: rotate(-2.4deg);
+  text-shadow: 0.5cqw 0.5cqw 0 #e0407a;
+}
+
+.cover-street .cover-columns {
+  right: 5cqw;
+  bottom: 5.4cqw;
+  text-align: right;
+  font-family: var(--sans);
+  font-weight: 700;
+  font-size: 2cqw;
+  color: rgba(255, 255, 255, 0.86);
+}
+
+.cover-street .cover-credit {
+  left: 5cqw;
+  bottom: 5.4cqw;
+  font-family: var(--sans);
+  font-size: 1.7cqw;
+  letter-spacing: 0.28em;
+  color: rgba(255, 255, 255, 0.6);
+}
+
+.cover-presets {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: 12px;
+  margin: 10px 0 8px;
+}
+
+.cover-preset {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px;
+  border: 1px solid var(--line);
+  text-align: left;
+  transition: border-color 200ms var(--ease), transform 200ms var(--ease);
+}
+
+.cover-preset:hover {
+  transform: translateY(-2px);
+}
+
+.cover-preset.active {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+.cover-preset > span {
+  font-size: 12px;
+  color: var(--ink-soft);
+}
+
+.cover-preset.active > span {
+  color: var(--ink);
+}
+
 .cover-preview .cover-empty {
   display: flex;
   align-items: center;

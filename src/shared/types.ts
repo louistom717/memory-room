@@ -52,6 +52,7 @@ export interface Location {
 
 export type AlbumStyle = 'editorial' | 'gallery' | 'diary' | 'cinema';
 export type AlbumPageRatio = 'portrait' | 'square' | 'landscape';
+export type CoverPreset = 'classic' | 'fashion' | 'home' | 'travel' | 'street';
 export type TitleFont = 'serif' | 'sans';
 export type BodyPosition = 'bottom' | 'side' | 'top';
 export type BodySize = 'sm' | 'md' | 'lg';
@@ -91,6 +92,8 @@ export interface Album {
   layout?: AlbumLayoutPage[] | null;
   /** 页面比例；旧数据缺省时按竖版处理 */
   pageRatio?: AlbumPageRatio;
+  /** 封面版式预设；classic 表示沿用自由排版 */
+  coverPreset?: CoverPreset;
   createdAt: string;
   updatedAt: string;
   lastExportAt: string | null;

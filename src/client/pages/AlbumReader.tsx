@@ -4,6 +4,8 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError } from '../api.ts';
 import { useApp } from '../state.ts';
 import { STYLE_PRESETS, normalizePageRatio, pageRatioCss } from '../../shared/albumLayout.ts';
+import { normalizeCoverPreset } from '../../shared/coverPresets.ts';
+import AlbumCover from '../components/AlbumCover.tsx';
 import type { AlbumPage, StylePreset } from '../../shared/albumLayout.ts';
 import {
   dragProgress,
@@ -53,7 +55,14 @@ function PageSheet({
       className="reader-page"
       style={{ background: presetStyle.background, color: presetStyle.ink, aspectRatio: pageRatioCss(album.pageRatio) }}
     >
-      {page.kind === 'cover' ? (
+      {page.kind === 'cover' && normalizeCoverPreset(album.coverPreset) !== 'classic' ? (
+        <AlbumCover
+          preset={normalizeCoverPreset(album.coverPreset)}
+          title={album.title}
+          photoId={album.coverPhotoId ?? album.photoIds[0]}
+          photoCount={album.photoIds.length}
+        />
+      ) : page.kind === 'cover' ? (
         <>
           {page.blocks.map((block) => (
             <button
