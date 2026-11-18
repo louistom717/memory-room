@@ -4,16 +4,20 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError, thumbUrl } from '../api.ts';
 import { useApp } from '../state.ts';
 import {
+  PAGE_RATIOS,
   STYLE_PRESETS,
   clampPosition,
   defaultLayoutFor,
   fitPhotoBox,
+  normalizePageRatio,
+  pageRatioCss,
   scalePhotoBox,
 } from '../../shared/albumLayout.ts';
 import { insertAt, moveItem, parsePosition } from '../../shared/order.ts';
 import type {
   AlbumLayoutElement,
   AlbumLayoutPage,
+  AlbumPageRatio,
   AlbumStyle,
   AlbumTypography,
   BodyPosition,
@@ -42,6 +46,7 @@ export default function AlbumEditor() {
   const [title, setTitle] = useState('');
   const [ids, setIds] = useState<string[]>([]);
   const [style, setStyle] = useState<AlbumStyle>('editorial');
+  const [pageRatio, setPageRatio] = useState<AlbumPageRatio>('portrait');
   const [typo, setTypo] = useState<AlbumTypography>(DEFAULT_TYPO);
   const [coverId, setCoverId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -79,6 +84,7 @@ export default function AlbumEditor() {
     setTitle(album.title);
     setIds(album.photoIds);
     setStyle(album.stylePreset);
+    setPageRatio(normalizePageRatio(album.pageRatio));
     setTypo(album.typography);
     setCoverId(album.coverPhotoId);
     setLayoutPages(album.layout ?? null);
@@ -378,6 +384,7 @@ export default function AlbumEditor() {
           stylePreset: style,
           typography: typo,
           layout: layoutPages,
+          pageRatio,
         });
         await queryClient.invalidateQueries();
         toast('影集已更新');
@@ -390,6 +397,7 @@ export default function AlbumEditor() {
           stylePreset: style,
           typography: typo,
           layout: layoutPages,
+          pageRatio,
         });
         await queryClient.invalidateQueries();
         toast('影集已生成');
@@ -562,6 +570,22 @@ export default function AlbumEditor() {
                     </button>
                   );
                 })}
+              </div>
+              <div className="field" style={{ marginTop: 24 }}>
+                <span>页面比例</span>
+                <div className="chips">
+                  {(Object.keys(PAGE_RATIOS) as AlbumPageRatio[]).map((ratio) => (
+                    <button
+                      key={ratio}
+                      className={`chip ${pageRatio === ratio ? 'active' : ''}`}
+                      title={PAGE_RATIOS[ratio].description}
+                      onClick={() => setPageRatio(ratio)}
+                    >
+                      {PAGE_RATIOS[ratio].label}
+                    </button>
+                  ))}
+                </div>
+                <p className="muted small">只改变页面画幅与阅读器的形状，不影响已排好的元素位置。</p>
               </div>
             </section>
           )}
@@ -827,10 +851,11 @@ export default function AlbumEditor() {
 
                   <div className="layout-canvas-wrap">
                     <div
-                      className="layout-canvas"
+                      className={`layout-canvas ratio-${pageRatio}`}
                       style={{
                         background: STYLE_PRESETS[style].background,
                         color: STYLE_PRESETS[style].ink,
+                        aspectRatio: pageRatioCss(pageRatio),
                       }}
                       onClick={() => setSelectedElementId(null)}
                     >

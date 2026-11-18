@@ -581,6 +581,14 @@
   user-select: none;
 }
 
+.layout-canvas.ratio-square {
+  width: min(100%, 480px);
+}
+
+.layout-canvas.ratio-landscape {
+  width: min(100%, 640px);
+}
+
 .layout-el {
   position: absolute;
   overflow: hidden;
@@ -1098,6 +1106,15 @@
   aspect-ratio: 210 / 297;
   box-shadow: 0 40px 90px -46px rgba(0, 0, 0, 0.65);
   overflow: hidden;
+}
+
+.reader-shell.ratio-square .reader-page {
+  height: min(68vh, 760px);
+}
+
+.reader-shell.ratio-landscape .reader-page {
+  height: min(58vh, 620px);
+  max-width: calc(100vw - 150px);
 }
 
 /* 哑光纸纤维与冷调漫射光，压在照片和文字下方，不挡交互 */

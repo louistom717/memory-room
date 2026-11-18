@@ -183,6 +183,7 @@ export const api = {
     stylePreset: string;
     typography: unknown;
     layout?: unknown;
+    pageRatio?: string;
   }) => request<Album>('/api/albums', jsonInit('POST', input)),
   updateAlbum: (id: string, input: Record<string, unknown>) =>
     request<Album>(`/api/albums/${id}`, jsonInit('PATCH', input)),

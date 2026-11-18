@@ -112,6 +112,7 @@ export const albumSchema = z
       bodySize: z.enum(['sm', 'md', 'lg']),
     }),
     layout: z.array(albumLayoutPageSchema).nullable().default(null),
+    pageRatio: z.enum(['portrait', 'square', 'landscape']).default('portrait'),
     createdAt: iso,
     updatedAt: iso,
     lastExportAt: z.string().nullable().default(null),

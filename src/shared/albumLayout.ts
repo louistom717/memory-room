@@ -2,6 +2,7 @@ import type {
   Album,
   AlbumLayoutElement,
   AlbumLayoutPage,
+  AlbumPageRatio,
   AlbumStyle,
   BodyPosition,
   BodySize,
@@ -95,6 +96,21 @@ export const PAGE_PRESETS = {
 } as const;
 
 export type PagePreset = keyof typeof PAGE_PRESETS;
+
+/** 画册页面比例：竖版经典、正方形、横版宽幅。 */
+export const PAGE_RATIOS = {
+  portrait: { label: '竖版经典', description: '210 × 297', css: '210 / 297' },
+  square: { label: '正方形 1:1', description: '210 × 210', css: '1 / 1' },
+  landscape: { label: '横版宽幅', description: '297 × 210', css: '297 / 210' },
+} as const;
+
+export function normalizePageRatio(value: unknown): AlbumPageRatio {
+  return typeof value === 'string' && value in PAGE_RATIOS ? (value as AlbumPageRatio) : 'portrait';
+}
+
+export function pageRatioCss(value: unknown): string {
+  return PAGE_RATIOS[normalizePageRatio(value)].css;
+}
 
 const BODY_SIZE_MM: Record<BodySize, number> = { sm: 3.4, md: 4.2, lg: 5.2 };
 

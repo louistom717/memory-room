@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError } from '../api.ts';
 import { useApp } from '../state.ts';
-import { STYLE_PRESETS } from '../../shared/albumLayout.ts';
+import { STYLE_PRESETS, normalizePageRatio, pageRatioCss } from '../../shared/albumLayout.ts';
 import type { AlbumPage, StylePreset } from '../../shared/albumLayout.ts';
 import {
   dragProgress,
@@ -49,7 +49,10 @@ function PageSheet({
   ));
 
   return (
-    <div className="reader-page" style={{ background: presetStyle.background, color: presetStyle.ink }}>
+    <div
+      className="reader-page"
+      style={{ background: presetStyle.background, color: presetStyle.ink, aspectRatio: pageRatioCss(album.pageRatio) }}
+    >
       {page.kind === 'cover' ? (
         <>
           {page.blocks.map((block) => (
@@ -363,7 +366,7 @@ export default function AlbumReader() {
   const presetStyle = STYLE_PRESETS[album.stylePreset];
 
   return (
-    <div className={`page reader-shell style-${album.stylePreset}`}>
+    <div className={`page reader-shell style-${album.stylePreset} ratio-${normalizePageRatio(album.pageRatio)}`}>
       <div className="reader-bar">
         <div className="reader-bar-left">
           <button className="btn text small" onClick={() => navigate('/albums')}>
