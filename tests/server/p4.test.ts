@@ -126,15 +126,19 @@ describe('P4 影集 PDF 导出', () => {
     expect(download.rawPayload.subarray(0, 5).toString('latin1')).toBe('%PDF-');
 
     const doc = await PDFDocument.load(download.rawPayload);
-    expect(doc.getPageCount()).toBe(4); // 封面 + 3 张单页
+    // 封面单页 + 内页两两并排：3 张内页 = 1 张封面 + 2 张双页版面
+    expect(doc.getPageCount()).toBe(3);
 
-    for (const page of doc.getPages()) {
-      const { width, height } = page.getSize();
-      expect(width).toBeCloseTo(210 * MM, 1);
-      expect(height).toBeCloseTo(297 * MM, 1);
+    const [cover, spread1, spread2] = doc.getPages();
+    expect(cover.getSize().width).toBeCloseTo(210 * MM, 1);
+    expect(cover.getSize().height).toBeCloseTo(297 * MM, 1);
+    for (const page of [spread1, spread2]) {
+      expect(page.getSize().width).toBeCloseTo(420 * MM, 1);
+      expect(page.getSize().height).toBeCloseTo(297 * MM, 1);
       expect(pageImageCount(page)).toBeGreaterThanOrEqual(1);
     }
-    expect(embeddedFontFiles(doc.getPages()[1])).toBeGreaterThanOrEqual(1);
+    expect(pageImageCount(cover)).toBeGreaterThanOrEqual(1);
+    expect(embeddedFontFiles(spread1)).toBeGreaterThanOrEqual(1);
 
     const album = (await server.app.inject({ method: 'GET', url: '/api/albums' })).json();
     expect(album.find((item: { id: string }) => item.id === albumId).lastExportAt).toBeTruthy();
@@ -149,10 +153,13 @@ describe('P4 影集 PDF 导出', () => {
     expect(res.statusCode).toBe(200);
     const download = await server.app.inject({ method: 'GET', url: res.json().downloadUrl });
     const doc = await PDFDocument.load(download.rawPayload);
-    expect(doc.getPageCount()).toBe(4);
-    for (const page of doc.getPages()) {
+    expect(doc.getPageCount()).toBe(3);
+    const [cover, ...spreads] = doc.getPages();
+    expect(cover.getSize().width).toBeCloseTo(210 * MM, 1);
+    expect(cover.getSize().height).toBeCloseTo(210 * MM, 1);
+    for (const page of spreads) {
       const { width, height } = page.getSize();
-      expect(width).toBeCloseTo(210 * MM, 1);
+      expect(width).toBeCloseTo(420 * MM, 1);
       expect(height).toBeCloseTo(210 * MM, 1);
     }
   });
@@ -175,9 +182,9 @@ describe('P4 影集 PDF 导出', () => {
       (await server.app.inject({ method: 'GET', url: withoutNotes.json().downloadUrl })).rawPayload,
     );
     expect(withDoc.getPageCount()).toBe(withoutDoc.getPageCount());
-    // editorial 每页一张：索引 2 是含随笔的那张照片（b）
-    const withSize = contentBytes(withDoc.getPages()[2]);
-    const withoutSize = contentBytes(withoutDoc.getPages()[2]);
+    // editorial 每页一张：索引 1 是含随笔的那张照片（b）所在的右页
+    const withSize = contentBytes(withDoc.getPages()[1]);
+    const withoutSize = contentBytes(withoutDoc.getPages()[1]);
     expect(withSize).toBeGreaterThan(withoutSize);
   });
 

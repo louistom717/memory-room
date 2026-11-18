@@ -1,13 +1,14 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import fontkit from '@pdf-lib/fontkit';
-import { PDFDocument, rgb, type PDFFont, type PDFImage } from 'pdf-lib';
+import { PDFDocument, rgb, type PDFFont, type PDFImage, type PDFPage } from 'pdf-lib';
 import sharp from 'sharp';
 import {
   bodyFontMm,
   buildAlbumPages,
   PAGE_PRESETS,
   STYLE_PRESETS,
+  type AlbumPage,
   type PagePreset,
 } from '../../shared/albumLayout.ts';
 import type { Album, Note, Photo } from '../../shared/types.ts';
@@ -72,6 +73,30 @@ function wrapText(text: string, font: PDFFont, size: number, maxWidth: number): 
   return lines;
 }
 
+interface PdfSheet {
+  width: number;
+  height: number;
+  /** 一张纸上的书页：封面只有一页，内页为左右两页（右侧可为空） */
+  faces: (AlbumPage | null)[];
+}
+
+/**
+ * 按阅读时的双页版面重排：封面单独一张竖版纸，
+ * 之后的书页两两并排，纸张宽度是单页的两倍。
+ */
+export function buildPdfSheets(pages: AlbumPage[], pageW: number, pageH: number): PdfSheet[] {
+  if (pages.length === 0) return [];
+  const sheets: PdfSheet[] = [{ width: pageW, height: pageH, faces: [pages[0]] }];
+  for (let index = 1; index < pages.length; index += 2) {
+    sheets.push({
+      width: pageW * 2,
+      height: pageH,
+      faces: [pages[index], pages[index + 1] ?? null],
+    });
+  }
+  return sheets;
+}
+
 interface RenderInput {
   album: Album;
   photos: Photo[];
@@ -128,10 +153,12 @@ export async function renderAlbumPdf(input: RenderInput): Promise<Uint8Array> {
   const bodySize = bodyFontMm(album.typography.bodySize) * MM;
   const ink = hexToRgb(style.ink);
   const bg = hexToRgb(style.background);
+  const sheets = buildPdfSheets(pages, W, H);
 
-  for (const spec of pages) {
-    const page = doc.addPage([W, H]);
-    page.drawRectangle({ x: 0, y: 0, width: W, height: H, color: rgb(bg.r, bg.g, bg.b) });
+  /** 把一页书页画进版面的某半边；左页从 0 起，右页从单页宽度起。 */
+  const drawFace = async (page: PDFPage, spec: AlbumPage | null, originX: number): Promise<void> => {
+    page.drawRectangle({ x: originX, y: 0, width: W, height: H, color: rgb(bg.r, bg.g, bg.b) });
+    if (!spec) return;
 
     // 自由排版时标题是可选中的文字元素，避免再画一遍默认封面标题。
     if (spec.kind === 'cover' && spec.title && !spec.textBlocks?.length) {
@@ -141,7 +168,7 @@ export async function renderAlbumPdf(input: RenderInput): Promise<Uint8Array> {
       for (const line of titleLines) {
         const width = titleFont.widthOfTextAtSize(line, titleSize);
         page.drawText(line, {
-          x: (W - width) / 2,
+          x: originX + (W - width) / 2,
           y: ty,
           size: titleSize,
           font: titleFont,
@@ -154,7 +181,7 @@ export async function renderAlbumPdf(input: RenderInput): Promise<Uint8Array> {
     for (const block of spec.blocks) {
       const image = await loadImage(block.photoId);
       if (!image) continue;
-      const boxX = block.x * W;
+      const boxX = originX + block.x * W;
       const boxY = H - (block.y + block.h) * H;
       const boxW = block.w * W;
       const boxH = block.h * H;
@@ -182,7 +209,7 @@ export async function renderAlbumPdf(input: RenderInput): Promise<Uint8Array> {
       for (const line of lines) {
         if (ty < 0) break;
         page.drawText(line, {
-          x: tb.x * W,
+          x: originX + tb.x * W,
           y: ty,
           size,
           font,
@@ -203,7 +230,7 @@ export async function renderAlbumPdf(input: RenderInput): Promise<Uint8Array> {
         const lines = wrapText(text, bodyFont, bodySize, W * 0.84);
         for (const line of lines.slice(0, 6)) {
           page.drawText(line, {
-            x: W * 0.08,
+            x: originX + W * 0.08,
             y: ty,
             size: bodySize,
             font: bodyFont,
@@ -219,13 +246,21 @@ export async function renderAlbumPdf(input: RenderInput): Promise<Uint8Array> {
     const labelSize = 3.2 * MM;
     const labelWidth = bodyFont.widthOfTextAtSize(pageLabel, labelSize);
     page.drawText(pageLabel, {
-      x: (W - labelWidth) / 2,
+      x: originX + (W - labelWidth) / 2,
       y: 6 * MM,
       size: labelSize,
       font: bodyFont,
       color: rgb(ink.r, ink.g, ink.b),
       opacity: 0.55,
     });
+  };
+
+  // 封面单独一页，之后每两页书页并排成一张双页版面
+  for (const sheet of sheets) {
+    const page = doc.addPage([sheet.width, sheet.height]);
+    for (let side = 0; side < sheet.faces.length; side += 1) {
+      await drawFace(page, sheet.faces[side], side * W);
+    }
   }
 
   return doc.save();

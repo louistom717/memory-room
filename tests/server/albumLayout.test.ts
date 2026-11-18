@@ -99,7 +99,7 @@ describe('影集自由排版接口', () => {
     expect(body.pages[1].textBlocks[0].text).toBe('改过的说明');
   });
 
-  it('自定义排版导出的 PDF 页数与排版页数一致', async () => {
+  it('自定义排版导出的 PDF 按双页版面重排：封面单页，其余两两并排', async () => {
     const res = await server.app.inject({
       method: 'POST',
       url: `/api/albums/${albumId}/export`,
@@ -109,7 +109,12 @@ describe('影集自由排版接口', () => {
     const download = await server.app.inject({ method: 'GET', url: res.json().downloadUrl });
     expect(download.statusCode).toBe(200);
     const doc = await PDFDocument.load(download.rawPayload);
+    // 2 页排版：封面单页 + 一张双页版面（右半留白）
     expect(doc.getPageCount()).toBe(2);
+    const [cover, spread] = doc.getPages();
+    expect(cover.getSize().width).toBeCloseTo(210 * 2.834645669, 1);
+    expect(spread.getSize().width).toBeCloseTo(420 * 2.834645669, 1);
+    expect(spread.getSize().height).toBeCloseTo(297 * 2.834645669, 1);
   });
 
   it('layout 传 null 时恢复按风格自动分页', async () => {
