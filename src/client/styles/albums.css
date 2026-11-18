@@ -981,7 +981,9 @@
 .reader-shell {
   min-height: 100vh;
   padding-top: var(--topbar-h);
-  background: #e8e2d7;
+  background:
+    radial-gradient(circle at 50% 22%, rgba(255, 255, 255, 0.55), transparent 58%),
+    linear-gradient(180deg, #e9e3d8, #dcd3c4 74%, #d2c8b7);
 }
 
 .reader-bar {
@@ -1050,12 +1052,67 @@
   perspective-origin: 50% 45%;
 }
 
+/* 硬壳精装：左侧书脊、右侧与底部纸页厚度 */
+.reader-book::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 1.5%;
+  bottom: 1.5%;
+  width: 15px;
+  z-index: 4;
+  pointer-events: none;
+  border-radius: 3px 0 0 3px;
+  background: linear-gradient(
+    90deg,
+    rgba(24, 20, 17, 0.62),
+    rgba(24, 20, 17, 0.24) 46%,
+    rgba(255, 255, 255, 0.08) 78%,
+    transparent
+  );
+  box-shadow: 2px 0 6px rgba(0, 0, 0, 0.18);
+}
+
+.reader-book::after {
+  content: '';
+  position: absolute;
+  right: -6px;
+  top: 5px;
+  bottom: -5px;
+  width: 8px;
+  z-index: 0;
+  pointer-events: none;
+  border-radius: 0 2px 3px 0;
+  background: repeating-linear-gradient(
+    180deg,
+    #efe8db 0 2px,
+    #d8cdbb 2px 3px,
+    #e7dfd1 3px 4px
+  );
+  box-shadow: 4px 3px 10px -4px rgba(40, 32, 24, 0.55);
+}
+
 .reader-page {
   position: relative;
   height: min(76vh, 840px);
   aspect-ratio: 210 / 297;
   box-shadow: 0 40px 90px -46px rgba(0, 0, 0, 0.65);
   overflow: hidden;
+}
+
+/* 哑光纸纤维与冷调漫射光，压在照片和文字下方，不挡交互 */
+.reader-page::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background-image:
+    repeating-linear-gradient(0deg, rgba(60, 50, 40, 0.022) 0 1px, transparent 1px 3px),
+    linear-gradient(118deg, rgba(205, 220, 234, 0.22), rgba(255, 255, 255, 0) 42%, rgba(255, 255, 255, 0.05));
+  box-shadow:
+    inset 0 0 46px rgba(60, 48, 34, 0.12),
+    inset -3px 0 6px -4px rgba(0, 0, 0, 0.24);
 }
 
 /* 翻页时旧页盖在上层，像真纸一样绕书脊翻走，露出已经换好的新页 */
@@ -1072,6 +1129,76 @@
   width: 100%;
   height: 100%;
   box-shadow: -18px 26px 60px -18px rgba(0, 0, 0, 0.5);
+  border-radius: 0 2px 2px 0;
+}
+
+/* 翻起书页自由边的卷曲高光与厚度，跟随 3D 旋转一起出现 */
+.reader-turn::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 4;
+  pointer-events: none;
+  opacity: 0;
+}
+
+.reader-turn.next::before {
+  right: 0;
+  width: 26%;
+  border-radius: 0 12px 12px 0;
+  background: linear-gradient(
+    to left,
+    rgba(255, 255, 255, 0.5),
+    rgba(88, 70, 50, 0.14) 22%,
+    rgba(255, 255, 255, 0.06) 48%,
+    transparent 72%
+  );
+  animation: page-curl-next 680ms cubic-bezier(0.32, 0.04, 0.24, 1) forwards;
+}
+
+.reader-turn.prev::before {
+  left: 0;
+  width: 26%;
+  border-radius: 12px 0 0 12px;
+  background: linear-gradient(
+    to right,
+    rgba(255, 255, 255, 0.5),
+    rgba(88, 70, 50, 0.14) 22%,
+    rgba(255, 255, 255, 0.06) 48%,
+    transparent 72%
+  );
+  animation: page-curl-prev 680ms cubic-bezier(0.32, 0.04, 0.24, 1) forwards;
+}
+
+@keyframes page-curl-next {
+  0% {
+    opacity: 0;
+    transform: translateX(14%) scaleX(0.6);
+  }
+  46% {
+    opacity: 0.9;
+    transform: translateX(4%) scaleX(1);
+  }
+  100% {
+    opacity: 0.2;
+    transform: translateX(0) scaleX(1.05);
+  }
+}
+
+@keyframes page-curl-prev {
+  0% {
+    opacity: 0;
+    transform: translateX(-14%) scaleX(0.6);
+  }
+  46% {
+    opacity: 0.9;
+    transform: translateX(-4%) scaleX(1);
+  }
+  100% {
+    opacity: 0.2;
+    transform: translateX(0) scaleX(1.05);
+  }
 }
 
 .reader-turn.next {
@@ -1135,7 +1262,8 @@
 @media (prefers-reduced-motion: reduce) {
   .reader-turn.next,
   .reader-turn.prev,
-  .reader-turn::after {
+  .reader-turn::after,
+  .reader-turn::before {
     animation-duration: 1ms;
   }
 }
