@@ -58,6 +58,25 @@ describe('影集排版：照片边界就是画面边界', () => {
   });
 });
 
+describe('影集排版：左侧栏可以加空白页', () => {
+  it('页工具区同时提供文字页与空白页入口', () => {
+    expect(editor).toContain('＋ 文字页');
+    expect(editor).toContain('＋ 空白页');
+    expect(editor).toContain('onClick={addBlankPage}');
+  });
+
+  it('空白页是一个没有任何元素的新页', () => {
+    const fn = sliceBetween(editor, 'const addBlankPage = () => {', 'const removePage');
+    expect(fn).toContain("newElementId('page')");
+    expect(fn).toMatch(/elements:\s*\[\]/);
+  });
+
+  it('三个页工具按钮在窄侧栏里自动换行，不会挤出边界', () => {
+    const body = rule('.layout-page-tools');
+    expect(body).toMatch(/flex-wrap:\s*wrap/);
+  });
+});
+
 describe('影集排版：照片可以调大小', () => {
   it('选中的照片带一个可拖拽的缩放把手', () => {
     expect(editor).toContain('className="layout-resize"');

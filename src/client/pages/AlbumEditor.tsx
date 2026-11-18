@@ -303,6 +303,15 @@ export default function AlbumEditor() {
     setSelectedElementId(text.id);
   };
 
+  const addBlankPage = () => {
+    const pages = layoutPages ?? makeLayout();
+    const page: AlbumLayoutPage = { id: newElementId('page'), elements: [] };
+    const next = [...pages, page];
+    setLayoutPages(next);
+    setLayoutPageIndex(next.length - 1);
+    setSelectedElementId(null);
+  };
+
   const removePage = () => {
     if (!layoutPages || layoutPageIndex === 0) return;
     const next = layoutPages.filter((_, index) => index !== layoutPageIndex);
@@ -696,6 +705,9 @@ export default function AlbumEditor() {
                     <div className="layout-page-tools">
                       <button className="btn ghost small" onClick={addTextOnlyPage}>
                         ＋ 文字页
+                      </button>
+                      <button className="btn ghost small" onClick={addBlankPage}>
+                        ＋ 空白页
                       </button>
                       <button className="btn ghost small" disabled={layoutPageIndex === 0} onClick={removePage}>
                         删除本页
