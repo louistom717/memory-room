@@ -103,9 +103,10 @@ describe('第一人称漫游：交互接线', () => {
   });
 
   it('点画作与底部导航不参与转向，画作继续走放大逻辑', () => {
-    expect(page).toContain("target.closest('.ex-work, .ex-fp-nav')");
+    expect(page).toContain("target.closest('.ex-work, .ex-fp-nav, .ex-audio')");
     const roomWall = page.slice(page.indexOf('const renderRoomWall'), page.indexOf('const visitRoom'));
-    expect(roomWall).toContain('onOpen={() => setSpotlightId(item.id)}');
+    expect(roomWall).toContain('setSpotlightId(item.id)');
+    expect(roomWall).toContain('setAutoTour(false)');
   });
 
   it('底部半透明导航一键跳到对应展区，镜头同步转过去', () => {
