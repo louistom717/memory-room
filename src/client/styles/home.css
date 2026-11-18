@@ -196,13 +196,20 @@
   color: rgba(233, 230, 223, 0.55);
 }
 
+.entry-top,
+.entry h2,
+.entry-desc {
+  position: relative;
+  z-index: 2;
+}
+
 .entry-gallery {
   position: absolute;
-  left: 50%;
-  top: 54%;
-  transform: translate(-50%, -50%);
-  width: 62%;
-  height: 52%;
+  right: 24px;
+  top: 44px;
+  width: 54%;
+  height: 44%;
+  pointer-events: none;
 }
 
 .gallery-frame {
