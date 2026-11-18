@@ -117,6 +117,11 @@ export interface ExhibitionItem {
   labelX?: number;
   labelY?: number;
   labelSize?: number;
+  /** 作品说明：名称、作者、年代、介绍，用于参观时的信息面板与收藏 */
+  title?: string;
+  artist?: string;
+  year?: string;
+  description?: string;
 }
 
 export interface ExhibitionWall {

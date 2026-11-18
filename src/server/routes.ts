@@ -89,6 +89,13 @@ function optionalNumber(value: unknown, min: number, max: number): number | unde
   return Math.round(Math.min(max, Math.max(min, n)) * 10000) / 10000;
 }
 
+/** 可选文本字段：去掉首尾空格并截断，空串视为未填。 */
+function optionalText(value: unknown, maxLength: number): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  const text = value.trim().slice(0, maxLength);
+  return text ? text : undefined;
+}
+
 /** 校验并校正一面墙的作品列表；照片必须仍然存在。 */
 function parseExhibitionItems(items: Record<string, unknown>[], photos: Photo[]) {
   if (items.length > ITEM_MAX_COUNT) bad(`一面墙最多挂 ${ITEM_MAX_COUNT} 件作品`);
@@ -123,6 +130,14 @@ function parseExhibitionItems(items: Record<string, unknown>[], photos: Photo[])
     if (labelX !== undefined) parsed.labelX = labelX;
     if (labelY !== undefined) parsed.labelY = labelY;
     if (labelSize !== undefined) parsed.labelSize = labelSize;
+    const title = optionalText(item.title, 60);
+    const artist = optionalText(item.artist, 40);
+    const year = optionalText(item.year, 20);
+    const description = optionalText(item.description, 400);
+    if (title) parsed.title = title;
+    if (artist) parsed.artist = artist;
+    if (year) parsed.year = year;
+    if (description) parsed.description = description;
     return parsed;
   });
 }

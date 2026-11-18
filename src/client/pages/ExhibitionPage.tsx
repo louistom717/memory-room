@@ -9,6 +9,16 @@ import { Link } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError, thumbUrl } from '../api.ts';
 import { moveItem } from '../../shared/order.ts';
+import {
+  artworkMeta,
+  favoriteId,
+  isFavorite,
+  loadFavorites,
+  removeFavorite,
+  saveFavorites,
+  toggleFavorite,
+} from '../../shared/artworkFavorites.ts';
+import type { FavoriteArtwork } from '../../shared/artworkFavorites.ts';
 import { useApp } from '../state.ts';
 import {
   FRAME_PRESETS,
@@ -221,6 +231,9 @@ export default function ExhibitionPage() {
   const [creating, setCreating] = useState(false);
   const [camera, setCamera] = useState<RoomCamera>(DEFAULT_ROOM_CAMERA);
   const [roomDragging, setRoomDragging] = useState(false);
+  const [favorites, setFavorites] = useState<FavoriteArtwork[]>(() => loadFavorites());
+  const [infoOpen, setInfoOpen] = useState(false);
+  const [favViewId, setFavViewId] = useState<string | null>(null);
 
   const halls = hallsQuery.data ?? [];
   const hall = halls.find((entry) => entry.id === hallId) ?? null;
@@ -618,6 +631,44 @@ export default function ExhibitionPage() {
   // 参观时一圈墙上的画都可能被点开，查找范围要覆盖整个展厅
   const visitItems = useMemo(() => (hall ? hall.walls.flatMap((entry) => entry.items) : []), [hall]);
   const spotlightItem = (mode === 'visit' ? visitItems : items).find((item) => item.id === spotlightId) ?? null;
+
+  // 作品说明与收藏都以「展厅 + 墙面 + 作品」为定位
+  const spotlightWall =
+    spotlightItem && hall ? hall.walls.find((entry) => entry.items.some((item) => item.id === spotlightItem.id)) ?? null : null;
+  const spotlightMeta = spotlightItem
+    ? artworkMeta(spotlightItem, photoMap.get(spotlightItem.photoId)?.originalName)
+    : null;
+  const spotlightFavId = spotlightItem && hall ? favoriteId(hall.id, spotlightWall?.id ?? '', spotlightItem.id) : '';
+  const spotlightFavorited = spotlightFavId ? isFavorite(favorites, spotlightFavId) : false;
+  const favView = favorites.find((entry) => entry.id === favViewId) ?? null;
+
+  const commitFavorites = (next: FavoriteArtwork[]) => {
+    setFavorites(next);
+    saveFavorites(next);
+  };
+
+  const closeSpotlight = () => {
+    setSpotlightId(null);
+    setInfoOpen(false);
+  };
+
+  const toggleSpotlightFavorite = () => {
+    if (!spotlightItem || !hall || !spotlightMeta) return;
+    const entry: FavoriteArtwork = {
+      id: favoriteId(hall.id, spotlightWall?.id ?? '', spotlightItem.id),
+      hallId: hall.id,
+      hallName: hall.name,
+      wallId: spotlightWall?.id ?? '',
+      wallName: spotlightWall?.name ?? '',
+      itemId: spotlightItem.id,
+      photoId: spotlightItem.photoId,
+      ...spotlightMeta,
+      addedAt: new Date().toISOString(),
+    };
+    const result = toggleFavorite(favorites, entry);
+    commitFavorites(result.list);
+    toast(result.added ? '已加入收藏' : '已取消收藏');
+  };
 
   const beginDrag = (event: ReactPointerEvent<HTMLElement>, item: ExhibitionItem) => {
     if (mode !== 'edit') return;
@@ -1221,7 +1272,86 @@ export default function ExhibitionPage() {
               </button>
             </div>
           )}
+
+          {favorites.length > 0 ? (
+            <section className="ex-fav-section">
+              <div className="ex-fav-head">
+                <div>
+                  <p className="eyebrow">我的收藏</p>
+                  <h2>收藏的作品</h2>
+                </div>
+                <span className="muted small">{favorites.length} 件</span>
+              </div>
+              <div className="ex-fav-grid">
+                {favorites.map((entry) => (
+                  <div key={entry.id} className="ex-fav-card">
+                    <button className="ex-fav-open" onClick={() => setFavViewId(entry.id)}>
+                      <span className="ex-fav-thumb">
+                        <img
+                          src={`/media/thumb/${entry.photoId}/640`}
+                          alt={entry.title}
+                          onError={(event) => {
+                            event.currentTarget.style.display = 'none';
+                          }}
+                        />
+                      </span>
+                      <span className="ex-fav-meta">
+                        <strong>{entry.title}</strong>
+                        <span>
+                          {entry.artist}
+                          {entry.year !== '—' ? ` · ${entry.year}` : ''}
+                          {entry.wallName ? ` · ${entry.wallName}` : ''}
+                        </span>
+                      </span>
+                    </button>
+                    <button
+                      className="ex-fav-remove"
+                      title="取消收藏"
+                      aria-label={`取消收藏 ${entry.title}`}
+                      onClick={() => commitFavorites(removeFavorite(favorites, entry.id))}
+                    >
+                      ×
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </section>
+          ) : null}
+
           {createModal}
+
+          {favView ? (
+            <div className="ex-spotlight" onClick={() => setFavViewId(null)}>
+              <button className="ex-spotlight-close" aria-label="关闭" onClick={() => setFavViewId(null)}>
+                ×
+              </button>
+              <div className="ex-spotlight-inner" onClick={(event) => event.stopPropagation()}>
+                <img src={`/media/thumb/${favView.photoId}/1600`} alt={favView.title} />
+                <div className="ex-spotlight-bar">
+                  <div className="ex-spotlight-label">
+                    <p>{favView.title}</p>
+                    <span>
+                      {favView.artist}
+                      {favView.year !== '—' ? ` · ${favView.year}` : ''}
+                      {favView.hallName ? ` · ${favView.hallName}` : ''}
+                    </span>
+                  </div>
+                  <div className="ex-spotlight-actions">
+                    <button
+                      className="ex-fav-btn"
+                      onClick={() => {
+                        commitFavorites(removeFavorite(favorites, favView.id));
+                        setFavViewId(null);
+                      }}
+                    >
+                      取消收藏
+                    </button>
+                  </div>
+                </div>
+                <p className="ex-fav-view-desc">{favView.description}</p>
+              </div>
+            </div>
+          ) : null}
         </div>
       </div>
     );
@@ -1449,6 +1579,49 @@ export default function ExhibitionPage() {
                           onChange={(event) => updateSelected({ labelSize: Number(event.target.value) })}
                         />
                       </div>
+                      <div className="ex-field">
+                        <span className="ex-field-label">作品名</span>
+                        <input
+                          className="input"
+                          value={selected.title ?? ''}
+                          maxLength={60}
+                          placeholder="未命名作品"
+                          onChange={(event) => updateSelected({ title: event.target.value })}
+                        />
+                      </div>
+                      <div className="ex-field-pair">
+                        <label className="ex-field">
+                          <span className="ex-field-label">作者</span>
+                          <input
+                            className="input"
+                            value={selected.artist ?? ''}
+                            maxLength={40}
+                            placeholder="—"
+                            onChange={(event) => updateSelected({ artist: event.target.value })}
+                          />
+                        </label>
+                        <label className="ex-field">
+                          <span className="ex-field-label">年代</span>
+                          <input
+                            className="input"
+                            value={selected.year ?? ''}
+                            maxLength={20}
+                            placeholder="—"
+                            onChange={(event) => updateSelected({ year: event.target.value })}
+                          />
+                        </label>
+                      </div>
+                      <div className="ex-field">
+                        <span className="ex-field-label">作品介绍</span>
+                        <textarea
+                          className="input ex-textarea"
+                          rows={3}
+                          value={selected.description ?? ''}
+                          maxLength={400}
+                          placeholder="写给这件作品的一段话，参观时会显示在作品说明里"
+                          onChange={(event) => updateSelected({ description: event.target.value })}
+                        />
+                      </div>
                       <div className="ex-inspector-actions">
                         <button className="btn ghost small" onClick={() => setSelectedId(null)}>
                           取消选择
@@ -1494,17 +1667,60 @@ export default function ExhibitionPage() {
               </div>
             ) : null}
 
-            {spotlightItem
+            {spotlightItem && spotlightMeta
               ? (() => {
                   const photo = photoMap.get(spotlightItem.photoId);
                   return (
-                    <div className="ex-spotlight" onClick={() => setSpotlightId(null)}>
-                      <div className="ex-spotlight-inner">
+                    <div className="ex-spotlight" onClick={closeSpotlight}>
+                      <button className="ex-spotlight-close" aria-label="关闭" onClick={closeSpotlight}>
+                        ×
+                      </button>
+                      <div className="ex-spotlight-inner" onClick={(event) => event.stopPropagation()}>
                         {photo ? <img src={thumbUrl(photo, '1600')} alt={photo.originalName} /> : null}
-                        <div className="ex-spotlight-label">
-                          <p>{spotlightItem.label.trim() || photo?.originalName || '未命名作品'}</p>
-                          <span>{FRAME_PRESETS[spotlightItem.frame].label} · 点击任意处返回墙面</span>
+                        <div className="ex-spotlight-bar">
+                          <div className="ex-spotlight-label">
+                            <p>{spotlightMeta.title}</p>
+                            <span>
+                              {FRAME_PRESETS[spotlightItem.frame].label}
+                              {spotlightWall ? ` · ${spotlightWall.name}` : ''}
+                            </span>
+                          </div>
+                          <div className="ex-spotlight-actions">
+                            <button
+                              className={`ex-fav-btn ${spotlightFavorited ? 'is-on' : ''}`}
+                              aria-pressed={spotlightFavorited}
+                              onClick={toggleSpotlightFavorite}
+                            >
+                              {spotlightFavorited ? '已收藏' : '收藏'}
+                            </button>
+                            <button className="ex-info-btn" onClick={() => setInfoOpen((prev) => !prev)}>
+                              作品说明
+                            </button>
+                          </div>
                         </div>
+                        {infoOpen ? (
+                          <div className="ex-art-info">
+                            <button
+                              className="ex-art-info-close"
+                              aria-label="收起作品说明"
+                              onClick={() => setInfoOpen(false)}
+                            >
+                              ×
+                            </button>
+                            <p className="ex-art-info-title">{spotlightMeta.title}</p>
+                            <dl className="ex-art-info-meta">
+                              <div>
+                                <dt>作者</dt>
+                                <dd>{spotlightMeta.artist}</dd>
+                              </div>
+                              <div>
+                                <dt>年代</dt>
+                                <dd>{spotlightMeta.year}</dd>
+                              </div>
+                            </dl>
+                            <p className="ex-art-info-desc">{spotlightMeta.description}</p>
+                          </div>
+                        ) : null}
                       </div>
                     </div>
                   );
