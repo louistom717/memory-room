@@ -153,6 +153,18 @@ export function upsertWallNote(notes: Note[], note: Note): Note[] {
   return [note, ...notes.filter((entry) => entry.id !== note.id)];
 }
 
+/** 右侧信息栏改便签正文或提醒时，替换对应随笔并刷新更新时间。 */
+export type WallNotePatch = Partial<Pick<Note, 'text' | 'calendarReminder'>>;
+
+export function patchWallNote(
+  notes: Note[],
+  noteId: string,
+  patch: WallNotePatch,
+  now = new Date().toISOString(),
+): Note[] {
+  return notes.map((note) => (note.id === noteId ? { ...note, ...patch, updatedAt: now } : note));
+}
+
 /** 便签纸色的可读墨色：深色纸用浅字，浅色纸用深字。 */
 export function inkForPaper(paperColor: string): string {
   const hex = paperColor.replace('#', '');

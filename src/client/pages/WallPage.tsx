@@ -19,13 +19,14 @@ import {
   inkForPaper,
   nextWallPlacement,
   normalizeWallpaper,
+  patchWallNote,
   resizeWallShape,
   upsertWallNote,
   zBottom,
   zTop,
   zoomWallView,
 } from '../../shared/wall.ts';
-import type { WallView } from '../../shared/wall.ts';
+import type { WallNotePatch, WallView } from '../../shared/wall.ts';
 import type { Note, Photo, WallItem } from '../../shared/types.ts';
 import '../styles/wall.css';
 
@@ -52,9 +53,11 @@ export default function WallPage() {
   const [savedAt, setSavedAt] = useState<string | null>(null);
   const [view, setView] = useState<WallView>({ zoom: 1, panX: 0, panY: 0 });
   const [panning, setPanning] = useState(false);
+  const [editing, setEditing] = useState<{ noteId: string; seq: number } | null>(null);
 
   const wallRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<WallView>(view);
+  const noteEditorRef = useRef<HTMLTextAreaElement>(null);
   const itemsRef = useRef<WallItem[]>([]);
   const pendingRef = useRef<{ items: WallItem[]; wallpaper: string } | null>(null);
   const saveTimer = useRef<number | null>(null);
@@ -260,11 +263,12 @@ export default function WallPage() {
     noteTimers.current.set(note.id, timer);
   };
 
-  const updateNoteLocal = (noteId: string, patch: Partial<Note>) => {
+  const updateNoteLocal = (noteId: string, patch: WallNotePatch) => {
     const current = notes.find((note) => note.id === noteId);
     if (!current) return;
-    const next = { ...current, ...patch, updatedAt: new Date().toISOString() };
-    setNotes((prev) => prev.map((note) => (note.id === noteId ? next : note)));
+    const timestamp = new Date().toISOString();
+    const next = { ...current, ...patch, updatedAt: timestamp };
+    setNotes((prev) => patchWallNote(prev, noteId, patch, timestamp));
     queueNoteSave(next);
   };
 
@@ -305,6 +309,7 @@ export default function WallPage() {
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
       if (moved) queueSave({ items: itemsRef.current, wallpaper });
+      else if (item.type === 'note') setEditing({ noteId: item.id, seq: Date.now() });
     };
 
     window.addEventListener('pointermove', onMove);
@@ -396,6 +401,16 @@ export default function WallPage() {
   const selected = items.find((item) => item.id === selectedId) ?? null;
   const selectedNote = selected?.type === 'note' ? noteMap.get(selected.noteId) : undefined;
   const selectedPhoto = selected?.type === 'polaroid' ? photoMap.get(selected.photoId) : undefined;
+
+  // 单击便签（没有拖动）后，把焦点放进右侧信息栏的正文框，直接改内容。
+  useEffect(() => {
+    if (!editing) return;
+    if (selected?.type !== 'note' || selected.noteId !== editing.noteId) return;
+    const editor = noteEditorRef.current;
+    if (!editor) return;
+    editor.focus();
+    editor.setSelectionRange(editor.value.length, editor.value.length);
+  }, [editing, selected]);
 
   const updateSelected = (patch: Partial<WallItem>) => {
     if (!selected) return;
@@ -632,6 +647,8 @@ export default function WallPage() {
                     <label className="wall-field">
                       <span>写点什么</span>
                       <textarea
+                        ref={noteEditorRef}
+                        aria-label="便签内容"
                         value={selectedNote.text}
                         rows={4}
                         maxLength={400}

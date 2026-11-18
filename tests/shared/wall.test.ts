@@ -17,6 +17,7 @@ import {
   nextWallPlacement,
   normalizePaperColor,
   normalizeWallpaper,
+  patchWallNote,
   resizeWallShape,
   upsertWallNote,
   zoomWallView,
@@ -119,6 +120,19 @@ describe('随心贴墙面数学与纸色', () => {
       width: WALL_MAX_SHAPE,
       height: WALL_MIN_SHAPE,
     });
+  });
+
+  it('在右侧信息栏改便签正文：只替换目标便签并刷新更新时间', () => {
+    const first = note('a', '原来的字');
+    const second = note('b', '另一张便签');
+    const now = '2026-11-18T05:00:00.000Z';
+    const next = patchWallNote([first, second], 'a', { text: '改过的内容' }, now);
+    expect(next).toHaveLength(2);
+    expect(next[0].text).toBe('改过的内容');
+    expect(next[0].updatedAt).toBe(now);
+    expect(next[0].createdAt).toBe(first.createdAt);
+    expect(next[1]).toBe(second);
+    expect(patchWallNote([first], 'missing', { text: 'x' }, now)[0]).toBe(first);
   });
 
   it('滚轮缩放墙面：倍数被夹住，缩放锚点下的墙面位置保持不动', () => {
