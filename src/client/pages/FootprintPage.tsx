@@ -9,6 +9,7 @@ import { useApp } from '../state.ts';
 import { excerpt, formatDateCN } from '../lib/format.ts';
 import { localDateKeyFromIso, todayKey } from '../../shared/dates.ts';
 import { cityByCode, isCityRecord, searchCities, type CityRecord } from '../../shared/cities.ts';
+import { chinaProvinceStroke } from '../../shared/footprintMap.ts';
 import type { Location } from '../../shared/types.ts';
 import '../styles/footprint.css';
 
@@ -222,7 +223,7 @@ export default function FootprintPage() {
       geoPath(projection, fctx)(mode === 'world' ? currentAssets.land : currentAssets.china);
       fctx.clip();
       fctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      fctx.fillStyle = mode === 'world' ? 'rgba(233, 231, 224, 0.93)' : 'rgba(230, 228, 221, 0.9)';
+      fctx.fillStyle = mode === 'world' ? 'rgba(233, 231, 224, 0.93)' : 'rgba(230, 228, 221, 0.84)';
       fctx.fillRect(0, 0, w, h);
       fctx.globalCompositeOperation = 'destination-out';
       const now = performance.now();
@@ -250,6 +251,22 @@ export default function FootprintPage() {
       fctx.restore();
       fctx.globalCompositeOperation = 'source-over';
       ctx.drawImage(fog, 0, 0, w, h);
+    }
+
+    // 中国地图：分省界线在雾层之上再描一遍。线细、半透明，隔着薄雾朦胧可见，
+    // 放大后也不会变粗，点亮的城市与圆圈仍然是视觉重点。
+    if (mode === 'china') {
+      const province = chinaProvinceStroke(view.scale);
+      ctx.save();
+      ctx.translate(view.x, view.y);
+      ctx.scale(view.scale, view.scale);
+      ctx.beginPath();
+      path(currentAssets.china);
+      ctx.strokeStyle = province.color;
+      ctx.lineWidth = province.lineWidth / view.scale;
+      ctx.lineJoin = 'round';
+      ctx.stroke();
+      ctx.restore();
     }
 
     const toScreen = (lng: number, lat: number) => {
