@@ -42,7 +42,9 @@ function PageSheet({
         top: `${block.y * 100}%`,
         width: `${block.w * 100}%`,
         height: `${block.h * 100}%`,
-        fontFamily: album.typography.titleFont === 'serif' ? 'var(--serif)' : 'var(--sans)',
+        fontFamily:
+          (block.fontFamily ?? album.typography.titleFont) === 'serif' ? 'var(--serif)' : 'var(--sans)',
+        fontSize: block.fontSize ? `${block.fontSize}cqw` : undefined,
         color: block.color ?? presetStyle.ink,
       }}
     >

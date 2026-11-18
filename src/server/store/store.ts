@@ -15,6 +15,7 @@ import {
 import type { AppConfig, DataState } from '../../shared/types.ts';
 import { nowIso } from '../../shared/dates.ts';
 import { normalizeExhibition } from '../../shared/exhibition.ts';
+import { normalizeAlbumRecord } from '../../shared/albumModel.ts';
 import { readJsonFile, writeJsonAtomic } from './atomic.ts';
 import { dataPaths, ensureDirs, type DataPaths } from './paths.ts';
 
@@ -179,8 +180,17 @@ export class Store {
 
     const albums = await readJsonFile(this.paths.albums, albumFileSchema);
     this.collectRecovery(albums);
-    if (albums.data) this.state.albums = albums.data.albums as unknown as DataState['albums'];
-    else if (albums.error) await this.failSafe(albums.error);
+    if (albums.data) {
+      const rawAlbums = albums.data.albums as unknown as Record<string, unknown>[];
+      const normalized = rawAlbums.map((entry) => normalizeAlbumRecord(entry));
+      this.state.albums = normalized as unknown as DataState['albums'];
+      // 旧影集在读取时迁移到当前模型，并把迁移结果落盘，避免反复迁移。
+      if (!this.readOnly && JSON.stringify(rawAlbums) !== JSON.stringify(normalized)) {
+        await this.writeKey('albums');
+      }
+    } else if (albums.error) {
+      await this.failSafe(albums.error);
+    }
 
     const exhibitions = await readJsonFile(this.paths.exhibitions, exhibitionFileSchema);
     this.collectRecovery(exhibitions);

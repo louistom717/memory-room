@@ -579,6 +579,8 @@
   overflow: hidden;
   touch-action: none;
   user-select: none;
+  /* 让文字字号可以用 cqw 跟随页面宽度缩放 */
+  container-type: size;
 }
 
 .layout-canvas.ratio-square {
@@ -679,6 +681,35 @@
 .layout-text.body {
   font-size: 12px;
   opacity: 0.88;
+}
+
+.layout-font-slider {
+  width: 100%;
+  accent-color: var(--accent);
+}
+
+/* 书脊上的可选版面文字：作者 / 期数 / 出版社，可留空、可增删 */
+.spine-text-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.spine-text-row {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+}
+
+.spine-text-slot {
+  font-size: 13px;
+  color: var(--ink-soft);
+}
+
+.spine-text-row .input {
+  width: 100%;
 }
 
 .layout-empty {
@@ -1501,6 +1532,8 @@
   aspect-ratio: 210 / 297;
   box-shadow: 0 40px 90px -46px rgba(0, 0, 0, 0.65);
   overflow: hidden;
+  /* 文字字号按页面宽度百分比（cqw）跟随页面缩放 */
+  container-type: size;
 }
 
 .reader-shell.ratio-square .reader-page {

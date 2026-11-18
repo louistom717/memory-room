@@ -20,11 +20,7 @@ import {
   yearOf,
 } from '../shared/dates.ts';
 import type {
-  Album,
   AlbumStyle,
-  AlbumTypography,
-  BodyPosition,
-  BodySize,
   Exhibition,
   ExhibitionItem,
   HomeData,
@@ -32,11 +28,15 @@ import type {
   Note,
   Photo,
   SourceModule,
-  TitleFont,
   WallItem,
 } from '../shared/types.ts';
 import { buildAlbumPages, normalizeAlbumLayout, normalizePageRatio, PAGE_PRESETS } from '../shared/albumLayout.ts';
 import { normalizeCoverPreset } from '../shared/coverPresets.ts';
+import {
+  normalizeAlbumRecord,
+  normalizeAlbumTypography,
+  normalizeSpineTexts,
+} from '../shared/albumModel.ts';
 import { normalizeExhibitionSpace, normalizeSpaceTextures } from '../shared/exhibitionSpace.ts';
 import {
   clampCoordinate,
@@ -64,9 +64,6 @@ export interface RouteContext {
 
 const SOURCE_MODULES: SourceModule[] = ['album', 'exhibition', 'wall', 'footprint', 'home', 'drawer'];
 const ALBUM_STYLES: AlbumStyle[] = ['editorial', 'gallery', 'diary', 'cinema'];
-const TITLE_FONTS: TitleFont[] = ['serif', 'sans'];
-const BODY_POSITIONS: BodyPosition[] = ['bottom', 'side', 'top'];
-const BODY_SIZES: BodySize[] = ['sm', 'md', 'lg'];
 
 function bad(message: string, code = 'BAD_REQUEST'): never {
   throw new StoreError(code, message, 400);
@@ -519,9 +516,9 @@ export async function registerRoutes(app: FastifyInstance, ctx: RouteContext): P
     const stylePreset = ALBUM_STYLES.includes(body.stylePreset as AlbumStyle)
       ? (body.stylePreset as AlbumStyle)
       : 'editorial';
-    const typography = normalizeTypography(body.typography);
+    const typography = normalizeAlbumTypography(body.typography);
     const now = nowIso();
-    const album: Album = {
+    const album = normalizeAlbumRecord({
       id: randomUUID(),
       title,
       coverPhotoId: typeof body.coverPhotoId === 'string' ? body.coverPhotoId : photoIds[0],
@@ -531,10 +528,11 @@ export async function registerRoutes(app: FastifyInstance, ctx: RouteContext): P
       layout: normalizeAlbumLayout(body.layout),
       pageRatio: normalizePageRatio(body.pageRatio),
       coverPreset: normalizeCoverPreset(body.coverPreset),
+      spineTexts: normalizeSpineTexts(body.spineTexts),
       createdAt: now,
       updatedAt: now,
       lastExportAt: null,
-    };
+    });
     await store.update(['albums'], (draft) => {
       draft.albums.push(album);
     });
@@ -560,11 +558,15 @@ export async function registerRoutes(app: FastifyInstance, ctx: RouteContext): P
       if (ALBUM_STYLES.includes(body.stylePreset as AlbumStyle)) {
         album.stylePreset = body.stylePreset as AlbumStyle;
       }
-      if (body.typography) album.typography = normalizeTypography(body.typography);
+      if (body.typography) album.typography = normalizeAlbumTypography(body.typography);
       if ('layout' in body) album.layout = normalizeAlbumLayout(body.layout);
       if ('pageRatio' in body) album.pageRatio = normalizePageRatio(body.pageRatio);
       if ('coverPreset' in body) album.coverPreset = normalizeCoverPreset(body.coverPreset);
+      if ('spineTexts' in body) album.spineTexts = normalizeSpineTexts(body.spineTexts);
       album.updatedAt = nowIso();
+      // 书名是唯一正式命名：改书名后封面刊名同步更新，书脊也引用同一个书名。
+      const index = draft.albums.findIndex((entry) => entry.id === id);
+      draft.albums[index] = normalizeAlbumRecord(album as unknown as Record<string, unknown>);
     });
     return store.state.albums.find((a) => a.id === id);
   });
@@ -1079,17 +1081,6 @@ export async function registerRoutes(app: FastifyInstance, ctx: RouteContext): P
       await rm(tmpPath, { force: true }).catch(() => undefined);
     }
   });
-}
-
-function normalizeTypography(input: unknown): AlbumTypography {
-  const value = (input ?? {}) as Record<string, unknown>;
-  return {
-    titleFont: TITLE_FONTS.includes(value.titleFont as TitleFont) ? (value.titleFont as TitleFont) : 'serif',
-    bodyPosition: BODY_POSITIONS.includes(value.bodyPosition as BodyPosition)
-      ? (value.bodyPosition as BodyPosition)
-      : 'bottom',
-    bodySize: BODY_SIZES.includes(value.bodySize as BodySize) ? (value.bodySize as BodySize) : 'md',
-  };
 }
 
 function normalizeWallItem(item: Record<string, unknown>): WallItem {

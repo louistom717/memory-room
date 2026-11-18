@@ -89,6 +89,8 @@ const albumLayoutElementSchema = z
     text: z.string().optional(),
     role: z.enum(['title', 'body']).optional(),
     color: z.string().optional(),
+    fontSize: z.number().optional(),
+    fontFamily: z.enum(['serif', 'sans']).optional(),
   })
   .passthrough();
 
@@ -96,6 +98,15 @@ const albumLayoutPageSchema = z
   .object({
     id: z.string(),
     elements: z.array(albumLayoutElementSchema).default([]),
+  })
+  .passthrough();
+
+const albumSpineTextSchema = z
+  .object({
+    id: z.string(),
+    slot: z.enum(['author', 'issue', 'publisher', 'custom']),
+    text: z.string(),
+    fontFamily: z.enum(['serif', 'sans']).optional(),
   })
   .passthrough();
 
@@ -114,6 +125,7 @@ export const albumSchema = z
     layout: z.array(albumLayoutPageSchema).nullable().default(null),
     pageRatio: z.enum(['portrait', 'square', 'landscape']).default('portrait'),
     coverPreset: z.enum(['classic', 'fashion', 'home', 'travel', 'street']).default('classic'),
+    spineTexts: z.array(albumSpineTextSchema).optional(),
     createdAt: iso,
     updatedAt: iso,
     lastExportAt: z.string().nullable().default(null),

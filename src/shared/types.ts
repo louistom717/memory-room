@@ -75,6 +75,10 @@ export interface AlbumLayoutElement {
   text?: string;
   role?: 'title' | 'body';
   color?: string;
+  /** 文字字号，单位是页面宽度的百分比（cqw）；缺省时按角色使用默认字号 */
+  fontSize?: number;
+  /** 文字字体；缺省时跟随影集标题字体 */
+  fontFamily?: TitleFont;
 }
 
 export interface AlbumLayoutPage {
@@ -82,8 +86,22 @@ export interface AlbumLayoutPage {
   elements: AlbumLayoutElement[];
 }
 
+export type SpineTextSlot = 'author' | 'issue' | 'publisher' | 'custom';
+
+/**
+ * 书脊上的一行可编辑版面文字。
+ * 书名（刊名）不在这里：它唯一来自 album.title，书脊与封面都跟随它。
+ */
+export interface AlbumSpineText {
+  id: string;
+  slot: SpineTextSlot;
+  text: string;
+  fontFamily?: TitleFont;
+}
+
 export interface Album {
   id: string;
+  /** 影集唯一的正式命名：书名（刊名）。书脊与封面刊名都跟随它。 */
   title: string;
   coverPhotoId: string | null;
   photoIds: string[];
@@ -94,6 +112,8 @@ export interface Album {
   pageRatio?: AlbumPageRatio;
   /** 封面版式预设；classic 表示沿用自由排版 */
   coverPreset?: CoverPreset;
+  /** 书脊上的作者 / 期数 / 出版社等可选版面文字，可增删、可留空 */
+  spineTexts?: AlbumSpineText[];
   createdAt: string;
   updatedAt: string;
   lastExportAt: string | null;

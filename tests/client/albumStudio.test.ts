@@ -96,8 +96,9 @@ describe('影集排版：文字颜色可调', () => {
     expect(editor).toContain('updateElement(selectedElement.id, { color: event.target.value })');
   });
 
-  it('画布上的文字按元素颜色渲染', () => {
-    expect(editor).toContain('style={element.color ? { color: element.color } : undefined}');
+  it('画布上的文字按元素颜色与字号渲染', () => {
+    expect(editor).toContain('color: element.color,');
+    expect(editor).toContain('fontSize: `${element.fontSize ??');
   });
 
   it('阅读页与导出的 PDF 都使用文字颜色', () => {
@@ -144,5 +145,33 @@ describe('影集排版：照片可以调大小', () => {
     expect(body).toMatch(/cursor:\s*nwse-resize/);
     expect(body).toMatch(/position:\s*absolute/);
     expect(body).toMatch(/touch-action:\s*none/);
+  });
+});
+
+describe('影集：书名与版面文字', () => {
+  it('新建流程去掉文字样式步骤，改为在排版与封面里调', () => {
+    expect(editor).not.toContain('文字样式');
+    expect(editor).toContain("const STEPS = ['选照片', '排顺序', '选风格', '配封面', '排版', '生成']");
+    expect(editor).toContain('{step} / 6');
+  });
+
+  it('文字元素可以改字号与字体', () => {
+    expect(editor).toContain('updateElement(selectedElement.id, { fontFamily:');
+    expect(editor).toContain('updateElement(selectedElement.id, { fontSize: Number(event.target.value) })');
+    expect(editor).toContain('TEXT_FONT_SIZE_MIN');
+    expect(editor).toContain('TEXT_FONT_SIZE_MAX');
+  });
+
+  it('封面步骤可以增删书脊上的作者 / 期数 / 出版社文字', () => {
+    const block = sliceBetween(editor, '<span>书脊文字</span>', 'step === 5 &&');
+    expect(block).toContain('书名固定跟随影集标题');
+    expect(block).toContain('spineTexts.map');
+    expect(block).toContain('addSpineText');
+    expect(block).toContain('removeSpineText');
+    expect(block).toContain('SPINE_SLOT_LABELS');
+  });
+
+  it('保存影集时带上书脊文字', () => {
+    expect(editor).toContain('spineTexts,');
   });
 });

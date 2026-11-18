@@ -6,8 +6,12 @@ import { useApp } from '../state.ts';
 import AlbumCover from '../components/AlbumCover.tsx';
 import { COVER_PRESETS, COVER_PRESET_IDS, normalizeCoverPreset } from '../../shared/coverPresets.ts';
 import {
+  DEFAULT_BODY_FONT_SIZE,
+  DEFAULT_TITLE_FONT_SIZE,
   PAGE_RATIOS,
   STYLE_PRESETS,
+  TEXT_FONT_SIZE_MAX,
+  TEXT_FONT_SIZE_MIN,
   clampPosition,
   defaultLayoutFor,
   fitPhotoBox,
@@ -15,24 +19,43 @@ import {
   pageRatioCss,
   scalePhotoBox,
 } from '../../shared/albumLayout.ts';
+import {
+  DEFAULT_ALBUM_TYPOGRAPHY,
+  defaultSpineTexts,
+  normalizeAlbumTypography,
+  normalizeSpineTexts,
+} from '../../shared/albumModel.ts';
 import { insertAt, moveItem, parsePosition } from '../../shared/order.ts';
 import type {
   AlbumLayoutElement,
   AlbumLayoutPage,
   AlbumPageRatio,
+  AlbumSpineText,
   AlbumStyle,
   AlbumTypography,
-  BodyPosition,
-  BodySize,
   CoverPreset,
   Photo,
-  TitleFont,
+  SpineTextSlot,
 } from '../../shared/types.ts';
 import '../styles/albums.css';
 
-const STEPS = ['选照片', '排顺序', '选风格', '文字样式', '配封面', '排版', '生成'];
+const STEPS = ['选照片', '排顺序', '选风格', '配封面', '排版', '生成'];
 
-const DEFAULT_TYPO: AlbumTypography = { titleFont: 'serif', bodyPosition: 'bottom', bodySize: 'md' };
+const DEFAULT_TYPO: AlbumTypography = DEFAULT_ALBUM_TYPOGRAPHY;
+
+const SPINE_SLOT_LABELS: Record<SpineTextSlot, string> = {
+  author: '作者',
+  issue: '期数',
+  publisher: '出版社',
+  custom: '自定义',
+};
+
+const SPINE_PLACEHOLDERS: Record<SpineTextSlot, string> = {
+  author: '作者名，可留空',
+  issue: '期数 / 年份，可留空',
+  publisher: '出版社，可留空',
+  custom: '自定义书脊文字',
+};
 
 const TEXT_COLORS = ['#22201d', '#8c5a3c', '#b03a2e', '#3f6b5f', '#3d4f8c', '#7a3d6b'];
 
@@ -53,6 +76,7 @@ export default function AlbumEditor() {
   const [typo, setTypo] = useState<AlbumTypography>(DEFAULT_TYPO);
   const [coverId, setCoverId] = useState<string | null>(null);
   const [coverPreset, setCoverPreset] = useState<CoverPreset>('classic');
+  const [spineTexts, setSpineTexts] = useState<AlbumSpineText[]>(defaultSpineTexts);
   const [saving, setSaving] = useState(false);
   const [knownPhotos, setKnownPhotos] = useState<Record<string, Photo>>({});
   const [posEdit, setPosEdit] = useState<{ id: string; value: string } | null>(null);
@@ -89,9 +113,10 @@ export default function AlbumEditor() {
     setIds(album.photoIds);
     setStyle(album.stylePreset);
     setPageRatio(normalizePageRatio(album.pageRatio));
-    setTypo(album.typography);
+    setTypo(normalizeAlbumTypography(album.typography));
     setCoverId(album.coverPhotoId);
     setCoverPreset(normalizeCoverPreset(album.coverPreset));
+    setSpineTexts(normalizeSpineTexts(album.spineTexts));
     setLayoutPages(album.layout ?? null);
     setHydrated(true);
   }, [isEdit, albumQuery.data, hydrated]);
@@ -157,7 +182,7 @@ export default function AlbumEditor() {
     defaultLayoutFor({ title, coverPhotoId: coverId, photoIds: ids, stylePreset: style });
 
   useEffect(() => {
-    if (step !== 6 || layoutPages || orderedPhotos.length === 0) return;
+    if (step !== 5 || layoutPages || orderedPhotos.length === 0) return;
     setLayoutPages(makeLayout());
     // 只在进入排版步骤且还没有排版时生成一次
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -298,6 +323,21 @@ export default function AlbumEditor() {
     setSelectedElementId(element.id);
   };
 
+  const updateSpineText = (spineId: string, patch: Partial<AlbumSpineText>) => {
+    setSpineTexts((prev) => prev.map((entry) => (entry.id === spineId ? { ...entry, ...patch } : entry)));
+  };
+
+  const addSpineText = () => {
+    setSpineTexts((prev) => {
+      if (prev.length >= 8) return prev;
+      return [...prev, { id: newElementId('spine'), slot: 'custom', text: '' }];
+    });
+  };
+
+  const removeSpineText = (spineId: string) => {
+    setSpineTexts((prev) => prev.filter((entry) => entry.id !== spineId));
+  };
+
   const addTextOnlyPage = () => {
     const pages = layoutPages ?? makeLayout();
     const text: AlbumLayoutElement = {
@@ -375,7 +415,7 @@ export default function AlbumEditor() {
       return;
     }
     if (!title.trim()) {
-      setStep(7);
+      setStep(6);
       toast('给影集起个标题', 'error');
       return;
     }
@@ -391,6 +431,7 @@ export default function AlbumEditor() {
           layout: layoutPages,
           pageRatio,
           coverPreset,
+          spineTexts,
         });
         await queryClient.invalidateQueries();
         toast('影集已更新');
@@ -405,6 +446,7 @@ export default function AlbumEditor() {
           layout: layoutPages,
           pageRatio,
           coverPreset,
+          spineTexts,
         });
         await queryClient.invalidateQueries();
         toast('影集已生成');
@@ -427,7 +469,7 @@ export default function AlbumEditor() {
     );
   }
 
-  const canNext = step < 7;
+  const canNext = step < 6;
   const currentPage = layoutPages?.[layoutPageIndex];
   const selectedElement = currentPage?.elements.find((el) => el.id === selectedElementId);
 
@@ -600,96 +642,6 @@ export default function AlbumEditor() {
           {step === 4 && (
             <section className="editor-panel">
               <div className="panel-head">
-                <h2>文字样式</h2>
-              </div>
-              <div className="typo-grid">
-                <div className="typo-controls">
-                  <div className="field">
-                    <span>标题字体</span>
-                    <div className="chips">
-                      {(
-                        [
-                          ['serif', '衬线'],
-                          ['sans', '无衬线'],
-                        ] as [TitleFont, string][]
-                      ).map(([value, label]) => (
-                        <button
-                          key={value}
-                          className={`chip ${typo.titleFont === value ? 'active' : ''}`}
-                          onClick={() => setTypo({ ...typo, titleFont: value })}
-                        >
-                          {label}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                  <div className="field">
-                    <span>正文位置</span>
-                    <div className="chips">
-                      {(
-                        [
-                          ['bottom', '页脚'],
-                          ['side', '侧边'],
-                          ['top', '页眉'],
-                        ] as [BodyPosition, string][]
-                      ).map(([value, label]) => (
-                        <button
-                          key={value}
-                          className={`chip ${typo.bodyPosition === value ? 'active' : ''}`}
-                          onClick={() => setTypo({ ...typo, bodyPosition: value })}
-                        >
-                          {label}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                  <div className="field">
-                    <span>正文字号</span>
-                    <div className="chips">
-                      {(
-                        [
-                          ['sm', '小'],
-                          ['md', '中'],
-                          ['lg', '大'],
-                        ] as [BodySize, string][]
-                      ).map(([value, label]) => (
-                        <button
-                          key={value}
-                          className={`chip ${typo.bodySize === value ? 'active' : ''}`}
-                          onClick={() => setTypo({ ...typo, bodySize: value })}
-                        >
-                          {label}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-
-                <div
-                  className="typo-preview"
-                  style={{
-                    background: STYLE_PRESETS[style].background,
-                    color: STYLE_PRESETS[style].ink,
-                  }}
-                >
-                  <h3 style={{ fontFamily: typo.titleFont === 'serif' ? 'var(--serif)' : 'var(--sans)' }}>
-                    {title || '影集标题'}
-                  </h3>
-                  {orderedPhotos[0] && <img src={thumbUrl(orderedPhotos[0], '640')} alt="" />}
-                  <p
-                    className={`typo-caption size-${typo.bodySize} pos-${typo.bodyPosition}`}
-                    style={{ fontFamily: typo.titleFont === 'serif' ? 'var(--serif)' : 'var(--sans)' }}
-                  >
-                    照片下的随笔会以这样的字号与位置出现。
-                  </p>
-                </div>
-              </div>
-            </section>
-          )}
-
-          {step === 5 && (
-            <section className="editor-panel">
-              <div className="panel-head">
                 <h2>配封面</h2>
               </div>
               <p className="muted small">封面是影集在书架上的样子。</p>
@@ -750,13 +702,39 @@ export default function AlbumEditor() {
                     回到经典自由排版
                   </button>
                 ) : (
-                  <p className="muted small">经典排版下，封面照片与文字可在第 6 步自由拖拽。</p>
+                  <p className="muted small">经典排版下，封面照片与文字可在第 5 步自由拖拽。</p>
                 )}
+              </div>
+              <div className="field" style={{ marginTop: 22 }}>
+                <span>书脊文字</span>
+                <p className="muted small">
+                  书名固定跟随影集标题；作者、期数、出版社都是可选版面文字，可留空、可增删。
+                </p>
+                <div className="spine-text-list">
+                  {spineTexts.map((entry) => (
+                    <div className="spine-text-row" key={entry.id}>
+                      <span className="spine-text-slot">{SPINE_SLOT_LABELS[entry.slot]}</span>
+                      <input
+                        className="input"
+                        value={entry.text}
+                        maxLength={60}
+                        placeholder={SPINE_PLACEHOLDERS[entry.slot]}
+                        onChange={(event) => updateSpineText(entry.id, { text: event.target.value })}
+                      />
+                      <button className="btn text small" onClick={() => removeSpineText(entry.id)}>
+                        删除
+                      </button>
+                    </div>
+                  ))}
+                  <button className="btn ghost small" onClick={addSpineText}>
+                    ＋ 书脊文字
+                  </button>
+                </div>
               </div>
             </section>
           )}
 
-          {step === 6 && (
+          {step === 5 && (
             <section className="editor-panel">
               <div className="panel-head">
                 <h2>排版</h2>
@@ -860,6 +838,50 @@ export default function AlbumEditor() {
                               </button>
                             </div>
                             <div className="field">
+                              <span>字体</span>
+                              <div className="chips">
+                                <button
+                                  className={`chip ${(selectedElement.fontFamily ?? typo.titleFont) === 'serif' ? 'active' : ''}`}
+                                  onClick={() => updateElement(selectedElement.id, { fontFamily: 'serif' })}
+                                >
+                                  衬线
+                                </button>
+                                <button
+                                  className={`chip ${(selectedElement.fontFamily ?? typo.titleFont) === 'sans' ? 'active' : ''}`}
+                                  onClick={() => updateElement(selectedElement.id, { fontFamily: 'sans' })}
+                                >
+                                  无衬线
+                                </button>
+                              </div>
+                            </div>
+                            <div className="field">
+                              <span>
+                                字号 ·{' '}
+                                {selectedElement.fontSize ??
+                                  (selectedElement.role === 'title'
+                                    ? DEFAULT_TITLE_FONT_SIZE
+                                    : DEFAULT_BODY_FONT_SIZE)}
+                                %
+                              </span>
+                              <input
+                                type="range"
+                                className="layout-font-slider"
+                                aria-label="文字字号"
+                                min={TEXT_FONT_SIZE_MIN}
+                                max={TEXT_FONT_SIZE_MAX}
+                                step={0.1}
+                                value={
+                                  selectedElement.fontSize ??
+                                  (selectedElement.role === 'title'
+                                    ? DEFAULT_TITLE_FONT_SIZE
+                                    : DEFAULT_BODY_FONT_SIZE)
+                                }
+                                onChange={(event) =>
+                                  updateElement(selectedElement.id, { fontSize: Number(event.target.value) })
+                                }
+                              />
+                            </div>
+                            <div className="field">
                               <span>文字颜色</span>
                               <div className="layout-colors">
                                 {TEXT_COLORS.map((color) => (
@@ -933,7 +955,12 @@ export default function AlbumEditor() {
                           ) : (
                             <span
                               className={`layout-text ${element.role === 'title' ? 'title' : 'body'}`}
-                              style={element.color ? { color: element.color } : undefined}
+                              style={{
+                                color: element.color,
+                                fontFamily:
+                                  (element.fontFamily ?? typo.titleFont) === 'sans' ? 'var(--sans)' : 'var(--serif)',
+                                fontSize: `${element.fontSize ?? (element.role === 'title' ? DEFAULT_TITLE_FONT_SIZE : DEFAULT_BODY_FONT_SIZE)}cqw`,
+                              }}
                             >
                               {element.text || '（空文字）'}
                             </span>
@@ -970,7 +997,7 @@ export default function AlbumEditor() {
             </section>
           )}
 
-          {step === 7 && (
+          {step === 6 && (
             <section className="editor-panel">
               <div className="panel-head">
                 <h2>生成</h2>
@@ -1013,17 +1040,6 @@ export default function AlbumEditor() {
                       <dt>风格</dt>
                       <dd>{STYLE_PRESETS[style].label}</dd>
                     </div>
-                    <div>
-                      <dt>标题字体</dt>
-                      <dd>{typo.titleFont === 'serif' ? '衬线' : '无衬线'}</dd>
-                    </div>
-                    <div>
-                      <dt>正文</dt>
-                      <dd>
-                        {typo.bodyPosition === 'bottom' ? '页脚' : typo.bodyPosition === 'side' ? '侧边' : '页眉'} ·{' '}
-                        {typo.bodySize === 'sm' ? '小' : typo.bodySize === 'md' ? '中' : '大'}
-                      </dd>
-                    </div>
                   </dl>
                   <button className="btn" disabled={saving} onClick={() => void save()}>
                     {saving ? '正在写入…' : isEdit ? '保存修改' : '生成影集'}
@@ -1057,12 +1073,12 @@ export default function AlbumEditor() {
             上一步
           </button>
           <span className="muted small">
-            {step} / 7 · {ids.length} 张照片
+            {step} / 6 · {ids.length} 张照片
           </span>
           <button
             className="btn small"
             disabled={!canNext}
-            onClick={() => setStep((s) => Math.min(7, s + 1))}
+            onClick={() => setStep((s) => Math.min(6, s + 1))}
           >
             下一步
           </button>

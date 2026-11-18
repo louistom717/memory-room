@@ -8,6 +8,7 @@ import type {
   BodySize,
   Note,
   Photo,
+  TitleFont,
 } from './types.ts';
 
 export interface AlbumBlock {
@@ -28,13 +29,37 @@ export interface AlbumTextBlock {
   text: string;
   role: 'title' | 'body';
   color?: string;
+  fontSize?: number;
+  fontFamily?: TitleFont;
 }
 
 const COLOR_PATTERN = /^#[0-9a-f]{6}$/i;
 
+/** 文字字号范围：页面宽度的 0.8%–20%，避免 0 号字或撑破页面。 */
+export const TEXT_FONT_SIZE_MIN = 0.8;
+export const TEXT_FONT_SIZE_MAX = 20;
+export const DEFAULT_TITLE_FONT_SIZE = 6;
+export const DEFAULT_BODY_FONT_SIZE = 2.6;
+
 /** 只接受 #rrggbb，避免把奇怪的字符串写进样式和 PDF。 */
 export function normalizeTextColor(value: unknown): string | undefined {
   return typeof value === 'string' && COLOR_PATTERN.test(value) ? value : undefined;
+}
+
+/** 字号以页面宽度百分比保存，非法值视为未设置。 */
+export function normalizeTextFontSize(value: unknown): number | undefined {
+  if (value === undefined || value === null || value === '') return undefined;
+  const n = Number(value);
+  if (!Number.isFinite(n) || n <= 0) return undefined;
+  return Math.round(Math.min(TEXT_FONT_SIZE_MAX, Math.max(TEXT_FONT_SIZE_MIN, n)) * 100) / 100;
+}
+
+export function normalizeTextFontFamily(value: unknown): TitleFont | undefined {
+  return value === 'serif' || value === 'sans' ? value : undefined;
+}
+
+export function textFontSize(block: Pick<AlbumTextBlock, 'role' | 'fontSize'>): number {
+  return normalizeTextFontSize(block.fontSize) ?? (block.role === 'title' ? DEFAULT_TITLE_FONT_SIZE : DEFAULT_BODY_FONT_SIZE);
 }
 
 export interface AlbumPage {
@@ -254,6 +279,10 @@ export function normalizeAlbumLayout(input: unknown): AlbumLayoutPage[] | null {
         element.role = el.role === 'title' ? 'title' : 'body';
         const color = normalizeTextColor(el.color);
         if (color) element.color = color;
+        const fontSize = normalizeTextFontSize(el.fontSize);
+        if (fontSize !== undefined) element.fontSize = fontSize;
+        const fontFamily = normalizeTextFontFamily(el.fontFamily);
+        if (fontFamily) element.fontFamily = fontFamily;
       }
       elements.push(element);
     });
@@ -365,6 +394,8 @@ export function buildAlbumPages(params: {
             text: el.text.trim(),
             role: el.role === 'title' ? 'title' : 'body',
             color: normalizeTextColor(el.color),
+            fontSize: normalizeTextFontSize(el.fontSize),
+            fontFamily: normalizeTextFontFamily(el.fontFamily),
           });
         }
       }
