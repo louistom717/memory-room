@@ -8,9 +8,12 @@ import { normalizeCoverPreset } from '../../shared/coverPresets.ts';
 import AlbumCover from '../components/AlbumCover.tsx';
 import type { AlbumPage, StylePreset } from '../../shared/albumLayout.ts';
 import {
+  BOUNCE_EASING,
   TURN_DURATION,
   TURN_EASING,
+  completeDuration,
   dragProgress,
+  dragVerticalCurl,
   pageCurl,
   readerHitZone,
   settleDuration,
@@ -159,14 +162,20 @@ interface TurnState {
   progress: number;
   /** 释放后的过渡时长，拖动过程中为 0（直接跟手） */
   settle: number;
+  easing: string;
+  /** 纵向拖动带来的轻微卷曲，-1..1 */
+  curlY: number;
   mode: 'drag' | 'settle';
 }
 
 interface TurnDrag {
   from: number;
   startX: number;
+  startY: number;
   lastX: number;
   width: number;
+  height: number;
+  startedAt: number;
   dir: TurnDirection;
   velocity: number;
   lastAt: number;
@@ -188,6 +197,7 @@ export default function AlbumReader() {
   const [exporting, setExporting] = useState(false);
   const bookRef = useRef<HTMLDivElement | null>(null);
   const dragRef = useRef<TurnDrag | null>(null);
+  const bodyPress = useRef<{ x: number; y: number } | null>(null);
   const finishTimer = useRef<number | null>(null);
   const suppressClick = useRef(false);
 
@@ -216,7 +226,7 @@ export default function AlbumReader() {
       const target = dir === 'next' ? spread + 1 : spread - 1;
       if (target < 0 || target > maxSpread) return;
       clearFinishTimer();
-      setTurn({ from: spread, dir, progress: 0, settle: 0, mode: 'settle' });
+      setTurn({ from: spread, dir, progress: 0, settle: 0, easing: TURN_EASING, curlY: 0, mode: 'settle' });
       setSpread(target);
       playPaperTurn(1);
       requestAnimationFrame(() => {
@@ -242,10 +252,14 @@ export default function AlbumReader() {
     if (event.button !== 0 || turn) return;
     const rect = event.currentTarget.getBoundingClientRect();
     if (rect.width <= 0) return;
-    // 命中判定：边缘优先翻页，正文区不在这里处理
+    suppressClick.current = false;
+    // 命中判定：左右边缘优先翻页，正文区留给划词与选中
     const zone = readerHitZone((event.clientX - rect.left) / rect.width);
     const dir = zoneDirection(zone);
-    if (!dir) return;
+    if (!dir) {
+      bodyPress.current = { x: event.clientX, y: event.clientY };
+      return;
+    }
     const target = dir === 'next' ? spread + 1 : spread - 1;
     if (target < 0 || target > maxSpread) return;
     event.preventDefault();
@@ -253,21 +267,31 @@ export default function AlbumReader() {
     dragRef.current = {
       from: spread,
       startX: event.clientX,
+      startY: event.clientY,
       lastX: event.clientX,
-      width: rect.width,
+      // 一摊是左右两页，拖动阈值按单页宽度计算
+      width: rect.width / 2,
+      height: rect.height,
+      startedAt: performance.now(),
       dir,
       velocity: 0,
       lastAt: performance.now(),
       moved: false,
     };
-    suppressClick.current = false;
-    setTurn({ from: spread, dir, progress: 0, settle: 0, mode: 'drag' });
+    setTurn({ from: spread, dir, progress: 0, settle: 0, easing: TURN_EASING, curlY: 0, mode: 'drag' });
     setSpread(target);
   };
 
   const onPointerMove = (event: PointerEvent<HTMLDivElement>) => {
     const drag = dragRef.current;
-    if (!drag) return;
+    if (!drag) {
+      // 正文区拖动不翻页，但抬起后不能再把这次拖动当成单击
+      const press = bodyPress.current;
+      if (press && Math.hypot(event.clientX - press.x, event.clientY - press.y) > 3) {
+        suppressClick.current = true;
+      }
+      return;
+    }
     const now = performance.now();
     const elapsed = Math.max(1, now - drag.lastAt);
     drag.velocity = (event.clientX - drag.lastX) / elapsed;
@@ -277,13 +301,16 @@ export default function AlbumReader() {
       drag.moved = true;
       suppressClick.current = true;
     }
-    const progress = dragProgress(event.clientX - drag.startX, drag.width, drag.dir);
-    setTurn((prev) => (prev ? { ...prev, progress } : prev));
+    const progress = dragProgress(event.clientX - drag.startX, drag.width, drag.dir, drag.velocity);
+    const curlY = dragVerticalCurl(event.clientY - drag.startY, drag.height);
+    setTurn((prev) => (prev ? { ...prev, progress, curlY } : prev));
   };
 
   const settleDrag = (complete: boolean, drag: TurnDrag) => {
-    const duration = settleDuration(drag.velocity);
-    setTurn((prev) => (prev ? { ...prev, settle: duration, mode: 'settle' } : prev));
+    const elapsed = performance.now() - drag.startedAt;
+    const duration = complete ? completeDuration(elapsed) : settleDuration();
+    const easing = complete ? TURN_EASING : BOUNCE_EASING;
+    setTurn((prev) => (prev ? { ...prev, settle: duration, easing, curlY: 0, mode: 'settle' } : prev));
     requestAnimationFrame(() => {
       setTurn((prev) => (prev ? { ...prev, progress: complete ? 1 : 0 } : prev));
       clearFinishTimer();
@@ -297,17 +324,25 @@ export default function AlbumReader() {
 
   const onPointerUp = (event: PointerEvent<HTMLDivElement>) => {
     const drag = dragRef.current;
-    if (!drag) return;
+    if (!drag) {
+      bodyPress.current = null;
+      return;
+    }
     dragRef.current = null;
     if (event.currentTarget.hasPointerCapture(event.pointerId)) {
       event.currentTarget.releasePointerCapture(event.pointerId);
     }
-    settleDrag(shouldCompleteTurn(event.clientX - drag.startX, drag.width, drag.dir), drag);
+    // 只是轻点边缘也算单击翻页，不当作未过阈值的回弹
+    const complete = !drag.moved || shouldCompleteTurn(event.clientX - drag.startX, drag.width, drag.dir);
+    settleDrag(complete, drag);
   };
 
   const onPointerCancel = () => {
     const drag = dragRef.current;
-    if (!drag) return;
+    if (!drag) {
+      bodyPress.current = null;
+      return;
+    }
     dragRef.current = null;
     settleDrag(false, drag);
   };
@@ -457,10 +492,11 @@ export default function AlbumReader() {
                     {
                       transform: `rotateY(${turnAngle(turn.progress, turn.dir)}deg)`,
                       transition: turn.settle
-                        ? `transform ${turn.settle}ms ${TURN_EASING}`
+                        ? `transform ${turn.settle}ms ${turn.easing}`
                         : 'none',
                       '--turn-progress': String(turn.progress),
                       '--turn-curl': String(pageCurl(turn.progress)),
+                      '--turn-curl-y': String(turn.curlY),
                       '--turn-settle-duration': turn.settle ? `${turn.settle}ms` : undefined,
                     } as CSSProperties
                   }

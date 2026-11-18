@@ -24,7 +24,7 @@ describe('单击翻页：800ms 前快后慢', () => {
     expect(TURN_EASING).toMatch(/^cubic-bezier\(/);
     expect(TURN_EASING).toContain('1.02');
     expect(reader).toContain('const duration = TURN_DURATION;');
-    expect(reader).toContain('transform ${turn.settle}ms ${TURN_EASING}');
+    expect(reader).toContain('transform ${turn.settle}ms ${turn.easing}');
     expect(rule('.reader-turn.next')).toMatch(/animation:\s*page-flip-next\s+800ms/);
   });
 

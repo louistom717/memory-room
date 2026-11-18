@@ -1797,15 +1797,15 @@
     repeating-linear-gradient(0deg, rgba(60, 50, 40, 0.02) 0 1px, transparent 1px 3px);
 }
 
-/* 纸页从自由边向书脊连续卷曲，翻到中段时卷曲最大 */
+/* 纸页从自由边向书脊连续卷曲，翻到中段时卷曲最大；纵向拖动带轻微卷曲 */
 .reader-turn.next .reader-turn-face.front {
   transform-origin: left center;
-  transform: rotateY(calc(var(--turn-curl, 0) * -8deg));
+  transform: rotateY(calc(var(--turn-curl, 0) * -8deg)) rotateX(calc(var(--turn-curl-y, 0) * 4deg));
 }
 
 .reader-turn.prev .reader-turn-face.front {
   transform-origin: right center;
-  transform: rotateY(calc(var(--turn-curl, 0) * 8deg));
+  transform: rotateY(calc(var(--turn-curl, 0) * 8deg)) rotateX(calc(var(--turn-curl-y, 0) * 4deg));
 }
 
 /* 释放后补完的卷曲：中段最大，落页时回到平直，形成极轻回弹 */
