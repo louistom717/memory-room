@@ -25,6 +25,17 @@ export const CHINA_MAIN_BOUNDS = {
 export const LIT_CITY_COLOR = '#2f6f63';
 
 /**
+ * 已点亮城市的行政边界：整块填充与底色明显区分，又保持纸感色调；
+ * 描边比填充深一档，边界线在缩放后仍然清晰。
+ * 边界数据来自 geoBoundaries CHN ADM2（PDDL 1.0），见 public/geo/SOURCES.json。
+ */
+export const CITY_BOUNDARY_FILL = 'rgba(47, 111, 99, 0.3)';
+export const CITY_BOUNDARY_STROKE = {
+  color: 'rgba(36, 88, 78, 0.7)',
+  width: 1.1,
+} as const;
+
+/**
  * 中国地图的省份分界线要画在雾层之上：细、半透明，朦胧可见但不抢城市点位。
  */
 export const CHINA_PROVINCE_STROKE = {

@@ -1,0 +1,47 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+
+const source = readFileSync(new URL('../../src/client/pages/FootprintPage.tsx', import.meta.url), 'utf8');
+
+describe('点亮城市绘制行政边界', () => {
+  it('启动时加载城市边界数据，缺失时不阻断地图', () => {
+    expect(source).toMatch(/fetch\('\/geo\/china-cities\.json'\)/);
+    expect(source).toMatch(/setBoundaries\(buildCityBoundaryIndex\(/);
+    const boundaryAt = source.indexOf("fetch('/geo/china-cities.json')");
+    const boundaryBlock = source.slice(boundaryAt, source.indexOf('} catch (err)', boundaryAt));
+    // 边界数据在 map 数据加载之后、独立 try 内加载，失败不会触发 map 的 loadError
+    expect(boundaryBlock).not.toMatch(/setLoadError/);
+  });
+
+  it('边界轮廓缓存成 Path2D，随尺寸与数据版本重建，不参与每帧投影', () => {
+    expect(source).toMatch(/cityPaths: Map<string, Path2D>/);
+    expect(source).toMatch(/const cityPaths = new Map<string, Path2D>\(\)/);
+    expect(source).toMatch(/cityPaths\.set\(code, projectPath\(projection, feature\)\)/);
+    expect(source).toMatch(/const \{ projection, basePath, clipPath, chinaPath, cityPaths \} = geoCacheRef\.current/);
+    expect(source).toMatch(/boundaryIndex\.size/);
+  });
+
+  it('直辖市与特别行政区用省级轮廓，其余用 ADM2 城市边界', () => {
+    expect(source).toMatch(/REGION_PROVINCE_BY_CODE/);
+    expect(source).toMatch(/provinceFeatureByName\(currentAssets\.china/);
+    expect(source).toMatch(/if \(!cityPaths\.has\(code\)\)/);
+  });
+
+  it('点亮城市先整块填充并描边，再画城市圆圈与地区名', () => {
+    const fillAt = source.indexOf('ctx.fillStyle = CITY_BOUNDARY_FILL');
+    const dotsAt = source.indexOf('// 已点亮的城市');
+    const labelsAt = source.indexOf('// 城市名');
+    expect(fillAt).toBeGreaterThan(-1);
+    expect(dotsAt).toBeGreaterThan(fillAt);
+    expect(labelsAt).toBeGreaterThan(dotsAt);
+    expect(source).toMatch(/ctx\.fillStyle = CITY_BOUNDARY_FILL/);
+    expect(source).toMatch(/ctx\.strokeStyle = CITY_BOUNDARY_STROKE\.color/);
+    expect(source).toMatch(/for \(const location of lit\) \{\s*const path = cityPaths\.get\(location\.cityCode\);/);
+    expect(source).toMatch(/ctx\.fill\(path\);\s*ctx\.stroke\(path\);/);
+  });
+
+  it('边界数据到达后重新绘制，点亮状态变化也会重绘', () => {
+    expect(source).toMatch(/boundariesRef\.current = boundaries/);
+    expect(source).toMatch(/\}, \[draw, locations, cities, assets, boundaries\]\)/);
+  });
+});

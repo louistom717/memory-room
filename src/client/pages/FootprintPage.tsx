@@ -9,7 +9,13 @@ import { useApp } from '../state.ts';
 import { excerpt, formatDateCN } from '../lib/format.ts';
 import { localDateKeyFromIso, todayKey } from '../../shared/dates.ts';
 import { cityByCode, isCityRecord, searchCities, type CityRecord } from '../../shared/cities.ts';
-import { chinaProvinceStroke, createChinaProjection, createWorldProjection, LIT_CITY_COLOR } from '../../shared/footprintMap.ts';
+import { chinaProvinceStroke, CITY_BOUNDARY_FILL, CITY_BOUNDARY_STROKE, createChinaProjection, createWorldProjection, LIT_CITY_COLOR } from '../../shared/footprintMap.ts';
+import {
+  REGION_PROVINCE_BY_CODE,
+  buildCityBoundaryIndex,
+  provinceFeatureByName,
+  type CityBoundaryFeature,
+} from '../../shared/cityBoundary.ts';
 import type { Location } from '../../shared/types.ts';
 import '../styles/footprint.css';
 
@@ -33,6 +39,8 @@ interface GeoCache {
   clipPath: Path2D;
   /** 中国分省界线与右下角小图共用的轮廓 */
   chinaPath: Path2D;
+  /** 已点亮城市的行政边界，按城市编码索引 */
+  cityPaths: Map<string, Path2D>;
 }
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
@@ -63,6 +71,7 @@ export default function FootprintPage() {
   const [mode, setMode] = useState<'world' | 'china'>('world');
   const [assets, setAssets] = useState<GeoAssets | null>(null);
   const [cities, setCities] = useState<CityRecord[]>([]);
+  const [boundaries, setBoundaries] = useState<Map<string, CityBoundaryFeature>>(() => new Map());
   const [loadError, setLoadError] = useState<string | null>(null);
   const [selectedCity, setSelectedCity] = useState<CityRecord | null>(null);
   const [search, setSearch] = useState('');
@@ -100,6 +109,7 @@ export default function FootprintPage() {
   const assetsRef = useRef<GeoAssets | null>(null);
   const citiesRef = useRef<CityRecord[]>([]);
   const locationsRef = useRef<Location[]>([]);
+  const boundariesRef = useRef<Map<string, CityBoundaryFeature>>(new Map());
   const hoverRef = useRef<{ target: HitTarget; x: number; y: number } | null>(null);
   const dragRef = useRef<{ startX: number; startY: number; originX: number; originY: number; moved: boolean } | null>(
     null,
@@ -110,6 +120,7 @@ export default function FootprintPage() {
   assetsRef.current = assets;
   citiesRef.current = cities;
   locationsRef.current = locations;
+  boundariesRef.current = boundaries;
 
   useEffect(() => {
     let alive = true;
@@ -132,6 +143,16 @@ export default function FootprintPage() {
           china,
         });
         setCities(list);
+        // 城市边界只用于点亮填充；缺失或损坏时地图照常显示圆圈与地区名
+        try {
+          const boundaryRes = await fetch('/geo/china-cities.json');
+          if (boundaryRes.ok) {
+            const rawBoundaries = (await boundaryRes.json()) as unknown;
+            if (alive) setBoundaries(buildCityBoundaryIndex(rawBoundaries));
+          }
+        } catch {
+          // 忽略：没有边界数据时退回旧的圆圈标记
+        }
       } catch (err) {
         if (alive) setLoadError((err as Error).message);
       }
@@ -190,18 +211,32 @@ export default function FootprintPage() {
     const { w, h, dpr } = sizeRef.current;
     if (!canvas || !ctx || !currentAssets || w <= 0 || h <= 0) return;
 
-    const cacheKey = `${mode}-${w.toFixed(1)}x${h.toFixed(1)}`;
+    const boundaryIndex = boundariesRef.current;
+    const cacheKey = `${mode}-${w.toFixed(1)}x${h.toFixed(1)}-${mode === 'china' ? boundaryIndex.size : 0}`;
     if (!geoCacheRef.current || geoCacheRef.current.key !== cacheKey) {
       const projection = mode === 'world' ? createWorldProjection(w, h) : createChinaProjection(w, h);
+      const cityPaths = new Map<string, Path2D>();
+      if (mode === 'china') {
+        // 直辖市与特别行政区没有独立的地级市边界，先用底图的省级轮廓；
+        // ADM2 数据里若也有这些条目，优先保留省级轮廓，避免出现区内分区。
+        for (const [code, provinceName] of Object.entries(REGION_PROVINCE_BY_CODE)) {
+          const feature = provinceFeatureByName(currentAssets.china, provinceName);
+          if (feature) cityPaths.set(code, projectPath(projection, feature));
+        }
+        for (const [code, feature] of boundaryIndex) {
+          if (!cityPaths.has(code)) cityPaths.set(code, projectPath(projection, feature));
+        }
+      }
       geoCacheRef.current = {
         key: cacheKey,
         projection,
         basePath: projectPath(projection, mode === 'world' ? currentAssets.countries : currentAssets.china),
         clipPath: projectPath(projection, mode === 'world' ? currentAssets.land : currentAssets.china),
         chinaPath: projectPath(projection, currentAssets.china),
+        cityPaths,
       };
     }
-    const { projection, basePath, clipPath, chinaPath } = geoCacheRef.current;
+    const { projection, basePath, clipPath, chinaPath, cityPaths } = geoCacheRef.current;
     const view = viewRef.current;
     const lit = locationsRef.current.filter(
       (l) => l.lit && Number.isFinite(l.lng) && Number.isFinite(l.lat),
@@ -269,6 +304,24 @@ export default function FootprintPage() {
       ctx.lineJoin = 'round';
       ctx.stroke(chinaPath);
       ctx.restore();
+
+      // 点亮城市的行政边界：整块填充 + 细描边，衬在分省界线之上、城市圆圈之下
+      if (lit.length > 0 && cityPaths.size > 0) {
+        ctx.save();
+        ctx.translate(view.x, view.y);
+        ctx.scale(view.scale, view.scale);
+        ctx.fillStyle = CITY_BOUNDARY_FILL;
+        ctx.strokeStyle = CITY_BOUNDARY_STROKE.color;
+        ctx.lineWidth = CITY_BOUNDARY_STROKE.width / view.scale;
+        ctx.lineJoin = 'round';
+        for (const location of lit) {
+          const path = cityPaths.get(location.cityCode);
+          if (!path) continue;
+          ctx.fill(path);
+          ctx.stroke(path);
+        }
+        ctx.restore();
+      }
     }
 
     const toScreen = (lng: number, lat: number) => {
@@ -430,7 +483,7 @@ export default function FootprintPage() {
   useEffect(() => {
     drawRef.current = draw;
     draw();
-  }, [draw, locations, cities, assets]);
+  }, [draw, locations, cities, assets, boundaries]);
 
   useEffect(() => {
     const container = containerRef.current;

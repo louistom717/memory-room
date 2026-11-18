@@ -1,0 +1,13 @@
+{
+  "files": [
+    {
+      "file": "public/geo/china-cities.json",
+      "title": "China ADM2 administrative boundaries (city / county level)",
+      "source": "geoBoundaries gbOpen, CHN ADM2, build 2023-12-12 (boundaries represented 2017)",
+      "url": "https://www.geoboundaries.org/api/current/gbOpen/CHN/ADM2/",
+      "license": "Open Data Commons Public Domain Dedication and License (PDDL) v1.0",
+      "licenseUrl": "https://opendatacommons.org/licenses/pddl/1-0/",
+      "modifications": "按应用内城市坐标匹配所属行政区；坐标保留 4 位小数并去除重复点；只保留城市列表用到的边界；直辖市与特别行政区复用项目已有的省级轮廓。"
+    }
+  ]
+}
