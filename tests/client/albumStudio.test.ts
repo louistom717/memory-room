@@ -88,6 +88,24 @@ describe('影集排版：新页插在当前页之后', () => {
   });
 });
 
+describe('影集排版：拖拽缩略框调整页序', () => {
+  it('页缩略框可拖拽，落到目标页后重排', () => {
+    expect(editor).toContain('draggable');
+    expect(editor).toContain('pageDragIndex.current = index;');
+    expect(editor).toContain('onDrop={() => reorderPage(pageDragIndex.current, index)}');
+    const fn = sliceBetween(editor, 'const reorderPage =', 'const removePage');
+    expect(fn).toContain('moveItem(layoutPages, from, to)');
+    // 选中状态跟着原来那一页走，而不是停留在旧下标
+    expect(fn).toContain('next.findIndex((page) => page.id === activeId)');
+  });
+
+  it('缩略框有抓取光标，提示可以拖动', () => {
+    const body = rule('.layout-page-tab');
+    expect(body).toMatch(/cursor:\s*grab/);
+    expect(body).toMatch(/user-select:\s*none/);
+  });
+});
+
 describe('影集排版：照片可以调大小', () => {
   it('选中的照片带一个可拖拽的缩放把手', () => {
     expect(editor).toContain('className="layout-resize"');

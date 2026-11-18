@@ -69,6 +69,7 @@ export default function AlbumEditor() {
     canvasH: number;
   } | null>(null);
   const dragIndex = useRef<number | null>(null);
+  const pageDragIndex = useRef<number | null>(null);
 
   useEffect(() => {
     if (!isEdit || !albumQuery.data || hydrated) return;
@@ -311,6 +312,19 @@ export default function AlbumEditor() {
     setLayoutPages(insertAt(pages, at, page));
     setLayoutPageIndex(at);
     setSelectedElementId(null);
+  };
+
+  /** 拖拽缩略框调整页序，并让选中状态跟着原来那一页走。 */
+  const reorderPage = (from: number | null, to: number) => {
+    if (!layoutPages || from === null || from === to) return;
+    const activeId = layoutPages[layoutPageIndex]?.id ?? null;
+    const next = moveItem(layoutPages, from, to);
+    if (next === layoutPages) return;
+    setLayoutPages(next);
+    if (activeId) {
+      const nextIndex = next.findIndex((page) => page.id === activeId);
+      if (nextIndex >= 0) setLayoutPageIndex(nextIndex);
+    }
   };
 
   const removePage = () => {
@@ -693,6 +707,16 @@ export default function AlbumEditor() {
                         <button
                           key={page.id}
                           className={`layout-page-tab ${index === layoutPageIndex ? 'active' : ''}`}
+                          draggable
+                          title="拖动调整页顺序"
+                          onDragStart={() => {
+                            pageDragIndex.current = index;
+                          }}
+                          onDragEnd={() => {
+                            pageDragIndex.current = null;
+                          }}
+                          onDragOver={(event) => event.preventDefault()}
+                          onDrop={() => reorderPage(pageDragIndex.current, index)}
                           onClick={() => {
                             setLayoutPageIndex(index);
                             setSelectedElementId(null);

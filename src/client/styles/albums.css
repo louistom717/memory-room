@@ -369,6 +369,12 @@
   border: 1px solid var(--line);
   font-size: 12px;
   text-align: left;
+  cursor: grab;
+  user-select: none;
+}
+
+.layout-page-tab:active {
+  cursor: grabbing;
 }
 
 .layout-page-tab i {
