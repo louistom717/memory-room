@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { api, ApiError, thumbUrl } from '../api.ts';
+import { applyClick, clearSelection, selectAll } from '../../shared/selection.ts';
 import type { DrawerOptions } from '../state.ts';
 import type { ImportJobView, Photo } from '../../shared/types.ts';
 import { formatShortDate } from '../lib/format.ts';
@@ -20,6 +21,7 @@ export function PhotoDrawer({ options, onClose, onOpenViewer }: Props) {
   const [hasMore, setHasMore] = useState(false);
   const [loading, setLoading] = useState(true);
   const [selection, setSelection] = useState<string[]>(options.selected ?? []);
+  const [anchorId, setAnchorId] = useState<string | null>((options.selected ?? [])[0] ?? null);
   const [job, setJob] = useState<ImportJobView | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -56,13 +58,15 @@ export function PhotoDrawer({ options, onClose, onOpenViewer }: Props) {
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
 
-  const toggle = (photo: Photo) => {
+  const toggle = (photo: Photo, shiftKey = false) => {
     if (!selectMode) return;
-    setSelection((prev) => {
-      if (prev.includes(photo.id)) return prev.filter((id) => id !== photo.id);
-      if (options.multiple === false) return [photo.id];
-      return [...prev, photo.id];
+    const result = applyClick(selection, photos.map((item) => item.id), photo.id, {
+      shift: shiftKey,
+      anchor: anchorId,
+      multiple: options.multiple !== false,
     });
+    setSelection(result.selected);
+    setAnchorId(result.anchor);
   };
 
   const confirm = () => {
@@ -148,10 +152,33 @@ export function PhotoDrawer({ options, onClose, onOpenViewer }: Props) {
                   hidden
                   onChange={(e) => void handleFiles(e.target.files)}
                 />
+                {selectMode && photos.length > 0 && (
+                  <div className="drawer-select-tools">
+                    <button
+                      className="btn ghost small"
+                      onClick={() => setSelection(selectAll(photos.map((item) => item.id), selection))}
+                    >
+                      全选
+                    </button>
+                    <button
+                      className="btn ghost small"
+                      disabled={selection.length === 0}
+                      onClick={() => {
+                        setSelection(clearSelection());
+                        setAnchorId(null);
+                      }}
+                    >
+                      清空
+                    </button>
+                  </div>
+                )}
                 <span className="drawer-count">
                   {selectMode && selection.length > 0 ? `已选 ${selection.length} 张` : '按拍摄时间倒序'}
                 </span>
               </div>
+              {selectMode && photos.length > 0 && (
+                <p className="muted small drawer-select-hint">点「全选」一次选中全部；按住 Shift 点两张照片，可连选中间所有。</p>
+              )}
 
               {job && (
                 <div className="import-progress">
@@ -197,7 +224,7 @@ export function PhotoDrawer({ options, onClose, onOpenViewer }: Props) {
                         <button
                           key={photo.id}
                           className={`photo-cell ${selected ? 'selected' : ''}`}
-                          onClick={() => (selectMode ? toggle(photo) : onOpenViewer(photo.id))}
+                          onClick={(event) => (selectMode ? toggle(photo, event.shiftKey) : onOpenViewer(photo.id))}
                           title={`${photo.originalName} · ${formatShortDate(photo.takenAt)}`}
                         >
                           <img
