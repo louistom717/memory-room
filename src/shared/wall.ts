@@ -18,6 +18,13 @@ export const PAPER_COLORS = [
   { value: '#f0e3ef', label: '藕紫' },
 ];
 
+/**
+ * 便签坐标的可放置范围。首屏对应 0～1，向四周各多留出一段空间，
+ * 让便签可以拖到首屏之外，形成接近无边界的墙面。
+ */
+export const WALL_COORD_MIN = -2;
+export const WALL_COORD_MAX = 3;
+
 export const WALL_MIN_SCALE = 0.4;
 export const WALL_MAX_SCALE = 3;
 export const WALL_MAX_TILT = 15;
@@ -55,7 +62,7 @@ export function clampTilt(value: number): number {
 
 export function clampWallPoint(value: number, fallback = 0.5): number {
   const n = Number.isFinite(value) ? value : fallback;
-  return Math.round(Math.min(1, Math.max(0, n)) * 10000) / 10000;
+  return Math.round(Math.min(WALL_COORD_MAX, Math.max(WALL_COORD_MIN, n)) * 10000) / 10000;
 }
 
 /** 便签宽高倍数夹在 50%～240%。 */

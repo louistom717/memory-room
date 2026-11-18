@@ -15,6 +15,7 @@ import {
   WALL_PAN_HOLD_MS,
   WALL_POLAROID_BASE,
   clampTilt,
+  clampWallPoint,
   clampWallScale,
   inkForPaper,
   nextWallPlacement,
@@ -295,8 +296,8 @@ export default function WallPage() {
           entry.id === item.id
             ? {
                 ...entry,
-                x: Math.min(1, Math.max(0, Math.round((originX + dx) * 10000) / 10000)),
-                y: Math.min(1, Math.max(0, Math.round((originY + dy) * 10000) / 10000)),
+                x: clampWallPoint(originX + dx),
+                y: clampWallPoint(originY + dy),
               }
             : entry,
         );

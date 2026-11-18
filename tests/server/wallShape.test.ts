@@ -102,4 +102,32 @@ describe('随心贴便签形状', () => {
     expect(byId.get('shape-plain')).toMatchObject({ width: 1, height: 1 });
     expect(byId.get('shape-extreme')).toMatchObject({ width: 2.4, height: 0.5 });
   });
+
+  it('便签可以拖到首屏之外，坐标原样保存', async () => {
+    const far = await createWallNote(server, '贴到远处的便签');
+    const saved = await server.app.inject({
+      method: 'PUT',
+      url: '/api/wall',
+      payload: {
+        wallpaper: 'cork',
+        items: [
+          {
+            id: 'shape-far',
+            type: 'note',
+            noteId: far.id,
+            paperColor: '#e2e6f0',
+            x: 2.4,
+            y: -1.5,
+            scale: 1,
+            rotation: 0,
+            zIndex: 1,
+          },
+        ],
+      },
+    });
+    expect(saved.statusCode).toBe(200);
+
+    const wall = (await server.app.inject({ method: 'GET', url: '/api/wall' })).json();
+    expect(wall.wall.items[0]).toMatchObject({ x: 2.4, y: -1.5 });
+  });
 });

@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   PAPER_COLORS,
   WALLPAPER_KEYS,
+  WALL_COORD_MAX,
+  WALL_COORD_MIN,
   WALL_MAX_SCALE,
   WALL_MAX_SHAPE,
   WALL_MAX_ZOOM,
@@ -45,7 +47,7 @@ describe('随心贴墙面数学与纸色', () => {
     expect(normalizeWallpaper(undefined)).toBe('cork');
   });
 
-  it('尺寸夹在 40%～300%，倾斜夹在 ±15°，坐标夹在 0～1', () => {
+  it('尺寸夹在 40%～300%，倾斜夹在 ±15°，坐标夹在首屏之外的扩展空间', () => {
     expect(clampWallScale(0.1)).toBe(WALL_MIN_SCALE);
     expect(clampWallScale(9)).toBe(WALL_MAX_SCALE);
     expect(clampWallScale(Number.NaN)).toBe(1);
@@ -56,9 +58,14 @@ describe('随心贴墙面数学与纸色', () => {
     expect(clampTilt(Number.NaN)).toBe(0);
     expect(clampTilt(2.46)).toBe(2.5);
 
-    expect(clampWallPoint(-1)).toBe(0);
-    expect(clampWallPoint(2)).toBe(1);
+    expect(WALL_COORD_MIN).toBeLessThan(0);
+    expect(WALL_COORD_MAX).toBeGreaterThan(1);
+    // 首屏之外的坐标不再被压回首屏，只有超出扩展空间才被夹住
+    expect(clampWallPoint(-1)).toBe(-1);
+    expect(clampWallPoint(2)).toBe(2);
     expect(clampWallPoint(0.123456)).toBe(0.1235);
+    expect(clampWallPoint(-99)).toBe(WALL_COORD_MIN);
+    expect(clampWallPoint(99)).toBe(WALL_COORD_MAX);
   });
 
   it('纸色只接受预设，墨色随纸色明暗自适应', () => {
