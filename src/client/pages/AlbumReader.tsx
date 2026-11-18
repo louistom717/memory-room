@@ -4,8 +4,118 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError } from '../api.ts';
 import { useApp } from '../state.ts';
 import { STYLE_PRESETS } from '../../shared/albumLayout.ts';
+import type { AlbumPage, StylePreset } from '../../shared/albumLayout.ts';
+import type { Album } from '../../shared/types.ts';
 import { formatShortDate } from '../lib/format.ts';
 import '../styles/albums.css';
+
+/** 一页的全部内容，阅读页与翻页动画共用，保证翻动过程中画面一致。 */
+function PageSheet({
+  album,
+  page,
+  presetStyle,
+  onOpenPhoto,
+}: {
+  album: Album;
+  page: AlbumPage;
+  presetStyle: StylePreset;
+  onOpenPhoto: (photoId: string) => void;
+}) {
+  const textLayers = (page.textBlocks ?? []).map((block) => (
+    <div
+      key={block.id}
+      className={`reader-text ${block.role}`}
+      style={{
+        left: `${block.x * 100}%`,
+        top: `${block.y * 100}%`,
+        width: `${block.w * 100}%`,
+        height: `${block.h * 100}%`,
+        fontFamily: album.typography.titleFont === 'serif' ? 'var(--serif)' : 'var(--sans)',
+        color: block.color ?? presetStyle.ink,
+      }}
+    >
+      {block.text}
+    </div>
+  ));
+
+  return (
+    <div className="reader-page" style={{ background: presetStyle.background, color: presetStyle.ink }}>
+      {page.kind === 'cover' ? (
+        <>
+          {page.blocks.map((block) => (
+            <button
+              key={block.photoId}
+              className="reader-photo"
+              style={{
+                left: `${block.x * 100}%`,
+                top: `${block.y * 100}%`,
+                width: `${block.w * 100}%`,
+                height: `${block.h * 100}%`,
+              }}
+              onClick={() => onOpenPhoto(block.photoId)}
+            >
+              <img src={`/media/thumb/${block.photoId}/1600`} alt="" />
+            </button>
+          ))}
+          <h1
+            className="reader-cover-title"
+            style={{
+              fontFamily: album.typography.titleFont === 'serif' ? 'var(--serif)' : 'var(--sans)',
+              bottom: `${(1 - page.captionY) * 100}%`,
+              display: page.textBlocks?.length ? 'none' : undefined,
+            }}
+          >
+            {album.title}
+          </h1>
+          {!page.textBlocks?.length && (
+            <span className="reader-cover-meta">
+              {formatShortDate(album.updatedAt)} · {album.photoIds.length} 张
+            </span>
+          )}
+          {textLayers}
+        </>
+      ) : (
+        <>
+          {page.blocks.map((block) => (
+            <button
+              key={block.photoId}
+              className="reader-photo"
+              style={{
+                left: `${block.x * 100}%`,
+                top: `${block.y * 100}%`,
+                width: `${block.w * 100}%`,
+                height: `${block.h * 100}%`,
+              }}
+              onClick={() => onOpenPhoto(block.photoId)}
+            >
+              <img src={`/media/thumb/${block.photoId}/1600`} alt="" />
+            </button>
+          ))}
+          {page.blocks.some((b) => b.noteText) && (
+            <div
+              className={`reader-caption ${album.typography.bodySize}`}
+              style={{
+                top:
+                  album.typography.bodyPosition === 'top'
+                    ? '2.5%'
+                    : `${Math.min(0.92, page.captionY) * 100}%`,
+                fontFamily: album.typography.titleFont === 'serif' ? 'var(--serif)' : 'var(--sans)',
+              }}
+            >
+              {page.blocks
+                .filter((block) => block.noteText)
+                .map((block) => (
+                  <p key={block.photoId}>{block.noteText}</p>
+                ))}
+            </div>
+          )}
+          {textLayers}
+        </>
+      )}
+      <span className="reader-page-number">{page.pageNumber}</span>
+    </div>
+  );
+}
 
 export default function AlbumReader() {
   const { id } = useParams<{ id: string }>();
@@ -14,7 +124,8 @@ export default function AlbumReader() {
   const { toast, openViewer } = useApp();
   const detailQuery = useQuery({ queryKey: ['album', id], queryFn: () => api.album(id!), enabled: Boolean(id) });
   const [index, setIndex] = useState(0);
-  const [direction, setDirection] = useState<'next' | 'prev'>('next');
+  // 翻页动画期间盖在最上层的旧页，动画结束后卸载
+  const [turn, setTurn] = useState<{ from: number; dir: 'next' | 'prev' } | null>(null);
   const [exportOpen, setExportOpen] = useState(false);
   const [preset, setPreset] = useState<'a4' | 'square'>('a4');
   const [includeNotes, setIncludeNotes] = useState(true);
@@ -27,7 +138,7 @@ export default function AlbumReader() {
   const go = useCallback(
     (next: number) => {
       if (next < 0 || next >= pages.length) return;
-      setDirection(next > index ? 'next' : 'prev');
+      setTurn({ from: index, dir: next > index ? 'next' : 'prev' });
       setIndex(next);
     },
     [index, pages.length],
@@ -95,22 +206,6 @@ export default function AlbumReader() {
   }
 
   const presetStyle = STYLE_PRESETS[album.stylePreset];
-  const textLayers = (page.textBlocks ?? []).map((block) => (
-    <div
-      key={block.id}
-      className={`reader-text ${block.role}`}
-      style={{
-        left: `${block.x * 100}%`,
-        top: `${block.y * 100}%`,
-        width: `${block.w * 100}%`,
-        height: `${block.h * 100}%`,
-        fontFamily: album.typography.titleFont === 'serif' ? 'var(--serif)' : 'var(--sans)',
-        color: block.color ?? presetStyle.ink,
-      }}
-    >
-      {block.text}
-    </div>
-  ));
 
   return (
     <div className={`page reader-shell style-${album.stylePreset}`}>
@@ -137,84 +232,22 @@ export default function AlbumReader() {
         </button>
 
         <div className="reader-page-wrap">
-          <div
-            key={index}
-            className={`reader-page ${direction}`}
-            style={{ background: presetStyle.background, color: presetStyle.ink }}
-          >
-            {page.kind === 'cover' ? (
-              <>
-                {page.blocks.map((block) => (
-                  <button
-                    key={block.photoId}
-                    className="reader-photo"
-                    style={{
-                      left: `${block.x * 100}%`,
-                      top: `${block.y * 100}%`,
-                      width: `${block.w * 100}%`,
-                      height: `${block.h * 100}%`,
-                    }}
-                    onClick={() => openViewer(block.photoId)}
-                  >
-                    <img src={`/media/thumb/${block.photoId}/1600`} alt="" />
-                  </button>
-                ))}
-                <h1
-                  className="reader-cover-title"
-                  style={{
-                    fontFamily: album.typography.titleFont === 'serif' ? 'var(--serif)' : 'var(--sans)',
-                    bottom: `${(1 - page.captionY) * 100}%`,
-                    display: page.textBlocks?.length ? 'none' : undefined,
-                  }}
-                >
-                  {album.title}
-                </h1>
-                {!page.textBlocks?.length && (
-                  <span className="reader-cover-meta">
-                    {formatShortDate(album.updatedAt)} · {album.photoIds.length} 张
-                  </span>
-                )}
-                {textLayers}
-              </>
-            ) : (
-              <>
-                {page.blocks.map((block) => (
-                  <button
-                    key={block.photoId}
-                    className="reader-photo"
-                    style={{
-                      left: `${block.x * 100}%`,
-                      top: `${block.y * 100}%`,
-                      width: `${block.w * 100}%`,
-                      height: `${block.h * 100}%`,
-                    }}
-                    onClick={() => openViewer(block.photoId)}
-                  >
-                    <img src={`/media/thumb/${block.photoId}/1600`} alt="" />
-                  </button>
-                ))}
-                {page.blocks.some((b) => b.noteText) && (
-                  <div
-                    className={`reader-caption ${album.typography.bodySize}`}
-                    style={{
-                      top:
-                        album.typography.bodyPosition === 'top'
-                          ? '2.5%'
-                          : `${Math.min(0.92, page.captionY) * 100}%`,
-                      fontFamily: album.typography.titleFont === 'serif' ? 'var(--serif)' : 'var(--sans)',
-                    }}
-                  >
-                    {page.blocks
-                      .filter((block) => block.noteText)
-                      .map((block) => (
-                        <p key={block.photoId}>{block.noteText}</p>
-                      ))}
-                  </div>
-                )}
-                {textLayers}
-              </>
-            )}
-            <span className="reader-page-number">{page.pageNumber}</span>
+          <div className="reader-book">
+            <PageSheet album={album} page={page} presetStyle={presetStyle} onOpenPhoto={openViewer} />
+            {turn && pages[turn.from] ? (
+              <div
+                key={`${turn.from}-${turn.dir}`}
+                className={`reader-turn ${turn.dir}`}
+                onAnimationEnd={() => setTurn(null)}
+              >
+                <PageSheet
+                  album={album}
+                  page={pages[turn.from]}
+                  presetStyle={presetStyle}
+                  onOpenPhoto={openViewer}
+                />
+              </div>
+            ) : null}
           </div>
           <p className="reader-footnote muted small">
             第 {page.pageNumber} 页 / 共 {pages.length} 页 · 左右方向键翻页，点照片可写随笔
