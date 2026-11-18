@@ -114,7 +114,8 @@ describe('悬浮抽出', () => {
     expect(page).toContain('setPulledId(id)');
     expect(page).toContain('pulledId === album.id ? \'is-pulled\' : \'\'');
     expect(page).toContain("event.pointerType === 'touch'");
-    expect(page).toContain('onPointerLeave={() => releasePull(album.id)}');
+    expect(page).toContain('onPointerLeave={() => {');
+    expect(page).toContain('releasePull(album.id)');
   });
 
   it('抽出距离是自身厚度的一半，提亮 7%，投影加深', () => {

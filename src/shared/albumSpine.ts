@@ -146,6 +146,8 @@ export function albumSpineLook(album: Album, index = 0): AlbumSpineLook {
 export const SHELF_HOVER_DELAY = 100;
 /** 抽出与复位动画时长，ease-out。 */
 export const SHELF_PULL_DURATION = 200;
+/** 单击开书转场总时长：抽出、放大、转俯视、翻开双页同步完成。 */
+export const OPEN_BOOK_DURATION = 600;
 
 /** 书脊的尺寸与配色通过 CSS 变量传给样式表。 */
 export function spineCssVars(look: AlbumSpineLook): Record<string, string> {

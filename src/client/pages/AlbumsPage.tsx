@@ -1,9 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError } from '../api.ts';
 import { useApp } from '../state.ts';
-import { albumSpineLook, SHELF_HOVER_DELAY, spineCssVars } from '../../shared/albumSpine.ts';
+import { albumSpineLook, OPEN_BOOK_DURATION, SHELF_HOVER_DELAY, spineCssVars } from '../../shared/albumSpine.ts';
+import { BookOpening, type OpeningBookState } from '../components/BookOpening.tsx';
+import type { Album } from '../../shared/types.ts';
 import {
   DEFAULT_SHELF_LOOK,
   SHELF_STYLES,
@@ -32,6 +34,11 @@ export default function AlbumsPage() {
   // 鼠标停留 100ms 才抽出；快速划过一排时只有最终停留的书会动
   const [pulledId, setPulledId] = useState<string | null>(null);
   const pullTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [opening, setOpening] = useState<OpeningBookState | null>(null);
+  const openTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lastPointerType = useRef<string>('mouse');
+  // 触屏第一下只抽出，第二下才进入阅读
+  const touchArmed = useRef<string | null>(null);
 
   const clearPullTimer = () => {
     if (pullTimer.current) {
@@ -58,6 +65,41 @@ export default function AlbumsPage() {
   };
 
   useEffect(() => clearPullTimer, []);
+
+  /** 单击书脊：600ms 开书转场后直接进入阅读；触屏需要先抽出再点一次。 */
+  const openBook = (event: MouseEvent<HTMLButtonElement>, album: Album, look: ReturnType<typeof albumSpineLook>) => {
+    if (lastPointerType.current === 'touch' && touchArmed.current !== album.id) {
+      touchArmed.current = album.id;
+      schedulePull(album.id, 0);
+      return;
+    }
+    const reduced =
+      typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduced) {
+      navigate(`/albums/${album.id}`);
+      return;
+    }
+    const rect = event.currentTarget.getBoundingClientRect();
+    clearPullTimer();
+    setOpening({
+      look,
+      rect: { top: rect.top, left: rect.left, width: rect.width, height: rect.height },
+      key: `${album.id}-${Date.now()}`,
+    });
+    openTimer.current = setTimeout(() => {
+      openTimer.current = null;
+      touchArmed.current = null;
+      navigate(`/albums/${album.id}`);
+      setOpening(null);
+    }, OPEN_BOOK_DURATION);
+  };
+
+  useEffect(
+    () => () => {
+      if (openTimer.current) clearTimeout(openTimer.current);
+    },
+    [],
+  );
 
   const commitLook = (updater: (prev: ShelfLook) => ShelfLook) => {
     setLook((prev) => {
@@ -183,12 +225,17 @@ export default function AlbumsPage() {
                   >
                     <button
                       className="book-spine"
-                      onClick={() => navigate(`/albums/${album.id}`)}
+                      onClick={(event) => openBook(event, album, spine)}
                       onPointerEnter={(event) => {
+                        lastPointerType.current = event.pointerType;
                         if (event.pointerType !== 'touch') schedulePull(album.id);
                       }}
-                      onPointerLeave={() => releasePull(album.id)}
+                      onPointerLeave={() => {
+                        touchArmed.current = null;
+                        releasePull(album.id);
+                      }}
                       onPointerDown={(event) => {
+                        lastPointerType.current = event.pointerType;
                         if (event.pointerType === 'touch') schedulePull(album.id, 0);
                       }}
                       title={`${spine.title} · ${album.photoIds.length} 张照片`}
@@ -238,6 +285,7 @@ export default function AlbumsPage() {
           </Link>
         </footer>
       </div>
+      {opening && <BookOpening key={opening.key} state={opening} />}
     </div>
   );
 }
