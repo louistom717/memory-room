@@ -131,6 +131,24 @@ function singleLayout(style: AlbumStyle): { x: number; y: number; w: number; h: 
   }
 }
 
+export interface LayoutBox {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/**
+ * 把照片元素框收成照片真实比例，居中且不超出原框。
+ * 这样可拖动边界就是画面本身，不会因为 object-fit 留白而点不到页面边缘。
+ */
+export function fitPhotoBox(box: LayoutBox, aspect: number): LayoutBox {
+  if (!Number.isFinite(aspect) || aspect <= 0) return { ...box };
+  const w = Math.min(box.w, box.h * aspect);
+  const h = w / aspect;
+  return { x: box.x + (box.w - w) / 2, y: box.y + (box.h - h) / 2, w, h };
+}
+
 export function clampPosition(x: number, y: number, w: number, h: number): { x: number; y: number } {
   const width = Math.min(Math.max(w, 0.02), 1);
   const height = Math.min(Math.max(h, 0.02), 1);

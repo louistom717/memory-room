@@ -41,3 +41,19 @@ describe('影集排版：往本页加照片用预览图', () => {
     expect(body).toMatch(/object-fit:\s*cover/);
   });
 });
+
+describe('影集排版：照片边界就是画面边界', () => {
+  it('画布元素按照片原图比例收框后再定位和夹取', () => {
+    expect(editor).toContain('fitPhotoBox');
+    expect(editor).toContain('const box = boxOf(element);');
+    expect(editor).toContain('box.x * 100');
+    expect(editor).toContain('box.w * 100');
+    expect(editor).toContain('clampPosition(drag.origX + dx, drag.origY + dy, drag.boxW, drag.boxH)');
+  });
+
+  it('选中框画在内侧，不再额外撑出一圈外围边框', () => {
+    const body = rule('.layout-el.selected');
+    expect(body).toMatch(/outline-offset:\s*-2px/);
+    expect(body).not.toMatch(/outline-offset:\s*1px/);
+  });
+});

@@ -4,6 +4,7 @@ import {
   buildAlbumPages,
   clampPosition,
   defaultLayoutFor,
+  fitPhotoBox,
   normalizeAlbumLayout,
   noteTextByPhoto,
 } from '../../src/shared/albumLayout.ts';
@@ -202,5 +203,24 @@ describe('影集自由排版', () => {
   it('clampPosition 不让元素移出页面', () => {
     expect(clampPosition(-1, -1, 0.5, 0.5)).toEqual({ x: 0, y: 0 });
     expect(clampPosition(0.9, 0.9, 0.5, 0.5)).toEqual({ x: 0.5, y: 0.5 });
+  });
+
+  it('fitPhotoBox 把元素框收成照片比例，边界就是画面边界', () => {
+    // 横图：宽占满，上下居中，可拖动边界收窄到画面
+    const landscape = fitPhotoBox({ x: 0.1, y: 0.1, w: 0.8, h: 0.8 }, 2);
+    expect(landscape.x).toBeCloseTo(0.1, 6);
+    expect(landscape.w).toBeCloseTo(0.8, 6);
+    expect(landscape.h).toBeCloseTo(0.4, 6);
+    expect(landscape.y).toBeCloseTo(0.3, 6);
+
+    // 竖图：高占满，左右居中
+    const portrait = fitPhotoBox({ x: 0.1, y: 0.1, w: 0.8, h: 0.8 }, 0.5);
+    expect(portrait.y).toBeCloseTo(0.1, 6);
+    expect(portrait.h).toBeCloseTo(0.8, 6);
+    expect(portrait.w).toBeCloseTo(0.4, 6);
+    expect(portrait.x).toBeCloseTo(0.3, 6);
+
+    // 非法比例不动原框，避免图片信息缺失时把元素缩成 0
+    expect(fitPhotoBox({ x: 0.1, y: 0.2, w: 0.3, h: 0.4 }, 0)).toEqual({ x: 0.1, y: 0.2, w: 0.3, h: 0.4 });
   });
 });

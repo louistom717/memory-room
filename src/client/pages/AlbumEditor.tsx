@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError, thumbUrl } from '../api.ts';
 import { useApp } from '../state.ts';
-import { STYLE_PRESETS, clampPosition, defaultLayoutFor } from '../../shared/albumLayout.ts';
+import { STYLE_PRESETS, clampPosition, defaultLayoutFor, fitPhotoBox } from '../../shared/albumLayout.ts';
 import { moveItem, parsePosition } from '../../shared/order.ts';
 import type {
   AlbumLayoutElement,
@@ -48,6 +48,8 @@ export default function AlbumEditor() {
     startY: number;
     origX: number;
     origY: number;
+    boxW: number;
+    boxH: number;
     width: number;
     height: number;
   } | null>(null);
@@ -150,17 +152,27 @@ export default function AlbumEditor() {
     );
   };
 
+  /** 照片元素按原图比例收框，元素边界就是画面边界；文字元素用自身框。 */
+  const boxOf = (element: AlbumLayoutElement) => {
+    const photo = element.kind === 'photo' && element.photoId ? knownPhotos[element.photoId] : undefined;
+    if (!photo || photo.width <= 0 || photo.height <= 0) return element;
+    return fitPhotoBox(element, photo.width / photo.height);
+  };
+
   const startDrag = (event: React.PointerEvent<HTMLDivElement>, element: AlbumLayoutElement) => {
     const canvas = (event.currentTarget.closest('.layout-canvas') as HTMLElement | null)?.getBoundingClientRect();
     if (!canvas) return;
     event.preventDefault();
     event.stopPropagation();
+    const box = boxOf(element);
     dragRef.current = {
       id: element.id,
       startX: event.clientX,
       startY: event.clientY,
-      origX: element.x,
-      origY: element.y,
+      origX: box.x,
+      origY: box.y,
+      boxW: box.w,
+      boxH: box.h,
       width: canvas.width,
       height: canvas.height,
     };
@@ -173,8 +185,9 @@ export default function AlbumEditor() {
     if (!drag || drag.id !== element.id) return;
     const dx = (event.clientX - drag.startX) / drag.width;
     const dy = (event.clientY - drag.startY) / drag.height;
-    const pos = clampPosition(drag.origX + dx, drag.origY + dy, element.w, element.h);
-    updateElement(element.id, { x: pos.x, y: pos.y });
+    // 用画面自身的宽高夹位置，照片才能贴住页面四边
+    const pos = clampPosition(drag.origX + dx, drag.origY + dy, drag.boxW, drag.boxH);
+    updateElement(element.id, { x: pos.x, y: pos.y, w: drag.boxW, h: drag.boxH });
   };
 
   const endDrag = () => {
@@ -712,17 +725,19 @@ export default function AlbumEditor() {
                       }}
                       onClick={() => setSelectedElementId(null)}
                     >
-                      {currentPage.elements.map((element) => (
+                      {currentPage.elements.map((element) => {
+                        const box = boxOf(element);
+                        return (
                         <div
                           key={element.id}
                           className={`layout-el ${element.kind} ${
                             selectedElementId === element.id ? 'selected' : ''
                           }`}
                           style={{
-                            left: `${element.x * 100}%`,
-                            top: `${element.y * 100}%`,
-                            width: `${element.w * 100}%`,
-                            height: `${element.h * 100}%`,
+                            left: `${box.x * 100}%`,
+                            top: `${box.y * 100}%`,
+                            width: `${box.w * 100}%`,
+                            height: `${box.h * 100}%`,
                           }}
                           onPointerDown={(event) => startDrag(event, element)}
                           onPointerMove={(event) => onDragMove(event, element)}
@@ -743,7 +758,8 @@ export default function AlbumEditor() {
                             </span>
                           )}
                         </div>
-                      ))}
+                        );
+                      })}
                       {currentPage.elements.length === 0 && (
                         <p className="layout-empty">这一页是空的，从左侧加照片或文字。</p>
                       )}

@@ -458,7 +458,12 @@
 
 .layout-el.selected {
   outline: 2px solid var(--accent);
-  outline-offset: 1px;
+  outline-offset: -2px;
+}
+
+.layout-el.photo {
+  /* 元素框等于照片画面本身，选中线画在内侧，不额外占位 */
+  line-height: 0;
 }
 
 .layout-el img {
