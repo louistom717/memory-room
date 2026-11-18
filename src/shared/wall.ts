@@ -37,9 +37,9 @@ export const WALL_POLAROID_BASE = 158;
 export const WALL_MIN_SHAPE = 0.5;
 export const WALL_MAX_SHAPE = 2.4;
 
-/** 背景墙缩放范围与长按判定时长（毫秒） */
-export const WALL_MIN_ZOOM = 0.6;
-export const WALL_MAX_ZOOM = 2.5;
+/** 背景墙缩放范围 20%～300%，与长按判定时长（毫秒） */
+export const WALL_MIN_ZOOM = 0.2;
+export const WALL_MAX_ZOOM = 3;
 export const WALL_PAN_HOLD_MS = 260;
 
 export function normalizeWallpaper(value: unknown): WallpaperKey {

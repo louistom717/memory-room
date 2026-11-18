@@ -142,9 +142,13 @@ describe('随心贴墙面数学与纸色', () => {
     expect(patchWallNote([first], 'missing', { text: 'x' }, now)[0]).toBe(first);
   });
 
-  it('滚轮缩放墙面：倍数被夹住，缩放锚点下的墙面位置保持不动', () => {
-    expect(clampWallZoom(0.1)).toBe(WALL_MIN_ZOOM);
-    expect(clampWallZoom(9)).toBe(WALL_MAX_ZOOM);
+  it('滚轮缩放墙面：范围 20%～300%，缩放锚点下的墙面位置保持不动', () => {
+    expect(WALL_MIN_ZOOM).toBe(0.2);
+    expect(WALL_MAX_ZOOM).toBe(3);
+    expect(clampWallZoom(0.1)).toBe(0.2);
+    expect(clampWallZoom(0.25)).toBe(0.25);
+    expect(clampWallZoom(2.8)).toBe(2.8);
+    expect(clampWallZoom(9)).toBe(3);
     expect(clampWallZoom(Number.NaN)).toBe(1);
 
     const start = { zoom: 1, panX: 0, panY: 0 };
