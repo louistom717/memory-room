@@ -14,6 +14,7 @@ import {
   ITEM_MAX_SCALE,
   ITEM_MIN_SCALE,
   clampScale,
+  clickedInsideWork,
   nextPlacement,
   sortForDisplay,
   topZ,
@@ -71,9 +72,10 @@ function WorkView({
       }}
       onPointerDown={onPointerDown}
       onClick={(event) => {
-        if (!onOpen) return;
+        if (!interactive) return;
+        // 编辑模式下点选作品不能让点击继续冒泡到墙面，否则会立刻取消选中、信息栏变空。
         event.stopPropagation();
-        onOpen();
+        if (onOpen) onOpen();
       }}
     >
       <div className="ex-work-frame" style={{ borderWidth: border }}>
@@ -201,10 +203,11 @@ export default function ExhibitionPage() {
 
   const placePhoto = useCallback(
     (photoId: string, at?: { x: number; y: number }) => {
+      const id = crypto.randomUUID();
       mutateItems((prev) => {
         const spot = nextPlacement(prev);
         const item: ExhibitionItem = {
-          id: crypto.randomUUID(),
+          id,
           photoId,
           frame: 'black',
           x: at?.x ?? spot.x,
@@ -215,6 +218,7 @@ export default function ExhibitionPage() {
         };
         return [...prev, item];
       });
+      setSelectedId(id);
     },
     [mutateItems],
   );
@@ -334,6 +338,8 @@ export default function ExhibitionPage() {
       setPendingPhotoId(null);
       return;
     }
+    // 点在作品上时保持作品选中，只有点空白墙面才取消选择。
+    if (clickedInsideWork(event.target as HTMLElement)) return;
     setSelectedId(null);
   };
 

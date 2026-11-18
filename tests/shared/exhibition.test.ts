@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   clampCoordinate,
   clampScale,
+  clickedInsideWork,
   DEFAULT_SCALE,
   FRAME_STYLES,
   ITEM_MAX_SCALE,
@@ -86,5 +87,15 @@ describe('展厅墙面数学与相框', () => {
     expect(sortForDisplay(list).map((entry) => entry.id)).toEqual(['a', 'c', 'b']);
     expect(topZ(list)).toBe(3);
     expect(topZ([])).toBe(0);
+  });
+
+  it('点击作品内部不取消选中，点击空白墙面才取消', () => {
+    const insideWork = {
+      closest: (selector: string) => (selector === '.ex-work' ? { tagName: 'FIGURE' } : null),
+    };
+    const emptyWall = { closest: () => null };
+    expect(clickedInsideWork(insideWork)).toBe(true);
+    expect(clickedInsideWork(emptyWall)).toBe(false);
+    expect(clickedInsideWork(null)).toBe(false);
   });
 });

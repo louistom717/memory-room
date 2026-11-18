@@ -82,3 +82,15 @@ export function sortForDisplay(items: ExhibitionItem[]): ExhibitionItem[] {
 export function topZ(items: ExhibitionItem[]): number {
   return items.reduce((max, item) => Math.max(max, item.z), 0);
 }
+
+export interface ClickTargetLike {
+  closest(selector: string): unknown;
+}
+
+/**
+ * 墙面点击是否落在作品上。
+ * 落在作品上要保持/切换为选中，只有点空白墙面才取消选择。
+ */
+export function clickedInsideWork(target: ClickTargetLike | null | undefined): boolean {
+  return Boolean(target?.closest('.ex-work'));
+}
