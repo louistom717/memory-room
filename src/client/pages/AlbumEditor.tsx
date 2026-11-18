@@ -27,6 +27,8 @@ const STEPS = ['选照片', '排顺序', '选风格', '文字样式', '配封面
 
 const DEFAULT_TYPO: AlbumTypography = { titleFont: 'serif', bodyPosition: 'bottom', bodySize: 'md' };
 
+const TEXT_COLORS = ['#22201d', '#8c5a3c', '#b03a2e', '#3f6b5f', '#3d4f8c', '#7a3d6b'];
+
 export default function AlbumEditor() {
   const { id } = useParams<{ id: string }>();
   const isEdit = Boolean(id);
@@ -787,6 +789,27 @@ export default function AlbumEditor() {
                                 标题
                               </button>
                             </div>
+                            <div className="field">
+                              <span>文字颜色</span>
+                              <div className="layout-colors">
+                                {TEXT_COLORS.map((color) => (
+                                  <button
+                                    key={color}
+                                    className={`layout-color ${selectedElement.color === color ? 'active' : ''}`}
+                                    style={{ background: color }}
+                                    aria-label={`文字颜色 ${color}`}
+                                    onClick={() => updateElement(selectedElement.id, { color })}
+                                  />
+                                ))}
+                                <input
+                                  type="color"
+                                  className="layout-color-input"
+                                  aria-label="自定义文字颜色"
+                                  value={selectedElement.color ?? STYLE_PRESETS[style].ink}
+                                  onChange={(event) => updateElement(selectedElement.id, { color: event.target.value })}
+                                />
+                              </div>
+                            </div>
                           </>
                         ) : (
                           <p className="muted small">
@@ -839,6 +862,7 @@ export default function AlbumEditor() {
                           ) : (
                             <span
                               className={`layout-text ${element.role === 'title' ? 'title' : 'body'}`}
+                              style={element.color ? { color: element.color } : undefined}
                             >
                               {element.text || '（空文字）'}
                             </span>

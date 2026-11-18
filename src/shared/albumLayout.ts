@@ -26,6 +26,14 @@ export interface AlbumTextBlock {
   h: number;
   text: string;
   role: 'title' | 'body';
+  color?: string;
+}
+
+const COLOR_PATTERN = /^#[0-9a-f]{6}$/i;
+
+/** 只接受 #rrggbb，避免把奇怪的字符串写进样式和 PDF。 */
+export function normalizeTextColor(value: unknown): string | undefined {
+  return typeof value === 'string' && COLOR_PATTERN.test(value) ? value : undefined;
 }
 
 export interface AlbumPage {
@@ -214,6 +222,8 @@ export function normalizeAlbumLayout(input: unknown): AlbumLayoutPage[] | null {
       } else {
         element.text = typeof el.text === 'string' ? el.text : '';
         element.role = el.role === 'title' ? 'title' : 'body';
+        const color = normalizeTextColor(el.color);
+        if (color) element.color = color;
       }
       elements.push(element);
     });
@@ -314,6 +324,7 @@ export function buildAlbumPages(params: {
             h: el.h,
             text: el.text.trim(),
             role: el.role === 'title' ? 'title' : 'body',
+            color: normalizeTextColor(el.color),
           });
         }
       }

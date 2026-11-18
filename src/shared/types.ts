@@ -72,6 +72,7 @@ export interface AlbumLayoutElement {
   photoId?: string;
   text?: string;
   role?: 'title' | 'body';
+  color?: string;
 }
 
 export interface AlbumLayoutPage {

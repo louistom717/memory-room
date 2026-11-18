@@ -177,6 +177,7 @@ export async function renderAlbumPdf(input: RenderInput): Promise<Uint8Array> {
       const font = isTitle ? titleFont : bodyFont;
       const size = isTitle ? 8 * MM : bodySize;
       const lines = wrapText(tb.text, font, size, tb.w * W);
+      const textInk = tb.color ? hexToRgb(tb.color) : ink;
       let ty = H - tb.y * H - size;
       for (const line of lines) {
         if (ty < 0) break;
@@ -185,7 +186,7 @@ export async function renderAlbumPdf(input: RenderInput): Promise<Uint8Array> {
           y: ty,
           size,
           font,
-          color: rgb(ink.r, ink.g, ink.b),
+          color: rgb(textInk.r, textInk.g, textInk.b),
         });
         ty -= size * 1.45;
       }

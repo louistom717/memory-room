@@ -196,6 +196,29 @@ describe('影集自由排版', () => {
     expect(textEl.text).toBe('文字');
   });
 
+  it('文字颜色随排版保存，并在渲染页透传；非法颜色被丢弃', () => {
+    const layout = normalizeAlbumLayout([
+      {
+        id: 'p1',
+        elements: [
+          { id: 't1', kind: 'text', text: '带颜色', role: 'body', color: '#b03a2e', x: 0.1, y: 0.1, w: 0.5, h: 0.2 },
+          { id: 't2', kind: 'text', text: '颜色非法', role: 'body', color: 'red;display:none', x: 0.1, y: 0.4, w: 0.5, h: 0.2 },
+        ],
+      },
+    ]);
+    expect(layout).not.toBeNull();
+    expect(layout![0].elements[0].color).toBe('#b03a2e');
+    expect(layout![0].elements[1].color).toBeUndefined();
+
+    const pages = buildAlbumPages({
+      album: { ...album('editorial'), layout: layout! },
+      photos,
+      notes: [],
+    });
+    expect(pages[0].textBlocks?.[0].color).toBe('#b03a2e');
+    expect(pages[0].textBlocks?.[1].color).toBeUndefined();
+  });
+
   it('normalizeAlbumLayout 对非数组返回 null', () => {
     expect(normalizeAlbumLayout(null)).toBeNull();
     expect(normalizeAlbumLayout({ pages: [] })).toBeNull();

@@ -88,6 +88,7 @@ const albumLayoutElementSchema = z
     photoId: z.string().optional(),
     text: z.string().optional(),
     role: z.enum(['title', 'body']).optional(),
+    color: z.string().optional(),
   })
   .passthrough();
 

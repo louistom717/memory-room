@@ -105,6 +105,7 @@ export default function AlbumReader() {
         width: `${block.w * 100}%`,
         height: `${block.h * 100}%`,
         fontFamily: album.typography.titleFont === 'serif' ? 'var(--serif)' : 'var(--sans)',
+        color: block.color ?? presetStyle.ink,
       }}
     >
       {block.text}

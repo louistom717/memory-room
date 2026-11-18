@@ -88,6 +88,31 @@ describe('影集排版：新页插在当前页之后', () => {
   });
 });
 
+describe('影集排版：文字颜色可调', () => {
+  it('选中文字后有颜色色板和自定义取色器', () => {
+    expect(editor).toContain('TEXT_COLORS');
+    expect(editor).toContain('className="layout-colors"');
+    expect(editor).toContain('type="color"');
+    expect(editor).toContain('updateElement(selectedElement.id, { color: event.target.value })');
+  });
+
+  it('画布上的文字按元素颜色渲染', () => {
+    expect(editor).toContain('style={element.color ? { color: element.color } : undefined}');
+  });
+
+  it('阅读页与导出的 PDF 都使用文字颜色', () => {
+    const reader = readFileSync(new URL('../../src/client/pages/AlbumReader.tsx', import.meta.url), 'utf8');
+    expect(reader).toContain('color: block.color ?? presetStyle.ink');
+    const pdf = readFileSync(new URL('../../src/server/media/pdf.ts', import.meta.url), 'utf8');
+    expect(pdf).toContain('const textInk = tb.color ? hexToRgb(tb.color) : ink;');
+  });
+
+  it('色板按钮有可见的选中态', () => {
+    expect(rule('.layout-color')).toMatch(/border-radius:\s*50%/);
+    expect(rule('.layout-color.active')).toMatch(/box-shadow/);
+  });
+});
+
 describe('影集排版：拖拽缩略框调整页序', () => {
   it('页缩略框可拖拽，落到目标页后重排', () => {
     expect(editor).toContain('draggable');
