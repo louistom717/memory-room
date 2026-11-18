@@ -137,6 +137,14 @@ export function pageRatioCss(value: unknown): string {
   return PAGE_RATIOS[normalizePageRatio(value)].css;
 }
 
+/** 双页摊平时的整体宽高比：左右两页并排。 */
+export function spreadRatioCss(value: unknown): string {
+  const ratio = normalizePageRatio(value);
+  if (ratio === 'square') return '2 / 1';
+  if (ratio === 'landscape') return '594 / 210';
+  return '420 / 297';
+}
+
 const BODY_SIZE_MM: Record<BodySize, number> = { sm: 3.4, md: 4.2, lg: 5.2 };
 
 export function bodyFontMm(size: BodySize): number {

@@ -95,7 +95,7 @@ describe('翻页手势接到阅读器与纸张音', () => {
     expect(reader).toContain('onPointerDown={onPointerDown}');
     expect(reader).toContain('setPointerCapture');
     expect(reader).toContain('shouldCompleteTurn(event.clientX - drag.startX, drag.width, drag.dir)');
-    expect(reader).toContain('if (!complete) setIndex(drag.from);');
+    expect(reader).toContain('if (!complete) setSpread(drag.from);');
     expect(reader).toContain("book.addEventListener('wheel', onWheel, { passive: false })");
     expect(reader).toContain('suppressClick.current');
     expect(reader).toContain('settleDuration(drag.velocity)');

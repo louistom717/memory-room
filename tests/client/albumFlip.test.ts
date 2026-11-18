@@ -20,7 +20,8 @@ describe('影集阅读器：仿真翻页', () => {
     expect(reader).toContain('className={`reader-turn driven ${turn.dir}`}');
     expect(reader).toContain('onTransitionEnd={(event) =>');
     expect(reader).toContain('setTurn(null)');
-    expect(reader).toContain('page={pages[turn.from]}');
+    expect(reader).toContain('renderSheet(turnFront ?? null)');
+    expect(reader).toContain('renderSheet(turnBack ?? null)');
     expect(reader).toContain('turnAngle(turn.progress, turn.dir)');
   });
 
@@ -29,7 +30,7 @@ describe('影集阅读器：仿真翻页', () => {
     expect(rule('.reader-turn.prev')).toMatch(/transform-origin:\s*right center/);
     expect(keyframes('page-flip-next')).toMatch(/rotateY\(-168deg\)/);
     expect(keyframes('page-flip-prev')).toMatch(/rotateY\(168deg\)/);
-    expect(rule('.reader-book')).toMatch(/perspective:\s*2400px/);
+    expect(rule('.reader-book')).toMatch(/perspective:\s*2600px/);
   });
 
   it('翻动时带纸张阴影，且不再使用旧的淡入位移动画', () => {

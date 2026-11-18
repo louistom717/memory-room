@@ -1566,70 +1566,144 @@
 .reader-book {
   position: relative;
   display: inline-block;
-  perspective: 2400px;
-  perspective-origin: 50% 45%;
+  perspective: 2600px;
+  perspective-origin: 50% 42%;
 }
 
-/* 硬壳精装：左侧书脊、右侧与底部纸页厚度 */
-.reader-book::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: 1.5%;
-  bottom: 1.5%;
-  width: 15px;
-  z-index: 4;
-  pointer-events: none;
-  border-radius: 3px 0 0 3px;
-  background: linear-gradient(
-    90deg,
-    rgba(24, 20, 17, 0.62),
-    rgba(24, 20, 17, 0.24) 46%,
-    rgba(255, 255, 255, 0.08) 78%,
-    transparent
-  );
-  box-shadow: 2px 0 6px rgba(0, 0, 0, 0.18);
+/* 左右双页摊平：中间书脊、外侧书口都能看到纸张层叠厚度 */
+.reader-spread {
+  position: relative;
+  display: flex;
+  width: min(1040px, calc(100vw - 140px));
+  border-radius: 3px 4px 4px 3px;
+  background: #f7f2e8;
+  box-shadow:
+    0 46px 90px -44px rgba(0, 0, 0, 0.62),
+    0 8px 20px -12px rgba(0, 0, 0, 0.3);
+  transform-style: preserve-3d;
 }
 
-.reader-book::after {
+.reader-spread::before,
+.reader-spread::after {
   content: '';
   position: absolute;
-  right: -6px;
-  top: 5px;
-  bottom: -5px;
-  width: 8px;
-  z-index: 0;
+  top: 7px;
+  bottom: 7px;
+  width: 7px;
+  z-index: 5;
   pointer-events: none;
-  border-radius: 0 2px 3px 0;
   background: repeating-linear-gradient(
     180deg,
-    #efe8db 0 2px,
-    #d8cdbb 2px 3px,
-    #e7dfd1 3px 4px
+    #f0e9dd 0 2px,
+    #d6cab7 2px 3px,
+    #e8dfd0 3px 4px
   );
-  box-shadow: 4px 3px 10px -4px rgba(40, 32, 24, 0.55);
+  box-shadow: 0 10px 18px -10px rgba(50, 40, 28, 0.55);
+}
+
+.reader-spread::before {
+  left: -7px;
+  border-radius: 3px 0 0 3px;
+}
+
+.reader-spread::after {
+  right: -7px;
+  border-radius: 0 3px 3px 0;
+}
+
+.reader-half {
+  position: relative;
+  width: 50%;
+  overflow: hidden;
+}
+
+.reader-half.left {
+  border-radius: 3px 0 0 4px;
+}
+
+.reader-half.right {
+  border-radius: 0 4px 4px 0;
+}
+
+.reader-half.left::after,
+.reader-half.right::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 16px;
+  z-index: 3;
+  pointer-events: none;
+}
+
+.reader-half.left::after {
+  right: 0;
+  background: linear-gradient(90deg, transparent, rgba(60, 45, 30, 0.17));
+}
+
+.reader-half.right::after {
+  left: 0;
+  background: linear-gradient(90deg, rgba(60, 45, 30, 0.17), transparent);
+}
+
+/* 封面单页摊开时，左半是封二的内衬纸 */
+.reader-endpaper {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(circle at 30% 30%, rgba(255, 255, 255, 0.35), transparent 55%),
+    linear-gradient(115deg, #ded5c6, #c9bfae 60%, #d8cec0);
+  box-shadow: inset -14px 0 26px -18px rgba(60, 45, 30, 0.5);
+}
+
+/* 书脊：中间弯折弧度与层叠纸页的暗部 */
+.reader-spine {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  bottom: 0;
+  width: 42px;
+  transform: translateX(-50%);
+  z-index: 4;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(70, 53, 34, 0.14) 24%,
+    rgba(48, 36, 22, 0.32) 50%,
+    rgba(70, 53, 34, 0.14) 76%,
+    transparent
+  );
+}
+
+.reader-spine::after {
+  content: '';
+  position: absolute;
+  top: 2%;
+  bottom: 2%;
+  left: 50%;
+  width: 2px;
+  transform: translateX(-50%);
+  background: linear-gradient(180deg, transparent, rgba(255, 255, 255, 0.38) 22%, rgba(255, 255, 255, 0.12) 78%, transparent);
 }
 
 .reader-page {
   position: relative;
-  height: min(76vh, 840px);
-  aspect-ratio: 210 / 297;
-  box-shadow: 0 40px 90px -46px rgba(0, 0, 0, 0.65);
+  width: 100%;
+  height: 100%;
   overflow: hidden;
+  box-shadow:
+    inset 0 0 40px rgba(60, 48, 34, 0.1),
+    inset 0 0 0 1px rgba(120, 100, 70, 0.05);
   /* 文字字号按页面宽度百分比（cqw）跟随页面缩放 */
   container-type: size;
 }
 
-.reader-shell.ratio-square .reader-page {
-  height: min(68vh, 760px);
+.reader-page-blank {
+  background: #faf6ee;
 }
 
-.reader-shell.ratio-landscape .reader-page {
-  height: min(58vh, 620px);
-  max-width: calc(100vw - 150px);
-}
-
-/* 哑光纸纤维与冷调漫射光，压在照片和文字下方，不挡交互 */
+/* 哑光纸纤维与固定侧光，压在照片和文字下方，不挡交互 */
 .reader-page::before {
   content: '';
   position: absolute;
@@ -1637,28 +1711,85 @@
   z-index: 1;
   pointer-events: none;
   background-image:
-    repeating-linear-gradient(0deg, rgba(60, 50, 40, 0.022) 0 1px, transparent 1px 3px),
-    linear-gradient(118deg, rgba(205, 220, 234, 0.22), rgba(255, 255, 255, 0) 42%, rgba(255, 255, 255, 0.05));
+    repeating-linear-gradient(0deg, rgba(60, 50, 40, 0.026) 0 1px, transparent 1px 3px),
+    repeating-linear-gradient(90deg, rgba(60, 50, 40, 0.015) 0 1px, transparent 1px 5px),
+    linear-gradient(112deg, rgba(205, 220, 234, 0.2), rgba(255, 255, 255, 0) 38%, rgba(255, 255, 255, 0.06));
   box-shadow:
-    inset 0 0 46px rgba(60, 48, 34, 0.12),
-    inset -3px 0 6px -4px rgba(0, 0, 0, 0.24);
+    inset 0 0 46px rgba(60, 48, 34, 0.11),
+    inset -3px 0 6px -4px rgba(0, 0, 0, 0.22);
 }
 
-/* 翻页时旧页盖在上层，像真纸一样绕书脊翻走，露出已经换好的新页 */
-.reader-turn {
+/* 极淡透墨：靠近书脊的一侧能看到背面内容的影子 */
+.reader-page::after {
+  content: '';
   position: absolute;
   inset: 0;
-  z-index: 3;
-  transform-style: preserve-3d;
-  backface-visibility: hidden;
+  z-index: 2;
   pointer-events: none;
+  mix-blend-mode: multiply;
+}
+
+.reader-half.left .reader-page::after {
+  background: linear-gradient(270deg, rgba(70, 55, 38, 0.075), transparent 17%);
+}
+
+.reader-half.right .reader-page::after {
+  background: linear-gradient(90deg, rgba(70, 55, 38, 0.075), transparent 17%);
+}
+
+/* 翻页纸页只覆盖半页，绕书脊翻走；正反两面分别是两页内容 */
+.reader-turn {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 50%;
+  z-index: 6;
+  transform-style: preserve-3d;
+  pointer-events: none;
+  will-change: transform;
+}
+
+.reader-turn.next {
+  left: 50%;
+  transform-origin: left center;
+  animation: page-flip-next 680ms cubic-bezier(0.32, 0.04, 0.24, 1) forwards;
+}
+
+.reader-turn.prev {
+  left: 0;
+  transform-origin: right center;
+  animation: page-flip-prev 680ms cubic-bezier(0.32, 0.04, 0.24, 1) forwards;
+}
+
+/* 拖动 / 滚轮翻页由 JS 直接给 transform，不再叠加关键帧动画 */
+.reader-turn.driven,
+.reader-turn.driven.next,
+.reader-turn.driven.prev {
+  animation: none;
+}
+
+.reader-turn-face {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  backface-visibility: hidden;
+}
+
+.reader-turn-face.front {
+  z-index: 2;
+  box-shadow: -16px 22px 52px -22px rgba(0, 0, 0, 0.5);
+}
+
+.reader-turn-face.back {
+  z-index: 1;
+  transform: rotateY(180deg);
 }
 
 .reader-turn .reader-page {
   width: 100%;
   height: 100%;
-  box-shadow: -18px 26px 60px -18px rgba(0, 0, 0, 0.5);
-  border-radius: 0 2px 2px 0;
+  box-shadow: none;
+  border-radius: 0;
 }
 
 /* 翻起书页自由边的卷曲高光与厚度，跟随 3D 旋转一起出现 */
@@ -1742,23 +1873,6 @@
     opacity: 0.2;
     transform: translateX(0) scaleX(1.05);
   }
-}
-
-.reader-turn.next {
-  transform-origin: left center;
-  animation: page-flip-next 680ms cubic-bezier(0.32, 0.04, 0.24, 1) forwards;
-}
-
-.reader-turn.prev {
-  transform-origin: right center;
-  animation: page-flip-prev 680ms cubic-bezier(0.32, 0.04, 0.24, 1) forwards;
-}
-
-/* 拖动 / 滚轮翻页由 JS 直接给 transform，不再叠加关键帧动画 */
-.reader-turn.driven,
-.reader-turn.driven.next,
-.reader-turn.driven.prev {
-  animation: none;
 }
 
 .reader-turn::after {

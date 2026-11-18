@@ -31,7 +31,7 @@ describe('全局约束：写实纸张、短动效、无突兀跳变', () => {
   it('阅读页始终保持纸张质感，翻页时内容与光影一起更新', () => {
     expect(css).toMatch(/\.reader-page::before \{[^}]*repeating-linear-gradient/s);
     expect(css).toContain('box-shadow');
-    expect(reader).toContain('setIndex(target)');
+    expect(reader).toContain('setSpread(target)');
     expect(reader).toContain('onPointerUp={onPointerUp}');
     expect(reader).toContain('transition: turn.settle');
   });

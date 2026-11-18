@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError } from '../api.ts';
 import { useApp } from '../state.ts';
-import { STYLE_PRESETS, normalizePageRatio, pageRatioCss } from '../../shared/albumLayout.ts';
+import { STYLE_PRESETS, normalizePageRatio, spreadRatioCss } from '../../shared/albumLayout.ts';
 import { normalizeCoverPreset } from '../../shared/coverPresets.ts';
 import AlbumCover from '../components/AlbumCover.tsx';
 import type { AlbumPage, StylePreset } from '../../shared/albumLayout.ts';
@@ -18,6 +18,7 @@ import {
 import type { TurnDirection } from '../../shared/readerGesture.ts';
 import { playPaperTurn } from '../lib/paperSound.ts';
 import type { Album } from '../../shared/types.ts';
+import { maxSpreadOf, spreadAt } from '../../shared/albumSpread.ts';
 import { formatShortDate } from '../lib/format.ts';
 import '../styles/albums.css';
 
@@ -29,10 +30,14 @@ function PageSheet({
   onOpenPhoto,
 }: {
   album: Album;
-  page: AlbumPage;
+  page: AlbumPage | null;
   presetStyle: StylePreset;
   onOpenPhoto: (photoId: string) => void;
 }) {
+  if (!page) {
+    return <div className="reader-page reader-page-blank" />;
+  }
+
   const textLayers = (page.textBlocks ?? []).map((block) => (
     <div
       key={block.id}
@@ -53,10 +58,7 @@ function PageSheet({
   ));
 
   return (
-    <div
-      className="reader-page"
-      style={{ background: presetStyle.background, color: presetStyle.ink, aspectRatio: pageRatioCss(album.pageRatio) }}
-    >
+    <div className="reader-page" style={{ background: presetStyle.background, color: presetStyle.ink }}>
       {page.kind === 'cover' && normalizeCoverPreset(album.coverPreset) !== 'classic' ? (
         <AlbumCover
           preset={normalizeCoverPreset(album.coverPreset)}
@@ -136,12 +138,13 @@ function PageSheet({
           {textLayers}
         </>
       )}
-      <span className="reader-page-number">{page.pageNumber}</span>
+      {page.kind !== 'cover' && <span className="reader-page-number">{page.pageNumber}</span>}
     </div>
   );
 }
 
 interface TurnState {
+  /** 起始摊序号 */
   from: number;
   dir: TurnDirection;
   progress: number;
@@ -167,8 +170,8 @@ export default function AlbumReader() {
   const queryClient = useQueryClient();
   const { toast, openViewer } = useApp();
   const detailQuery = useQuery({ queryKey: ['album', id], queryFn: () => api.album(id!), enabled: Boolean(id) });
-  const [index, setIndex] = useState(0);
-  // 翻页动画期间盖在最上层的旧页，动画结束后卸载
+  const [spread, setSpread] = useState(0);
+  // 翻页动画期间盖在最上层的纸页，动画结束后卸载
   const [turn, setTurn] = useState<TurnState | null>(null);
   const [exportOpen, setExportOpen] = useState(false);
   const [preset, setPreset] = useState<'a4' | 'square'>('a4');
@@ -181,7 +184,14 @@ export default function AlbumReader() {
 
   const album = detailQuery.data?.album;
   const pages = detailQuery.data?.pages ?? [];
-  const page = pages[index];
+  const maxSpread = maxSpreadOf(pages);
+  const current = spreadAt(pages, spread);
+  const page = current.right ?? current.left ?? pages[0];
+  const turnFrom = turn ? spreadAt(pages, turn.from) : null;
+  const turnTarget = turn ? spreadAt(pages, turn.dir === 'next' ? turn.from + 1 : turn.from - 1) : null;
+  // next：当前右页翻到左边，背面是下一摊的左页；prev 相反
+  const turnFront = turn?.dir === 'next' ? turnFrom?.right : turnFrom?.left;
+  const turnBack = turn?.dir === 'next' ? turnTarget?.left : turnTarget?.right;
 
   const clearFinishTimer = () => {
     if (finishTimer.current !== null) {
@@ -194,11 +204,11 @@ export default function AlbumReader() {
   const animateTurn = useCallback(
     (dir: TurnDirection) => {
       if (turn) return;
-      const target = dir === 'next' ? index + 1 : index - 1;
-      if (target < 0 || target >= pages.length) return;
+      const target = dir === 'next' ? spread + 1 : spread - 1;
+      if (target < 0 || target > maxSpread) return;
       clearFinishTimer();
-      setTurn({ from: index, dir, progress: 0, settle: 0, mode: 'settle' });
-      setIndex(target);
+      setTurn({ from: spread, dir, progress: 0, settle: 0, mode: 'settle' });
+      setSpread(target);
       playPaperTurn(1);
       requestAnimationFrame(() => {
         requestAnimationFrame(() => {
@@ -208,31 +218,31 @@ export default function AlbumReader() {
         });
       });
     },
-    [index, pages.length, turn],
+    [maxSpread, spread, turn],
   );
 
   const go = useCallback(
     (next: number) => {
-      if (next < 0 || next >= pages.length || next === index) return;
-      animateTurn(next > index ? 'next' : 'prev');
+      if (next < 0 || next > maxSpread || next === spread) return;
+      animateTurn(next > spread ? 'next' : 'prev');
     },
-    [animateTurn, index, pages.length],
+    [animateTurn, maxSpread, spread],
   );
 
-  const onPointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
+  const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
     if (event.button !== 0 || turn) return;
     const rect = event.currentTarget.getBoundingClientRect();
     if (rect.width <= 0) return;
-    // 命中判定：边缘 10% 优先翻页，正文区不在这里处理
+    // 命中判定：边缘优先翻页，正文区不在这里处理
     const zone = readerHitZone((event.clientX - rect.left) / rect.width);
     const dir = zoneDirection(zone);
     if (!dir) return;
-    const target = dir === 'next' ? index + 1 : index - 1;
-    if (target < 0 || target >= pages.length) return;
+    const target = dir === 'next' ? spread + 1 : spread - 1;
+    if (target < 0 || target > maxSpread) return;
     event.preventDefault();
     event.currentTarget.setPointerCapture(event.pointerId);
     dragRef.current = {
-      from: index,
+      from: spread,
       startX: event.clientX,
       lastX: event.clientX,
       width: rect.width,
@@ -242,11 +252,11 @@ export default function AlbumReader() {
       moved: false,
     };
     suppressClick.current = false;
-    setTurn({ from: index, dir, progress: 0, settle: 0, mode: 'drag' });
-    setIndex(target);
+    setTurn({ from: spread, dir, progress: 0, settle: 0, mode: 'drag' });
+    setSpread(target);
   };
 
-  const onPointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
+  const onPointerMove = (event: PointerEvent<HTMLDivElement>) => {
     const drag = dragRef.current;
     if (!drag) return;
     const now = performance.now();
@@ -270,13 +280,13 @@ export default function AlbumReader() {
       clearFinishTimer();
       finishTimer.current = window.setTimeout(() => {
         setTurn(null);
-        if (!complete) setIndex(drag.from);
+        if (!complete) setSpread(drag.from);
       }, duration + 30);
     });
     if (complete) playPaperTurn(1);
   };
 
-  const onPointerUp = (event: React.PointerEvent<HTMLDivElement>) => {
+  const onPointerUp = (event: PointerEvent<HTMLDivElement>) => {
     const drag = dragRef.current;
     if (!drag) return;
     dragRef.current = null;
@@ -294,7 +304,7 @@ export default function AlbumReader() {
   };
 
   useEffect(() => {
-    setIndex(0);
+    setSpread(0);
     setTurn(null);
   }, [id]);
 
@@ -319,8 +329,8 @@ export default function AlbumReader() {
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'ArrowRight') go(index + 1);
-      if (event.key === 'ArrowLeft') go(index - 1);
+      if (event.key === 'ArrowRight') go(spread + 1);
+      if (event.key === 'ArrowLeft') go(spread - 1);
       if (event.key === 'Escape') {
         if (exportOpen) setExportOpen(false);
         else navigate('/albums');
@@ -328,7 +338,7 @@ export default function AlbumReader() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [go, index, navigate, exportOpen]);
+  }, [go, navigate, exportOpen, spread]);
 
   const runExport = async () => {
     if (!id) return;
@@ -375,6 +385,9 @@ export default function AlbumReader() {
   }
 
   const presetStyle = STYLE_PRESETS[album.stylePreset];
+  const renderSheet = (target: AlbumPage | null) => (
+    <PageSheet album={album} page={target} presetStyle={presetStyle} onOpenPhoto={openViewer} />
+  );
 
   return (
     <div className={`page reader-shell style-${album.stylePreset} ratio-${normalizePageRatio(album.pageRatio)}`}>
@@ -396,7 +409,7 @@ export default function AlbumReader() {
       </div>
 
       <div className="reader-stage">
-        <button className="reader-arrow left" onClick={() => go(index - 1)} disabled={index === 0} aria-label="上一页">
+        <button className="reader-arrow left" onClick={() => go(spread - 1)} disabled={spread === 0} aria-label="上一摊">
           ‹
         </button>
 
@@ -415,34 +428,39 @@ export default function AlbumReader() {
               suppressClick.current = false;
             }}
           >
-            <PageSheet album={album} page={page} presetStyle={presetStyle} onOpenPhoto={openViewer} />
-            {turn && pages[turn.from] ? (
-              <div
-                key={`${turn.from}-${turn.dir}-${turn.mode}`}
-                className={`reader-turn driven ${turn.dir}`}
-                style={
-                  {
-                    transform: `rotateY(${turnAngle(turn.progress, turn.dir)}deg)`,
-                    transition: turn.settle
-                      ? `transform ${turn.settle}ms cubic-bezier(0.22, 0.61, 0.36, 1)`
-                      : 'none',
-                    '--turn-progress': String(turn.progress),
-                  } as React.CSSProperties
-                }
-                onTransitionEnd={(event) => {
-                  if (event.target === event.currentTarget && turn.mode === 'settle' && turn.progress === 1) {
-                    setTurn(null);
-                  }
-                }}
-              >
-                <PageSheet
-                  album={album}
-                  page={pages[turn.from]}
-                  presetStyle={presetStyle}
-                  onOpenPhoto={openViewer}
-                />
+            <div
+              className={`reader-spread ${spread === 0 ? 'is-cover' : ''}`}
+              style={{ aspectRatio: spreadRatioCss(album.pageRatio) }}
+            >
+              <div className="reader-half left">
+                {current.left ? renderSheet(current.left) : <div className="reader-endpaper" />}
               </div>
-            ) : null}
+              <div className="reader-half right">{renderSheet(current.right)}</div>
+              <span className="reader-spine" aria-hidden="true" />
+              {turn && (turnFront || turnBack) ? (
+                <div
+                  key={`${turn.from}-${turn.dir}-${turn.mode}`}
+                  className={`reader-turn driven ${turn.dir}`}
+                  style={
+                    {
+                      transform: `rotateY(${turnAngle(turn.progress, turn.dir)}deg)`,
+                      transition: turn.settle
+                        ? `transform ${turn.settle}ms cubic-bezier(0.22, 0.61, 0.36, 1)`
+                        : 'none',
+                      '--turn-progress': String(turn.progress),
+                    } as CSSProperties
+                  }
+                  onTransitionEnd={(event) => {
+                    if (event.target === event.currentTarget && turn.mode === 'settle' && turn.progress === 1) {
+                      setTurn(null);
+                    }
+                  }}
+                >
+                  <div className="reader-turn-face front">{renderSheet(turnFront ?? null)}</div>
+                  <div className="reader-turn-face back">{renderSheet(turnBack ?? null)}</div>
+                </div>
+              ) : null}
+            </div>
           </div>
           <p className="reader-footnote muted small">
             第 {page.pageNumber} 页 / 共 {pages.length} 页 · 左右边缘拖动翻页，滚轮或方向键也可以翻
@@ -451,9 +469,9 @@ export default function AlbumReader() {
 
         <button
           className="reader-arrow right"
-          onClick={() => go(index + 1)}
-          disabled={index === pages.length - 1}
-          aria-label="下一页"
+          onClick={() => go(spread + 1)}
+          disabled={spread === maxSpread}
+          aria-label="下一摊"
         >
           ›
         </button>
