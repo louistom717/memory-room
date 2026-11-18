@@ -3,8 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError } from '../api.ts';
 import { useApp } from '../state.ts';
-import { formatShortDate } from '../lib/format.ts';
-import { STYLE_PRESETS } from '../../shared/albumLayout.ts';
+import { albumSpineLook, spineCssVars } from '../../shared/albumSpine.ts';
 import {
   DEFAULT_SHELF_LOOK,
   SHELF_STYLES,
@@ -144,28 +143,39 @@ export default function AlbumsPage() {
           </div>
         ) : (
           <div className={`shelf style-${look.style}`} style={shelfCssVars(look)}>
-            <div className="shelf-row">
-              {albums.map((album) => (
-                <div className="album-slot" key={album.id}>
-                  <button
-                    className={`album-cover style-${album.stylePreset}`}
-                    onClick={() => navigate(`/albums/${album.id}`)}
-                    title={album.title}
-                  >
-                    {album.coverPhotoId ? (
-                      <img src={`/media/thumb/${album.coverPhotoId}/640`} alt={album.title} />
-                    ) : (
-                      <span className="album-blank">{album.title.slice(0, 1)}</span>
-                    )}
-                    <span className="album-spine" />
-                  </button>
-                  <div className="album-caption">
-                    <h3>{album.title}</h3>
-                    <p className="muted small">
-                      {album.photoIds.length} 张 · {STYLE_PRESETS[album.stylePreset].label} ·{' '}
-                      {formatShortDate(album.updatedAt)}
-                    </p>
-                    <div className="album-actions">
+            <div className="shelf-row" aria-label="书架上的影集">
+              {albums.map((album, index) => {
+                const spine = albumSpineLook(album, index);
+                return (
+                  <div className="shelf-book" key={album.id} style={spineCssVars(spine)}>
+                    <button
+                      className="book-spine"
+                      onClick={() => navigate(`/albums/${album.id}`)}
+                      title={`${spine.title} · ${album.photoIds.length} 张照片`}
+                      aria-label={`打开影集《${spine.title}》`}
+                    >
+                      <span className="book-spine-title">{spine.title}</span>
+                      {spine.lines.length > 0 ? (
+                        <span className="book-spine-meta">
+                          {spine.lines.map((line) => (
+                            <span
+                              key={line.id}
+                              style={{
+                                fontFamily:
+                                  (line.fontFamily ?? spine.fontFamily) === 'serif'
+                                    ? 'var(--serif)'
+                                    : 'var(--sans)',
+                              }}
+                            >
+                              {line.text}
+                            </span>
+                          ))}
+                        </span>
+                      ) : null}
+                      <span className="book-spine-rule" aria-hidden="true" />
+                    </button>
+                    <span className="book-shelf-shadow" aria-hidden="true" />
+                    <div className="book-actions">
                       <button className="btn text small" onClick={() => navigate(`/albums/${album.id}/edit`)}>
                         编辑
                       </button>
@@ -174,8 +184,9 @@ export default function AlbumsPage() {
                       </button>
                     </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
+              <span className="shelf-bookend" aria-hidden="true" />
             </div>
             <div className="shelf-board" />
           </div>
