@@ -72,6 +72,12 @@ export interface ItemBox {
 
 export type ResizeDir = 'n' | 's' | 'e' | 'w' | 'ne' | 'nw' | 'se' | 'sw';
 
+/** 键盘切换墙面时把目标下标夹在有效范围内。 */
+export function stepWallIndex(current: number, delta: number, total: number): number {
+  if (total <= 0) return 0;
+  return Math.min(total - 1, Math.max(0, current + delta));
+}
+
 const round4 = (value: number) => Math.round(value * 10000) / 10000;
 
 /**

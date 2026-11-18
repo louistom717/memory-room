@@ -19,6 +19,21 @@ describe('布展模式不裁切照片', () => {
   });
 });
 
+describe('参观模式：键盘切换墙面', () => {
+  const page = readFileSync(new URL('../../src/client/pages/ExhibitionPage.tsx', import.meta.url), 'utf8');
+
+  it('左右方向键在参观模式切换上一面/下一面墙', () => {
+    expect(page).toContain("mode === 'visit' && hall && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')");
+    expect(page).toContain("stepWallIndex(safeWallIndex, event.key === 'ArrowRight' ? 1 : -1, hall.walls.length)");
+    expect(page).toContain('void switchWall(next)');
+  });
+
+  it('界面上提示可以用方向键切墙', () => {
+    expect(page).toContain('← → 切换墙面');
+    expect(rule('.ex-visit-hint')).toMatch(/font-size/);
+  });
+});
+
 describe('展厅：墙面排序与删除', () => {
   const page = readFileSync(new URL('../../src/client/pages/ExhibitionPage.tsx', import.meta.url), 'utf8');
 

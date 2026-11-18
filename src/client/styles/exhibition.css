@@ -770,6 +770,13 @@
   cursor: grabbing;
 }
 
+.ex-visit-hint {
+  align-self: center;
+  font-size: 11.5px;
+  color: var(--muted, #8a857c);
+  letter-spacing: 0.04em;
+}
+
 .ex-menu-backdrop {
   position: fixed;
   inset: 0;

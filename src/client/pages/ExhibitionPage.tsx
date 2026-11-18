@@ -25,6 +25,7 @@ import {
   nextPlacement,
   resizeItemBox,
   sortForDisplay,
+  stepWallIndex,
   topZ,
   wallPointFromClient,
 } from '../../shared/exhibition.ts';
@@ -409,6 +410,12 @@ export default function ExhibitionPage() {
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
+      if (mode === 'visit' && hall && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {
+        event.preventDefault();
+        const next = stepWallIndex(safeWallIndex, event.key === 'ArrowRight' ? 1 : -1, hall.walls.length);
+        if (next !== safeWallIndex) void switchWall(next);
+        return;
+      }
       if (event.key !== 'Escape') return;
       if (wallMenu) {
         setWallMenu(null);
@@ -427,7 +434,7 @@ export default function ExhibitionPage() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [mode, spotlightId, wallMenu, flush]);
+  }, [mode, spotlightId, wallMenu, flush, hall, safeWallIndex]);
 
   const selected = items.find((item) => item.id === selectedId) ?? null;
   const selectedPhoto = selected ? photoMap.get(selected.photoId) : undefined;
@@ -901,15 +908,18 @@ export default function ExhibitionPage() {
                     </button>
                   </>
                 ) : (
-                  <button
-                    className="btn ghost small"
-                    onClick={() => {
-                      setSpotlightId(null);
-                      setMode('card');
-                    }}
-                  >
-                    结束参观
-                  </button>
+                  <>
+                    <span className="ex-visit-hint">← → 切换墙面</span>
+                    <button
+                      className="btn ghost small"
+                      onClick={() => {
+                        setSpotlightId(null);
+                        setMode('card');
+                      }}
+                    >
+                      结束参观
+                    </button>
+                  </>
                 )}
               </div>
             </header>

@@ -16,6 +16,7 @@ import {
   normalizeFrame,
   resizeItemBox,
   sortForDisplay,
+  stepWallIndex,
   topZ,
   wallPointFromClient,
 } from '../../src/shared/exhibition.ts';
@@ -191,6 +192,15 @@ describe('布展：拖拽相框边框调整形状', () => {
 
     const moved = labelPoint({ ...plain, labelX: 0.72, labelY: 0.61 }, 4 / 3);
     expect(moved).toEqual({ x: 0.72, y: 0.61 });
+  });
+
+  it('键盘切换墙面时下标不会越界', () => {
+    expect(stepWallIndex(0, 1, 3)).toBe(1);
+    expect(stepWallIndex(2, 1, 3)).toBe(2);
+    expect(stepWallIndex(0, -1, 3)).toBe(0);
+    expect(stepWallIndex(1, -1, 3)).toBe(0);
+    expect(stepWallIndex(0, 1, 1)).toBe(0);
+    expect(stepWallIndex(0, 1, 0)).toBe(0);
   });
 
   it('角点同时改宽高，且不会拖出墙面或缩到不可见', () => {
