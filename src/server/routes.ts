@@ -631,11 +631,15 @@ export async function registerRoutes(app: FastifyInstance, ctx: RouteContext): P
   // 旧接口：把第一间展厅的第一面墙投影成 items，保持兼容
   app.get('/api/exhibitions/main', async () => {
     const hall = store.state.exhibitions[0];
+    // 作品展已下线；已有展厅数据被清空后，旧接口返回空清单而不是报错
+    if (!hall) return { items: [] };
     return { ...hall, items: hall.walls[0]?.items ?? [] };
   });
 
   app.patch('/api/exhibitions/main', async (req) => {
     const body = (req.body ?? {}) as Record<string, unknown>;
+    const existing = store.state.exhibitions[0];
+    if (!existing) throw new StoreError('HALL_NOT_FOUND', '展厅不存在', 404);
     if (body.items !== undefined && !Array.isArray(body.items)) bad('items 必须是数组');
     const nextItems = Array.isArray(body.items)
       ? parseExhibitionItems(body.items as Record<string, unknown>[], activePhotos(store))

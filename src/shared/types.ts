@@ -226,7 +226,11 @@ export interface AppConfig {
   appName: string;
   createdAt: string;
   lastOpenedAt: string;
-  ui: { lastPostcardShownOn: string | null };
+  ui: {
+    lastPostcardShownOn: string | null;
+    /** 作品展下线迁移的时间；存在即表示该数据目录已完成一次清空，不再重复迁移 */
+    exhibitionsRetiredAt?: string | null;
+  };
 }
 
 export interface DataState {

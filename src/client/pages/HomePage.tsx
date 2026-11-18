@@ -49,7 +49,7 @@ export default function HomePage() {
               <span className="empty-plus">＋</span>
               <span>导入第一张照片</span>
             </button>
-            <p className="muted small">照片只存一份；之后影集、展厅、随心贴和足迹都从这里引用它。</p>
+            <p className="muted small">照片只存一份；之后影集、随心贴和足迹都从这里引用它。</p>
           </div>
         )}
 
@@ -72,19 +72,6 @@ export default function HomePage() {
                 ? `书架上放着 ${home.counts.albums} 本册子`
                 : '把一段时间的照片，装订成一本杂志'}
             </p>
-          </Link>
-
-          <Link to="/exhibition" className="entry entry-exhibition">
-            <div className="entry-top">
-              <span className="eyebrow">个人作品展</span>
-              <span className="entry-arrow">↗</span>
-            </div>
-            <div className="entry-gallery">
-              <span className="gallery-frame" />
-              <span className="gallery-light" />
-            </div>
-            <h2>个人作品展</h2>
-            <p className="entry-desc">把自己的照片挂上墙，办一场只有自己知道的展</p>
           </Link>
 
           <Link to="/wall" className="entry entry-wall">

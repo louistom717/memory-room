@@ -43,7 +43,7 @@ function defaultApp(): AppConfig {
     appName: '我的影像室',
     createdAt: now,
     lastOpenedAt: now,
-    ui: { lastPostcardShownOn: null },
+    ui: { lastPostcardShownOn: null, exhibitionsRetiredAt: null },
   };
 }
 
@@ -194,12 +194,28 @@ export class Store {
 
     const exhibitions = await readJsonFile(this.paths.exhibitions, exhibitionFileSchema);
     this.collectRecovery(exhibitions);
+    const exhibitionsRetired = Boolean(this.state.app.ui.exhibitionsRetiredAt);
     if (exhibitions.data) {
-      this.state.exhibitions = exhibitions.data.exhibitions.map((entry) =>
-        normalizeExhibition(entry as Parameters<typeof normalizeExhibition>[0]),
-      ) as unknown as DataState['exhibitions'];
+      if (exhibitionsRetired) {
+        this.state.exhibitions = exhibitions.data.exhibitions.map((entry) =>
+          normalizeExhibition(entry as Parameters<typeof normalizeExhibition>[0]),
+        ) as unknown as DataState['exhibitions'];
+      } else {
+        // 升级迁移，只做一次：个人作品展已下线，清空已有展厅与墙面布置，照片本身不受影响。
+        const existingHalls = exhibitions.data.exhibitions;
+        this.state.exhibitions = [];
+        if (!this.readOnly) {
+          if (existingHalls.length > 0) await this.writeKey('exhibitions');
+          this.state.app.ui.exhibitionsRetiredAt = nowIso();
+          await this.writeKey('app');
+        }
+      }
     } else if (exhibitions.error) {
       await this.failSafe(exhibitions.error);
+    } else if (!this.readOnly) {
+      // 全新数据目录：记下“无需迁移”，之后新增的展厅数据不会被当成旧数据清掉
+      this.state.app.ui.exhibitionsRetiredAt = nowIso();
+      await this.writeKey('app');
     }
 
     const wall = await readJsonFile(this.paths.wall, wallFileSchema);
@@ -215,7 +231,11 @@ export class Store {
       await this.failSafe(calendar.error);
     }
 
-    if (this.state.exhibitions.length === 0) this.state.exhibitions = defaults.exhibitions;
+    // 全新数据目录仍初始化默认展厅，供保留的服务端接口与既有数据测试使用；
+    // 已有展厅已在读取时清空，这里不会把它们补回来。
+    if (!exhibitions.data && !exhibitions.error && this.state.exhibitions.length === 0) {
+      this.state.exhibitions = defaults.exhibitions;
+    }
 
     if (!app.data && !this.readOnly) await writeJsonAtomic(this.paths.app, this.state.app);
     if (!photos.data && !photos.error) await this.writeKey('photos');

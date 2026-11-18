@@ -11,7 +11,6 @@ import HomePage from './pages/HomePage.tsx';
 import AlbumsPage from './pages/AlbumsPage.tsx';
 import AlbumReader from './pages/AlbumReader.tsx';
 import AlbumEditor from './pages/AlbumEditor.tsx';
-import ExhibitionPage from './pages/ExhibitionPage.tsx';
 import WallPage from './pages/WallPage.tsx';
 import CalendarPage from './pages/CalendarPage.tsx';
 import FootprintPage from './pages/FootprintPage.tsx';
@@ -54,6 +53,12 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    // 个人作品展已下线，清掉浏览器里遗留的作品收藏
+    try {
+      window.localStorage.removeItem('memory.artwork-favorites');
+    } catch {
+      // 隐私模式或存储被禁用时忽略
+    }
     const onScroll = () => setScrolled(window.scrollY > 8);
     onScroll();
     window.addEventListener('scroll', onScroll, { passive: true });
@@ -129,7 +134,6 @@ export default function App() {
             <Route path="/albums/new" element={<AlbumEditor />} />
             <Route path="/albums/:id/edit" element={<AlbumEditor />} />
             <Route path="/albums/:id" element={<AlbumReader />} />
-            <Route path="/exhibition" element={<ExhibitionPage />} />
             <Route path="/wall" element={<WallPage />} />
             <Route path="/calendar" element={<CalendarPage />} />
             <Route path="/footprint" element={<FootprintPage />} />
