@@ -710,7 +710,7 @@ export default function ExhibitionPage() {
 
             <div className="ex-stage">
               <div className={`ex-stage-wall ${entering ? 'is-entering' : ''}`}>
-                {renderWall(mode !== 'card', mode === 'visit')}
+                {renderWall(true, mode === 'visit')}
               </div>
 
               {mode === 'edit' ? (
