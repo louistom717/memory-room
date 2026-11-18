@@ -143,7 +143,7 @@ async function main(): Promise<void> {
     z: i + 1,
   }));
   await store.update(['exhibitions'], (draft) => {
-    draft.exhibitions[0]!.items = exhibitionItems;
+    draft.exhibitions[0]!.walls[0]!.items = exhibitionItems;
     draft.exhibitions[0]!.updatedAt = nowIso();
   });
 

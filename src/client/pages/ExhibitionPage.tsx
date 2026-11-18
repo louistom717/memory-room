@@ -15,12 +15,14 @@ import {
   ITEM_MIN_SCALE,
   clampScale,
   clickedInsideWork,
+  coverItemOfHall,
+  itemCountOfHall,
   nextPlacement,
   sortForDisplay,
   topZ,
   wallPointFromClient,
 } from '../../shared/exhibition.ts';
-import type { ExhibitionItem, FrameStyle, Photo } from '../../shared/types.ts';
+import type { Exhibition, ExhibitionItem, FrameStyle, Photo } from '../../shared/types.ts';
 import '../styles/exhibition.css';
 
 type Mode = 'card' | 'edit' | 'visit';
@@ -94,12 +96,14 @@ function WorkView({
 export default function ExhibitionPage() {
   const { toast, openDrawer } = useApp();
   const queryClient = useQueryClient();
-  const exhibitionQuery = useQuery({ queryKey: ['exhibition'], queryFn: api.exhibition });
+  const hallsQuery = useQuery({ queryKey: ['exhibition-halls'], queryFn: api.exhibitionHalls });
   const stripQuery = useQuery({
     queryKey: ['photos', 'exhibition-strip'],
     queryFn: () => api.photos(0, 60),
   });
 
+  const [hallId, setHallId] = useState<string | null>(null);
+  const [wallIndex, setWallIndex] = useState(0);
   const [mode, setMode] = useState<Mode>('card');
   const [items, setItems] = useState<ExhibitionItem[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -109,10 +113,15 @@ export default function ExhibitionPage() {
   const [savedAt, setSavedAt] = useState<string | null>(null);
   const [entering, setEntering] = useState(false);
 
-  const exhibition = exhibitionQuery.data;
+  const halls = hallsQuery.data ?? [];
+  const hall = halls.find((entry) => entry.id === hallId) ?? null;
+  const safeWallIndex = hall ? Math.min(wallIndex, Math.max(0, hall.walls.length - 1)) : 0;
+  const wall = hall?.walls[safeWallIndex] ?? null;
+
   const wallRef = useRef<HTMLDivElement>(null);
   const itemsRef = useRef<ExhibitionItem[]>([]);
   const pendingRef = useRef<ExhibitionItem[] | null>(null);
+  const targetRef = useRef<{ hallId: string; wallId: string } | null>(null);
   const saveTimer = useRef<number | null>(null);
 
   useEffect(() => {
@@ -120,10 +129,23 @@ export default function ExhibitionPage() {
   }, [items]);
 
   useEffect(() => {
-    if (!exhibition) return;
-    setItems(exhibition.items);
-    itemsRef.current = exhibition.items;
-  }, [exhibition]);
+    targetRef.current = hall && wall ? { hallId: hall.id, wallId: wall.id } : null;
+  }, [hall?.id, wall?.id]);
+
+  // 切墙/换展厅时把编辑内容换成当前墙面的作品
+  useEffect(() => {
+    if (!wall) {
+      setItems([]);
+      itemsRef.current = [];
+      return;
+    }
+    setItems(wall.items);
+    itemsRef.current = wall.items;
+    setSelectedId(null);
+    setSpotlightId(null);
+    setPendingPhotoId(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wall?.id]);
 
   const wallPhotoIds = useMemo(
     () => [...new Set(items.filter((item) => item.photoId).map((item) => item.photoId))],
@@ -142,18 +164,28 @@ export default function ExhibitionPage() {
     return map;
   }, [stripQuery.data, wallPhotosQuery.data]);
 
+  const cacheHall = useCallback(
+    (saved: Exhibition) => {
+      queryClient.setQueryData<Exhibition[]>(['exhibition-halls'], (prev) =>
+        prev ? prev.map((entry) => (entry.id === saved.id ? saved : entry)) : prev,
+      );
+    },
+    [queryClient],
+  );
+
   const flush = useCallback(async () => {
     if (saveTimer.current) {
       window.clearTimeout(saveTimer.current);
       saveTimer.current = null;
     }
     const next = pendingRef.current;
-    if (!next) return;
+    const target = targetRef.current;
+    if (!next || !target) return;
     pendingRef.current = null;
     setSaving(true);
     try {
-      const saved = await api.saveExhibition({ items: next });
-      queryClient.setQueryData(['exhibition'], saved);
+      const saved = await api.saveExhibitionWall(target.hallId, target.wallId, { items: next });
+      cacheHall(saved);
       setSavedAt(new Date().toLocaleTimeString('zh-CN', { hour12: false }));
     } catch (err) {
       pendingRef.current = next;
@@ -161,10 +193,11 @@ export default function ExhibitionPage() {
     } finally {
       setSaving(false);
     }
-  }, [queryClient, toast]);
+  }, [cacheHall, toast]);
 
   const queueSave = useCallback(
     (next: ExhibitionItem[]) => {
+      if (!targetRef.current) return;
       pendingRef.current = next;
       if (saveTimer.current) window.clearTimeout(saveTimer.current);
       saveTimer.current = window.setTimeout(() => {
@@ -181,8 +214,11 @@ export default function ExhibitionPage() {
         window.clearTimeout(saveTimer.current);
         saveTimer.current = null;
       }
-      if (pendingRef.current) {
-        void api.saveExhibition({ items: pendingRef.current }).catch(() => undefined);
+      const target = targetRef.current;
+      if (pendingRef.current && target) {
+        void api
+          .saveExhibitionWall(target.hallId, target.wallId, { items: pendingRef.current })
+          .catch(() => undefined);
         pendingRef.current = null;
       }
     },
@@ -250,6 +286,57 @@ export default function ExhibitionPage() {
     },
     [mutateItems, toast],
   );
+
+  const createHall = async () => {
+    const fallback = `展厅 ${halls.length + 1}`;
+    const name = window.prompt('给新展厅起个名字', fallback);
+    if (name === null) return;
+    try {
+      const created = await api.createExhibition(name.trim() || fallback);
+      await queryClient.invalidateQueries({ queryKey: ['exhibition-halls'] });
+      setHallId(created.id);
+      setWallIndex(0);
+      setMode('card');
+      setSelectedId(null);
+      toast('展厅建好了，可以开始布展');
+    } catch (err) {
+      toast((err as ApiError).message, 'error');
+    }
+  };
+
+  const addWall = async () => {
+    if (!hall) return;
+    const name = window.prompt('给新墙面起个名字', `墙面 ${hall.walls.length + 1}`);
+    if (name === null) return;
+    if (mode === 'edit') await flush();
+    try {
+      const saved = await api.addExhibitionWall(hall.id, name.trim() || undefined);
+      cacheHall(saved);
+      setWallIndex(saved.walls.length - 1);
+      setMode('card');
+      toast('新墙面加好了，可以挂照片');
+    } catch (err) {
+      toast((err as ApiError).message, 'error');
+    }
+  };
+
+  const switchWall = async (index: number) => {
+    if (index === safeWallIndex) return;
+    if (mode === 'edit') await flush();
+    setWallIndex(index);
+    setSelectedId(null);
+    setSpotlightId(null);
+    setPendingPhotoId(null);
+  };
+
+  const exitToHalls = async () => {
+    if (mode === 'edit') await flush();
+    setMode('card');
+    setHallId(null);
+    setWallIndex(0);
+    setSelectedId(null);
+    setSpotlightId(null);
+  };
 
   const enterMode = (next: Mode) => {
     if (next === 'visit') {
@@ -429,11 +516,17 @@ export default function ExhibitionPage() {
       </div>
       <div className="ex-card-meta">
         <div>
-          <p className="eyebrow">个人作品展</p>
-          <h2>{exhibition?.name ?? '我的展厅'}</h2>
+          <p className="eyebrow">
+            {hall?.name ?? '个人作品展'}
+            {wall ? ` · ${wall.name}` : ''}
+          </p>
+          <h2>{wall?.name ?? '我的展厅'}</h2>
           <p className="muted">
-            {items.length > 0 ? `墙上 ${items.length} 件作品` : '一面白墙，等你第一次布展'}
-            {exhibition?.updatedAt ? ` · 最近布展 ${new Date(exhibition.updatedAt).toLocaleDateString('zh-CN')}` : ''}
+            {items.length > 0 ? `这面墙 ${items.length} 件作品` : '一面白墙，等你第一次布展'}
+            {hall ? ` · 本厅共 ${itemCountOfHall(hall)} 件` : ''}
+            {hall?.updatedAt
+              ? ` · 最近布展 ${new Date(hall.updatedAt).toLocaleDateString('zh-CN')}`
+              : ''}
           </p>
         </div>
         <div className="ex-card-actions">
@@ -448,6 +541,88 @@ export default function ExhibitionPage() {
     </div>
   );
 
+  const wallTabs = hall ? (
+    <div className="ex-wall-tabs">
+      {hall.walls.map((entry, index) => (
+        <button
+          key={entry.id}
+          className={`ex-wall-tab ${index === safeWallIndex ? 'is-active' : ''}`}
+          onClick={() => void switchWall(index)}
+        >
+          {entry.name}
+          <i>{entry.items.length}</i>
+        </button>
+      ))}
+      <button className="ex-wall-tab ex-wall-add" onClick={() => void addWall()}>
+        ＋ 新墙面
+      </button>
+    </div>
+  ) : null;
+
+  // 展厅总览：从首页进来先看各展厅入口和新建入口
+  if (!hallId || !hall) {
+    return (
+      <div className="page ex-page">
+        <div className="ex-inner">
+          <header className="ex-head">
+            <div>
+              <p className="eyebrow">个人作品展</p>
+              <h1>展厅</h1>
+              <p className="muted ex-sub">挑一间展厅进去，每间展厅都可以有多面墙。</p>
+            </div>
+            <Link to="/" className="btn ghost small">
+              回首页
+            </Link>
+          </header>
+
+          {hallsQuery.isLoading ? (
+            <div className="center-note">
+              <span className="spinner" />
+            </div>
+          ) : (
+            <div className="hall-grid">
+              {halls.map((entry) => {
+                const cover = coverItemOfHall(entry);
+                return (
+                  <button
+                    key={entry.id}
+                    className="hall-card"
+                    onClick={() => {
+                      setHallId(entry.id);
+                      setWallIndex(0);
+                      setMode('card');
+                    }}
+                  >
+                    <span className="hall-card-preview">
+                      {cover ? (
+                        <img src={`/media/thumb/${cover.photoId}/640`} alt="" />
+                      ) : (
+                        <span className="hall-card-empty">空展厅</span>
+                      )}
+                    </span>
+                    <span className="hall-card-meta">
+                      <strong>{entry.name}</strong>
+                      <span className="muted small">
+                        {entry.walls.length} 面墙 · {itemCountOfHall(entry)} 件作品
+                      </span>
+                    </span>
+                  </button>
+                );
+              })}
+              <button className="hall-card hall-new" onClick={() => void createHall()}>
+                <span className="hall-card-preview hall-new-preview">＋</span>
+                <span className="hall-card-meta">
+                  <strong>新建展厅</strong>
+                  <span className="muted small">从一个空房间开始</span>
+                </span>
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className={`page ex-page mode-${mode}`}>
       <div className="ex-inner">
@@ -455,31 +630,27 @@ export default function ExhibitionPage() {
           <>
             <header className="ex-head">
               <div>
+                <button className="btn text small" onClick={() => void exitToHalls()}>
+                  ← 全部展厅
+                </button>
                 <p className="eyebrow">个人作品展</p>
-                <h1>展厅</h1>
-                <p className="muted ex-sub">第一版只有一间展厅：一面白墙、三种相框、一张展签。</p>
+                <h1>{hall.name}</h1>
+                <p className="muted ex-sub">点墙名切换展墙，也可以新建一面墙继续布展。</p>
               </div>
-              <Link to="/" className="btn ghost small">
-                回首页
-              </Link>
+              <span className="muted small">
+                {hall.walls.length} 面墙 · {itemCountOfHall(hall)} 件作品
+              </span>
             </header>
-            {exhibitionQuery.isLoading ? (
-              <div className="center-note">
-                <span className="spinner" />
+            {wallTabs}
+            {card}
+            {items.length === 0 ? (
+              <div className="ex-empty-tip">
+                <p>这面墙还空着。</p>
+                <button className="btn small" onClick={() => enterMode('edit')}>
+                  进去布展
+                </button>
               </div>
-            ) : (
-              <>
-                {card}
-                {items.length === 0 ? (
-                  <div className="ex-empty-tip">
-                    <p>这面墙还空着。</p>
-                    <button className="btn small" onClick={() => enterMode('edit')}>
-                      进去布展
-                    </button>
-                  </div>
-                ) : null}
-              </>
-            )}
+            ) : null}
           </>
         ) : (
           <>
@@ -496,7 +667,9 @@ export default function ExhibitionPage() {
                 >
                   ← 回展厅卡
                 </button>
-                <span className="ex-mode-title">{mode === 'edit' ? '布展模式' : '参观模式'}</span>
+                <span className="ex-mode-title">
+                  {hall.name} · {wall?.name ?? '墙面'} · {mode === 'edit' ? '布展模式' : '参观模式'}
+                </span>
               </div>
               <div className="ex-mode-right">
                 {mode === 'edit' ? (
@@ -533,9 +706,11 @@ export default function ExhibitionPage() {
               </div>
             </header>
 
+            {wallTabs}
+
             <div className="ex-stage">
               <div className={`ex-stage-wall ${entering ? 'is-entering' : ''}`}>
-                {renderWall(mode === 'edit', mode === 'visit')}
+                {renderWall(mode !== 'card', mode === 'visit')}
               </div>
 
               {mode === 'edit' ? (

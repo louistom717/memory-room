@@ -105,12 +105,18 @@ export interface ExhibitionItem {
   z: number;
 }
 
+export interface ExhibitionWall {
+  id: string;
+  name: string;
+  items: ExhibitionItem[];
+}
+
 export interface Exhibition {
   id: string;
   name: string;
   wallPaper: string;
   updatedAt: string;
-  items: ExhibitionItem[];
+  walls: ExhibitionWall[];
 }
 
 export interface WallNoteItem {

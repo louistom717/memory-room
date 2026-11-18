@@ -9,7 +9,7 @@ export function collectPhotoRefs(state: DataState, photoId: string): PhotoRef[] 
     }
   }
   for (const exhibition of state.exhibitions) {
-    if (exhibition.items.some((item) => item.photoId === photoId)) {
+    if (exhibition.walls.some((wall) => wall.items.some((item) => item.photoId === photoId))) {
       refs.push({ module: 'exhibition', entityId: exhibition.id, label: `展厅 · ${exhibition.name}` });
     }
   }
@@ -44,9 +44,13 @@ export function removePhotoReferences(state: DataState, photoId: string): string
     }
   }
   for (const exhibition of state.exhibitions) {
-    const before = exhibition.items.length;
-    exhibition.items = exhibition.items.filter((item) => item.photoId !== photoId);
-    if (exhibition.items.length !== before) {
+    let changed = false;
+    for (const wall of exhibition.walls) {
+      const before = wall.items.length;
+      wall.items = wall.items.filter((item) => item.photoId !== photoId);
+      if (wall.items.length !== before) changed = true;
+    }
+    if (changed) {
       exhibition.updatedAt = new Date().toISOString();
       modules.add('展厅');
     }

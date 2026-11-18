@@ -1,4 +1,8 @@
-import type { ExhibitionItem, FrameStyle } from './types.ts';
+import type { Exhibition, ExhibitionItem, ExhibitionWall, FrameStyle } from './types.ts';
+
+/** 一间展厅最多几面墙；展厅总数不宜无限增长。 */
+export const HALL_MAX_WALLS = 12;
+export const HALL_MAX_COUNT = 20;
 
 /** 三种相框（PRD 5.3：细木框 / 黑框 / 无框） */
 export const FRAME_PRESETS: Record<FrameStyle, { label: string; hint: string }> = {
@@ -93,4 +97,46 @@ export interface ClickTargetLike {
  */
 export function clickedInsideWork(target: ClickTargetLike | null | undefined): boolean {
   return Boolean(target?.closest('.ex-work'));
+}
+
+/** 旧版数据只有一个 items 数组，读取时补成一面墙，避免丢作品。 */
+export function normalizeExhibition(
+  input: Pick<Exhibition, 'id' | 'name' | 'wallPaper' | 'updatedAt'> & {
+    walls?: ExhibitionWall[];
+    items?: ExhibitionItem[];
+  },
+): Exhibition {
+  const walls =
+    Array.isArray(input.walls) && input.walls.length > 0
+      ? input.walls.map((wall, index) => ({
+          id: wall.id || `${input.id}-wall-${index + 1}`,
+          name: wall.name || `墙面 ${index + 1}`,
+          items: Array.isArray(wall.items) ? wall.items : [],
+        }))
+      : [
+          {
+            id: `${input.id}-wall-1`,
+            name: '墙面 1',
+            items: Array.isArray(input.items) ? input.items : [],
+          },
+        ];
+  return {
+    id: input.id,
+    name: input.name,
+    wallPaper: input.wallPaper,
+    updatedAt: input.updatedAt,
+    walls,
+  };
+}
+
+export function itemCountOfHall(hall: Pick<Exhibition, 'walls'>): number {
+  return hall.walls.reduce((total, wall) => total + wall.items.length, 0);
+}
+
+/** 展厅入口卡片用第一件有照片的作品当封面。 */
+export function coverItemOfHall(hall: Pick<Exhibition, 'walls'>): ExhibitionItem | undefined {
+  for (const wall of hall.walls) {
+    if (wall.items.length > 0) return wall.items[0];
+  }
+  return undefined;
 }

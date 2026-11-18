@@ -135,13 +135,23 @@ export const exhibitionItemSchema = z
   })
   .passthrough();
 
+export const exhibitionWallSchema = z
+  .object({
+    id: z.string(),
+    name: z.string(),
+    items: z.array(exhibitionItemSchema).default([]),
+  })
+  .passthrough();
+
 export const exhibitionSchema = z
   .object({
     id: z.string(),
     name: z.string(),
     wallPaper: z.string(),
     updatedAt: iso,
-    items: z.array(exhibitionItemSchema),
+    walls: z.array(exhibitionWallSchema).default([]),
+    // 旧数据只有 items；读取后由 normalizeExhibition 迁移成一面墙
+    items: z.array(exhibitionItemSchema).optional(),
   })
   .passthrough();
 

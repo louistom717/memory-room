@@ -594,3 +594,103 @@
     font-size: 32px;
   }
 }
+
+/* ---------- 展厅入口与展墙切换 ---------- */
+.hall-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 20px;
+  margin-top: 24px;
+}
+
+.hall-card {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.62);
+  overflow: hidden;
+  text-align: left;
+  transition: transform 180ms var(--ease), box-shadow 180ms var(--ease);
+}
+
+.hall-card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-card);
+}
+
+.hall-card-preview {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 16 / 9;
+  background: #e7e1d6;
+  overflow: hidden;
+}
+
+.hall-card-preview img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.hall-card-empty {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.hall-card-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px 16px;
+}
+
+.hall-card-meta strong {
+  font-family: var(--serif);
+  font-size: 16px;
+  font-weight: 500;
+}
+
+.hall-new {
+  border-style: dashed;
+}
+
+.hall-new-preview {
+  font-size: 30px;
+  color: var(--accent);
+  background: rgba(255, 255, 255, 0.35);
+}
+
+.ex-wall-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 16px;
+}
+
+.ex-wall-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.55);
+  font-size: 12.5px;
+}
+
+.ex-wall-tab i {
+  font-style: normal;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.ex-wall-tab.is-active {
+  border-color: var(--ink);
+  background: #fff;
+}
+
+.ex-wall-add {
+  border-style: dashed;
+  color: var(--muted);
+}

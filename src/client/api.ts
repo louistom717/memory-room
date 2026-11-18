@@ -193,9 +193,13 @@ export const api = {
       jsonInit('POST', { preset, includeNotes }),
     ),
 
-  exhibition: () => request<Exhibition>('/api/exhibitions/main'),
-  saveExhibition: (input: { items?: unknown[]; name?: string }) =>
-    request<Exhibition>('/api/exhibitions/main', jsonInit('PATCH', input)),
+  exhibitionHalls: () => request<Exhibition[]>('/api/exhibitions'),
+  exhibitionHall: (hallId: string) => request<Exhibition>(`/api/exhibitions/${hallId}`),
+  createExhibition: (name: string) => request<Exhibition>('/api/exhibitions', jsonInit('POST', { name })),
+  addExhibitionWall: (hallId: string, name?: string) =>
+    request<Exhibition>(`/api/exhibitions/${hallId}/walls`, jsonInit('POST', { name })),
+  saveExhibitionWall: (hallId: string, wallId: string, input: { items?: unknown[]; name?: string }) =>
+    request<Exhibition>(`/api/exhibitions/${hallId}/walls/${wallId}`, jsonInit('PATCH', input)),
 
   wall: () => request<WallPayload>('/api/wall'),
   saveWall: (input: { wallpaper?: string; items: WallItem[] }) =>

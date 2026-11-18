@@ -25,6 +25,7 @@ import type {
   AlbumTypography,
   BodyPosition,
   BodySize,
+  Exhibition,
   HomeData,
   Location,
   Note,
@@ -37,6 +38,8 @@ import { buildAlbumPages, normalizeAlbumLayout, PAGE_PRESETS } from '../shared/a
 import {
   clampCoordinate,
   clampScale,
+  HALL_MAX_COUNT,
+  HALL_MAX_WALLS,
   ITEM_MAX_COUNT,
   normalizeFrame,
 } from '../shared/exhibition.ts';
@@ -71,6 +74,30 @@ function asString(value: unknown, field: string): string {
 
 function activePhotos(store: Store): Photo[] {
   return store.state.photos.filter((p) => !p.deletedAt);
+}
+
+/** 校验并校正一面墙的作品列表；照片必须仍然存在。 */
+function parseExhibitionItems(items: Record<string, unknown>[], photos: Photo[]) {
+  if (items.length > ITEM_MAX_COUNT) bad(`一面墙最多挂 ${ITEM_MAX_COUNT} 件作品`);
+  const photosById = new Map(photos.map((p) => [p.id, p]));
+  return items.map((item) => {
+    const photoId = asString(item.photoId, 'photoId');
+    if (!photosById.has(photoId)) bad('要挂的照片不存在或已被删除');
+    const x = Number(item.x);
+    const y = Number(item.y);
+    const scale = Number(item.scale);
+    if ([x, y, scale].some((n) => Number.isNaN(n))) bad('展厅作品坐标不合法');
+    return {
+      id: typeof item.id === 'string' && item.id ? item.id : randomUUID(),
+      photoId,
+      frame: normalizeFrame(item.frame),
+      x: clampCoordinate(x),
+      y: clampCoordinate(y),
+      scale: clampScale(scale),
+      label: typeof item.label === 'string' ? item.label.slice(0, 80) : '',
+      z: Number.isFinite(Number(item.z)) ? Number(item.z) : 1,
+    };
+  });
 }
 
 function buildHome(store: Store): HomeData {
@@ -553,34 +580,17 @@ export async function registerRoutes(app: FastifyInstance, ctx: RouteContext): P
   });
 
   // ---------------- 展厅 ----------------
-  app.get('/api/exhibitions/main', async () => store.state.exhibitions[0]);
+  // 旧接口：把第一间展厅的第一面墙投影成 items，保持兼容
+  app.get('/api/exhibitions/main', async () => {
+    const hall = store.state.exhibitions[0];
+    return { ...hall, items: hall.walls[0]?.items ?? [] };
+  });
 
   app.patch('/api/exhibitions/main', async (req) => {
     const body = (req.body ?? {}) as Record<string, unknown>;
     if (body.items !== undefined && !Array.isArray(body.items)) bad('items 必须是数组');
-    if (Array.isArray(body.items) && body.items.length > ITEM_MAX_COUNT) {
-      bad(`一面墙最多挂 ${ITEM_MAX_COUNT} 件作品`);
-    }
-    const photosById = new Map(activePhotos(store).map((p) => [p.id, p]));
     const nextItems = Array.isArray(body.items)
-      ? (body.items as Record<string, unknown>[]).map((item) => {
-          const photoId = asString(item.photoId, 'photoId');
-          if (!photosById.has(photoId)) bad('要挂的照片不存在或已被删除');
-          const x = Number(item.x);
-          const y = Number(item.y);
-          const scale = Number(item.scale);
-          if ([x, y, scale].some((n) => Number.isNaN(n))) bad('展厅作品坐标不合法');
-          return {
-            id: typeof item.id === 'string' && item.id ? item.id : randomUUID(),
-            photoId,
-            frame: normalizeFrame(item.frame),
-            x: clampCoordinate(x),
-            y: clampCoordinate(y),
-            scale: clampScale(scale),
-            label: typeof item.label === 'string' ? item.label.slice(0, 80) : '',
-            z: Number.isFinite(Number(item.z)) ? Number(item.z) : 1,
-          };
-        })
+      ? parseExhibitionItems(body.items as Record<string, unknown>[], activePhotos(store))
       : null;
 
     await store.update(['exhibitions'], (draft) => {
@@ -588,10 +598,103 @@ export async function registerRoutes(app: FastifyInstance, ctx: RouteContext): P
       if (typeof body.name === 'string' && body.name.trim()) {
         exhibition.name = body.name.trim().slice(0, 24);
       }
-      if (nextItems) exhibition.items = nextItems;
+      if (nextItems) exhibition.walls[0].items = nextItems;
       exhibition.updatedAt = nowIso();
     });
-    return store.state.exhibitions[0];
+    const hall = store.state.exhibitions[0];
+    return { ...hall, items: hall.walls[0]?.items ?? [] };
+  });
+
+  app.get('/api/exhibitions', async () => store.state.exhibitions);
+
+  app.get('/api/exhibitions/:hallId', async (req) => {
+    const { hallId } = req.params as { hallId: string };
+    const hall = store.state.exhibitions.find((entry) => entry.id === hallId);
+    if (!hall) throw new StoreError('HALL_NOT_FOUND', '展厅不存在', 404);
+    return hall;
+  });
+
+  app.post('/api/exhibitions', async (req, reply) => {
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    if (store.state.exhibitions.length >= HALL_MAX_COUNT) {
+      bad(`最多建 ${HALL_MAX_COUNT} 间展厅`);
+    }
+    const id = randomUUID();
+    const name =
+      typeof body.name === 'string' && body.name.trim()
+        ? body.name.trim().slice(0, 24)
+        : `展厅 ${store.state.exhibitions.length + 1}`;
+    const hall: Exhibition = {
+      id,
+      name,
+      wallPaper: 'white',
+      updatedAt: nowIso(),
+      walls: [{ id: `${id}-wall-1`, name: '墙面 1', items: [] }],
+    };
+    await store.update(['exhibitions'], (draft) => {
+      draft.exhibitions.push(hall);
+    });
+    reply.code(201);
+    return hall;
+  });
+
+  app.patch('/api/exhibitions/:hallId', async (req) => {
+    const { hallId } = req.params as { hallId: string };
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    if (!store.state.exhibitions.some((entry) => entry.id === hallId)) {
+      throw new StoreError('HALL_NOT_FOUND', '展厅不存在', 404);
+    }
+    await store.update(['exhibitions'], (draft) => {
+      const hall = draft.exhibitions.find((entry) => entry.id === hallId);
+      if (!hall) return;
+      if (typeof body.name === 'string' && body.name.trim()) hall.name = body.name.trim().slice(0, 24);
+      hall.updatedAt = nowIso();
+    });
+    return store.state.exhibitions.find((entry) => entry.id === hallId);
+  });
+
+  app.post('/api/exhibitions/:hallId/walls', async (req, reply) => {
+    const { hallId } = req.params as { hallId: string };
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const hall = store.state.exhibitions.find((entry) => entry.id === hallId);
+    if (!hall) throw new StoreError('HALL_NOT_FOUND', '展厅不存在', 404);
+    if (hall.walls.length >= HALL_MAX_WALLS) bad(`一间展厅最多 ${HALL_MAX_WALLS} 面墙`);
+    const wall = {
+      id: randomUUID(),
+      name:
+        typeof body.name === 'string' && body.name.trim()
+          ? body.name.trim().slice(0, 24)
+          : `墙面 ${hall.walls.length + 1}`,
+      items: [],
+    };
+    await store.update(['exhibitions'], (draft) => {
+      draft.exhibitions.find((entry) => entry.id === hallId)?.walls.push(wall);
+    });
+    reply.code(201);
+    return store.state.exhibitions.find((entry) => entry.id === hallId);
+  });
+
+  app.patch('/api/exhibitions/:hallId/walls/:wallId', async (req) => {
+    const { hallId, wallId } = req.params as { hallId: string; wallId: string };
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    if (body.items !== undefined && !Array.isArray(body.items)) bad('items 必须是数组');
+    const hall = store.state.exhibitions.find((entry) => entry.id === hallId);
+    if (!hall) throw new StoreError('HALL_NOT_FOUND', '展厅不存在', 404);
+    if (!hall.walls.some((wall) => wall.id === wallId)) {
+      throw new StoreError('WALL_NOT_FOUND', '展墙不存在', 404);
+    }
+    const nextItems = Array.isArray(body.items)
+      ? parseExhibitionItems(body.items as Record<string, unknown>[], activePhotos(store))
+      : null;
+    await store.update(['exhibitions'], (draft) => {
+      const targetHall = draft.exhibitions.find((entry) => entry.id === hallId);
+      const targetWall = targetHall?.walls.find((wall) => wall.id === wallId);
+      if (!targetHall || !targetWall) return;
+      if (nextItems) targetWall.items = nextItems;
+      if (typeof body.name === 'string' && body.name.trim()) targetWall.name = body.name.trim().slice(0, 24);
+      targetHall.updatedAt = nowIso();
+    });
+    return store.state.exhibitions.find((entry) => entry.id === hallId);
   });
 
   // ---------------- 随心贴 ----------------

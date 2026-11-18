@@ -14,6 +14,7 @@ import {
 } from '../../shared/schemas.ts';
 import type { AppConfig, DataState } from '../../shared/types.ts';
 import { nowIso } from '../../shared/dates.ts';
+import { normalizeExhibition } from '../../shared/exhibition.ts';
 import { readJsonFile, writeJsonAtomic } from './atomic.ts';
 import { dataPaths, ensureDirs, type DataPaths } from './paths.ts';
 
@@ -58,7 +59,7 @@ export function defaultState(): DataState {
         name: '一号展厅',
         wallPaper: 'white',
         updatedAt: nowIso(),
-        items: [],
+        walls: [{ id: 'main-wall-1', name: '墙面 1', items: [] }],
       },
     ],
     wall: { wallId: 'main', wallpaper: 'cork', items: [] },
@@ -184,7 +185,9 @@ export class Store {
     const exhibitions = await readJsonFile(this.paths.exhibitions, exhibitionFileSchema);
     this.collectRecovery(exhibitions);
     if (exhibitions.data) {
-      this.state.exhibitions = exhibitions.data.exhibitions as unknown as DataState['exhibitions'];
+      this.state.exhibitions = exhibitions.data.exhibitions.map((entry) =>
+        normalizeExhibition(entry as Parameters<typeof normalizeExhibition>[0]),
+      ) as unknown as DataState['exhibitions'];
     } else if (exhibitions.error) {
       await this.failSafe(exhibitions.error);
     }

@@ -3,11 +3,14 @@ import {
   clampCoordinate,
   clampScale,
   clickedInsideWork,
+  coverItemOfHall,
   DEFAULT_SCALE,
   FRAME_STYLES,
   ITEM_MAX_SCALE,
   ITEM_MIN_SCALE,
+  itemCountOfHall,
   nextPlacement,
+  normalizeExhibition,
   normalizeFrame,
   sortForDisplay,
   topZ,
@@ -97,5 +100,51 @@ describe('展厅墙面数学与相框', () => {
     expect(clickedInsideWork(insideWork)).toBe(true);
     expect(clickedInsideWork(emptyWall)).toBe(false);
     expect(clickedInsideWork(null)).toBe(false);
+  });
+});
+
+describe('多展厅数据', () => {
+  it('旧版只有 items 的展厅会迁移成一面墙，作品不丢', () => {
+    const hall = normalizeExhibition({
+      id: 'main',
+      name: '一号展厅',
+      wallPaper: 'white',
+      updatedAt: '2025-01-01T00:00:00.000Z',
+      items: [item({ id: 'old-1', photoId: 'p1' }), item({ id: 'old-2', photoId: 'p2' })],
+    });
+    expect(hall.walls).toHaveLength(1);
+    expect(hall.walls[0].items.map((entry) => entry.id)).toEqual(['old-1', 'old-2']);
+    expect(itemCountOfHall(hall)).toBe(2);
+    expect(coverItemOfHall(hall)?.id).toBe('old-1');
+  });
+
+  it('已有的多面墙原样保留，统计覆盖全部墙面', () => {
+    const hall = normalizeExhibition({
+      id: 'hall-2',
+      name: '二楼',
+      wallPaper: 'white',
+      updatedAt: '2025-01-01T00:00:00.000Z',
+      walls: [
+        { id: 'w1', name: '东墙', items: [item({ id: 'a' })] },
+        { id: 'w2', name: '西墙', items: [item({ id: 'b' }), item({ id: 'c' })] },
+      ],
+    });
+    expect(hall.walls).toHaveLength(2);
+    expect(hall.walls[1].name).toBe('西墙');
+    expect(itemCountOfHall(hall)).toBe(3);
+    expect(coverItemOfHall(hall)?.id).toBe('a');
+  });
+
+  it('空展厅返回 undefined 封面，作品数为 0', () => {
+    const hall = normalizeExhibition({
+      id: 'empty',
+      name: '空房',
+      wallPaper: 'white',
+      updatedAt: '2025-01-01T00:00:00.000Z',
+    });
+    expect(hall.walls).toHaveLength(1);
+    expect(hall.walls[0].items).toEqual([]);
+    expect(itemCountOfHall(hall)).toBe(0);
+    expect(coverItemOfHall(hall)).toBeUndefined();
   });
 });
