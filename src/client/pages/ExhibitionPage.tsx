@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type {
+  CSSProperties,
   DragEvent as ReactDragEvent,
   MouseEvent as ReactMouseEvent,
   PointerEvent as ReactPointerEvent,
@@ -36,7 +37,29 @@ import {
   normalizeExhibitionSpace,
   spaceCssVars,
 } from '../../shared/exhibitionSpace.ts';
-import type { Exhibition, ExhibitionItem, ExhibitionSpace, FrameStyle, Photo } from '../../shared/types.ts';
+import {
+  DEFAULT_ROOM_CAMERA,
+  ROOM_FLOOR_RATIO,
+  ROOM_PITCH_PER_PX,
+  ROOM_WALL_HEIGHT,
+  ROOM_WALL_WIDTH,
+  ROOM_YAW_PER_PX,
+  clampPitch,
+  normalizeYaw,
+  roomAngles,
+  roomRadius,
+  walkDepth,
+  yawToward,
+} from '../../shared/room.ts';
+import type { RoomCamera } from '../../shared/room.ts';
+import type {
+  Exhibition,
+  ExhibitionItem,
+  ExhibitionSpace,
+  ExhibitionWall,
+  FrameStyle,
+  Photo,
+} from '../../shared/types.ts';
 import '../styles/exhibition.css';
 
 type Mode = 'card' | 'edit' | 'visit';
@@ -196,6 +219,8 @@ export default function ExhibitionPage() {
   const [createName, setCreateName] = useState('');
   const [createSpace, setCreateSpace] = useState<ExhibitionSpace>('standard');
   const [creating, setCreating] = useState(false);
+  const [camera, setCamera] = useState<RoomCamera>(DEFAULT_ROOM_CAMERA);
+  const [roomDragging, setRoomDragging] = useState(false);
 
   const halls = hallsQuery.data ?? [];
   const hall = halls.find((entry) => entry.id === hallId) ?? null;
@@ -210,6 +235,8 @@ export default function ExhibitionPage() {
   const targetRef = useRef<{ hallId: string; wallId: string } | null>(null);
   const saveTimer = useRef<number | null>(null);
   const wallDragIndex = useRef<number | null>(null);
+  const roomRef = useRef<HTMLDivElement>(null);
+  const roomDragRef = useRef<{ x: number; y: number; yaw: number; pitch: number; moved: boolean } | null>(null);
 
   useEffect(() => {
     itemsRef.current = items;
@@ -244,12 +271,27 @@ export default function ExhibitionPage() {
     enabled: wallPhotoIds.length > 0,
   });
 
+  // 漫游时一圈墙上的作品都要显示，照片得一次取齐，切墙才不会闪空
+  const roomPhotoIds = useMemo(() => {
+    const ids = new Set<string>();
+    for (const entry of hall?.walls ?? []) {
+      for (const item of entry.items) ids.add(item.photoId);
+    }
+    return [...ids];
+  }, [hall]);
+  const roomPhotosQuery = useQuery({
+    queryKey: ['photos', 'exhibition-room', roomPhotoIds],
+    queryFn: () => api.photosByIds(roomPhotoIds),
+    enabled: mode === 'visit' && roomPhotoIds.length > 0,
+  });
+
   const photoMap = useMemo(() => {
     const map = new Map<string, Photo>();
     for (const photo of stripQuery.data?.items ?? []) map.set(photo.id, photo);
     for (const photo of wallPhotosQuery.data?.items ?? []) map.set(photo.id, photo);
+    for (const photo of roomPhotosQuery.data?.items ?? []) map.set(photo.id, photo);
     return map;
-  }, [stripQuery.data, wallPhotosQuery.data]);
+  }, [stripQuery.data, wallPhotosQuery.data, roomPhotosQuery.data]);
 
   const cacheHall = useCallback(
     (saved: Exhibition) => {
@@ -535,6 +577,14 @@ export default function ExhibitionPage() {
     setMode(next);
   };
 
+  // 进入参观或切墙时，镜头平滑转到正对那面墙
+  useEffect(() => {
+    if (mode !== 'visit' || !hall) return;
+    const angles = roomAngles(hall.walls.length);
+    setCamera({ yaw: angles[safeWallIndex] ?? 0, pitch: 0, depth: 0 });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mode, safeWallIndex, hall?.id, hall?.walls.length]);
+
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (mode === 'visit' && hall && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {
@@ -565,7 +615,9 @@ export default function ExhibitionPage() {
 
   const selected = items.find((item) => item.id === selectedId) ?? null;
   const selectedPhoto = selected ? photoMap.get(selected.photoId) : undefined;
-  const spotlightItem = items.find((item) => item.id === spotlightId) ?? null;
+  // 参观时一圈墙上的画都可能被点开，查找范围要覆盖整个展厅
+  const visitItems = useMemo(() => (hall ? hall.walls.flatMap((entry) => entry.items) : []), [hall]);
+  const spotlightItem = (mode === 'visit' ? visitItems : items).find((item) => item.id === spotlightId) ?? null;
 
   const beginDrag = (event: ReactPointerEvent<HTMLElement>, item: ExhibitionItem) => {
     if (mode !== 'edit') return;
@@ -726,6 +778,68 @@ export default function ExhibitionPage() {
     mutateItems((prev) => prev.map((item) => (item.id === selected.id ? { ...item, ...patch } : item)));
   };
 
+  /** 底部导航：一键转到某个展区，镜头平滑转过去并回到该展区前方。 */
+  const jumpToWall = (index: number) => {
+    if (!hall) return;
+    const angles = roomAngles(hall.walls.length);
+    setWallIndex(index);
+    setSelectedId(null);
+    setSpotlightId(null);
+    setCamera((prev) => ({ ...prev, yaw: angles[index] ?? 0, pitch: 0, depth: 0 }));
+  };
+
+  const onRoomPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (event.pointerType === 'mouse' && event.button !== 0) return;
+    const target = event.target as HTMLElement;
+    // 画作与底部导航自己处理点击，不参与转向/移动
+    if (target.closest('.ex-work, .ex-fp-nav')) return;
+    roomDragRef.current = {
+      x: event.clientX,
+      y: event.clientY,
+      yaw: camera.yaw,
+      pitch: camera.pitch,
+      moved: false,
+    };
+    setRoomDragging(true);
+    event.currentTarget.setPointerCapture(event.pointerId);
+  };
+
+  const onRoomPointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const drag = roomDragRef.current;
+    if (!drag) return;
+    const dx = event.clientX - drag.x;
+    const dy = event.clientY - drag.y;
+    if (!drag.moved && Math.hypot(dx, dy) < 6) return;
+    drag.moved = true;
+    setCamera((prev) => ({
+      ...prev,
+      yaw: normalizeYaw(drag.yaw + dx * ROOM_YAW_PER_PX),
+      pitch: clampPitch(drag.pitch - dy * ROOM_PITCH_PER_PX),
+    }));
+  };
+
+  const onRoomPointerUp = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const drag = roomDragRef.current;
+    roomDragRef.current = null;
+    setRoomDragging(false);
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
+    if (!drag || drag.moved) return;
+    const rect = roomRef.current?.getBoundingClientRect();
+    if (!rect || rect.width <= 0 || rect.height <= 0) return;
+    const xRatio = (event.clientX - rect.left) / rect.width;
+    const yRatio = (event.clientY - rect.top) / rect.height;
+    // 只有画面下半部分算地面；点墙不动，避免误触
+    if (yRatio < ROOM_FLOOR_RATIO) return;
+    const radius = roomRadius(hall?.walls.length ?? 1);
+    setCamera((prev) => ({
+      ...prev,
+      yaw: yawToward(prev.yaw, xRatio),
+      depth: walkDepth(yRatio, radius),
+    }));
+  };
+
   const removeSelected = () => {
     if (!selected) return;
     mutateItems((prev) => prev.filter((item) => item.id !== selected.id));
@@ -795,6 +909,97 @@ export default function ExhibitionPage() {
       <div className="ex-wall-light" aria-hidden="true" />
     </div>
   );
+
+  // ---------- 第一人称漫游 ----------
+  const roomRadiusPx = hall ? roomRadius(hall.walls.length) : 300;
+  const roomAngleList = hall ? roomAngles(hall.walls.length) : [];
+
+  const renderRoomWall = (entry: ExhibitionWall, index: number) => (
+    <div
+      key={entry.id}
+      className={`ex-room-wall ${index === safeWallIndex ? 'is-focused' : ''}`}
+      style={{
+        width: `${ROOM_WALL_WIDTH}px`,
+        height: `${ROOM_WALL_HEIGHT}px`,
+        transform: `rotateY(${roomAngleList[index] ?? 0}deg) translateZ(${-roomRadiusPx}px)`,
+      }}
+    >
+      <div className="ex-room-wall-surface">
+        {entry.items.length === 0 ? (
+          <div className="ex-room-wall-empty">{entry.name}</div>
+        ) : (
+          sortForDisplay(entry.items).map((item) => (
+            <WorkView
+              key={item.id}
+              item={item}
+              photo={photoMap.get(item.photoId)}
+              selected={false}
+              interactive
+              onOpen={() => setSpotlightId(item.id)}
+            />
+          ))
+        )}
+        {entry.items
+          .filter((item) => item.label.trim())
+          .map((item) => {
+            const photo = photoMap.get(item.photoId);
+            const aspect = photo && photo.width > 0 && photo.height > 0 ? photo.width / photo.height : 4 / 3;
+            const pos = labelPoint(item, aspect);
+            return (
+              <div
+                key={`label-${item.id}`}
+                className="ex-label"
+                style={{
+                  left: `${pos.x * 100}%`,
+                  top: `${pos.y * 100}%`,
+                  fontSize: `${item.labelSize ?? 13}px`,
+                  zIndex: item.z + 20,
+                }}
+              >
+                {item.label}
+              </div>
+            );
+          })}
+        <div className="ex-wall-light" aria-hidden="true" />
+      </div>
+      <span className="ex-room-wall-name">{entry.name}</span>
+    </div>
+  );
+
+  const visitRoom = hall ? (
+    <div
+      className={`ex-room space-${spaceId} ${entering ? 'is-entering' : ''} ${roomDragging ? 'is-dragging' : ''}`}
+      ref={roomRef}
+      style={
+        {
+          ...sceneStyle,
+          '--fp-yaw': `${-camera.yaw}deg`,
+          '--fp-pitch': `${camera.pitch}deg`,
+          '--fp-depth': `${camera.depth}px`,
+          '--room-w': `${ROOM_WALL_WIDTH}px`,
+          '--room-h': `${ROOM_WALL_HEIGHT}px`,
+        } as CSSProperties
+      }
+      onPointerDown={onRoomPointerDown}
+      onPointerMove={onRoomPointerMove}
+      onPointerUp={onRoomPointerUp}
+      onPointerCancel={onRoomPointerUp}
+    >
+      <div className="ex-room-scene">{hall.walls.map(renderRoomWall)}</div>
+      <p className="ex-room-hint">拖动转向 · 上下微调俯仰 · 点地面向前走</p>
+      <nav className="ex-fp-nav" aria-label="展区跳转">
+        {hall.walls.map((entry, index) => (
+          <button
+            key={entry.id}
+            className={`ex-fp-nav-item ${index === safeWallIndex ? 'is-active' : ''}`}
+            onClick={() => jumpToWall(index)}
+          >
+            {entry.name}
+          </button>
+        ))}
+      </nav>
+    </div>
+  ) : null;
 
   const card = (
     <div className={`ex-card space-${spaceId}`}>
@@ -1161,9 +1366,13 @@ export default function ExhibitionPage() {
             {wallTabs}
 
             <div className={`ex-stage space-${spaceId}`} style={sceneStyle}>
-              <div className={`ex-stage-wall ${entering ? 'is-entering' : ''}`}>
-                {renderWall(true, mode === 'visit')}
-              </div>
+              {mode === 'visit' ? (
+                visitRoom
+              ) : (
+                <div className={`ex-stage-wall ${entering ? 'is-entering' : ''}`}>
+                  {renderWall(true, false)}
+                </div>
+              )}
 
               {mode === 'edit' ? (
                 <aside className="ex-inspector">

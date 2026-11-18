@@ -827,6 +827,154 @@
   color: var(--muted);
 }
 
+/* ---------- 第一人称漫游 ---------- */
+.ex-room {
+  position: relative;
+  width: 100%;
+  height: clamp(420px, 68vh, 640px);
+  overflow: hidden;
+  border: 1px solid rgba(28, 28, 28, 0.14);
+  background:
+    radial-gradient(140% 100% at 50% 0%, rgba(255, 255, 255, 0.95) 0%, rgba(233, 233, 230, 0.9) 60%, rgba(214, 214, 211, 0.95) 100%);
+  perspective: 1200px;
+  perspective-origin: 50% 46%;
+  touch-action: none;
+  user-select: none;
+  cursor: grab;
+}
+
+.ex-room.is-dragging {
+  cursor: grabbing;
+}
+
+.ex-room.is-entering {
+  animation: ex-camera-in 900ms var(--ease) both;
+}
+
+.ex-room-scene {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform-style: preserve-3d;
+  transform: translate3d(0, 0, var(--fp-depth, 0px)) rotateX(var(--fp-pitch, 0deg)) rotateY(var(--fp-yaw, 0deg));
+  transition: transform 300ms cubic-bezier(0.22, 0.61, 0.36, 1);
+}
+
+.ex-room.is-dragging .ex-room-scene {
+  transition: none;
+}
+
+.ex-room-wall {
+  position: absolute;
+  left: calc(var(--room-w) / -2);
+  top: calc(var(--room-h) / -2);
+  transform-style: preserve-3d;
+  backface-visibility: hidden;
+  box-shadow: 0 60px 120px -60px rgba(0, 0, 0, 0.55);
+}
+
+.ex-room-wall-surface {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background-color: var(--ex-wall-color, #f4f4f2);
+  background-image:
+    var(--ex-wall-image, none),
+    radial-gradient(120% 100% at 50% 0%, rgba(255, 255, 255, 0.6) 0%, rgba(255, 255, 255, 0) 58%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.4) 0%, rgba(0, 0, 0, 0.08) 100%);
+  background-size: cover, auto, auto;
+  background-position: center, center, center;
+  border: 1px solid rgba(28, 28, 28, 0.12);
+}
+
+.ex-room-wall-empty {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: rgba(28, 28, 28, 0.3);
+  font-family: var(--serif);
+  letter-spacing: 0.3em;
+  font-size: 18px;
+}
+
+.ex-room-wall-name {
+  position: absolute;
+  left: 50%;
+  bottom: -30px;
+  transform: translateX(-50%);
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.5);
+  backdrop-filter: blur(6px);
+  font-size: 11px;
+  letter-spacing: 0.2em;
+  color: rgba(28, 28, 28, 0.62);
+  white-space: nowrap;
+}
+
+.ex-room-wall.is-focused .ex-room-wall-name {
+  color: #1c1c1c;
+  background: rgba(255, 255, 255, 0.8);
+}
+
+.ex-room-hint {
+  position: absolute;
+  left: 50%;
+  top: 16px;
+  transform: translateX(-50%);
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.4);
+  backdrop-filter: blur(10px);
+  font-size: 11.5px;
+  letter-spacing: 0.08em;
+  color: rgba(28, 28, 28, 0.6);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* 底部半透明导航：一键转到任意展区 */
+.ex-fp-nav {
+  position: absolute;
+  left: 50%;
+  bottom: 16px;
+  z-index: 5;
+  display: flex;
+  gap: 4px;
+  max-width: calc(100% - 32px);
+  padding: 5px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.6);
+  background: rgba(255, 255, 255, 0.42);
+  backdrop-filter: blur(14px) saturate(1.1);
+  box-shadow: 0 16px 40px -22px rgba(0, 0, 0, 0.5);
+  overflow-x: auto;
+}
+
+.ex-fp-nav-item {
+  flex: 0 0 auto;
+  padding: 7px 14px;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: rgba(28, 28, 28, 0.62);
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 160ms var(--ease), color 160ms var(--ease);
+}
+
+.ex-fp-nav-item:hover {
+  background: rgba(255, 255, 255, 0.6);
+}
+
+.ex-fp-nav-item.is-active {
+  background: rgba(255, 255, 255, 0.92);
+  color: #1c1c1c;
+}
+
 /* ---------- 空间构件与光影（全部由代码绘制） ---------- */
 .ex-decor {
   position: absolute;
