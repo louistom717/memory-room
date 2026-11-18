@@ -226,6 +226,26 @@
   cursor: copy;
 }
 
+/* 导入的图片做背景板：盖住内置墙纸纹理，同样随缩放平移 */
+.wall-canvas.has-custom-bg::before {
+  background-image: var(--wall-bg-image);
+  background-size: calc(100% * var(--wall-zoom)) auto;
+  background-position: var(--wall-pan-x) var(--wall-pan-y);
+  background-repeat: repeat;
+}
+
+/* 自定义墙纸/纸色的选中色块 */
+.swatch-custom {
+  background-color: #d8d2c4;
+  background-image: repeating-linear-gradient(
+    -45deg,
+    rgba(90, 78, 60, 0.2) 0 1px,
+    transparent 1px 5px
+  );
+  background-size: cover;
+  background-position: center;
+}
+
 /* 三种墙纸：底色与固定侧光留在画布上，纹理交给随视图移动的 ::before 层 */
 .wallpaper-cork {
   background-color: #c9a877;
@@ -359,6 +379,23 @@
   border-top-left-radius: 6px;
   box-shadow: -4px -4px 8px -3px rgba(70, 50, 28, 0.35);
   pointer-events: none;
+}
+
+/* 自定义便签纸：图片盖在纸色底色上，压一点透明度保证字迹清楚 */
+.wall-note-paper {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background-size: cover;
+  background-position: center;
+  opacity: 0.55;
+  pointer-events: none;
+}
+
+.wall-note-text,
+.wall-note-mark {
+  position: relative;
+  z-index: 1;
 }
 
 .wall-note-text {
@@ -570,6 +607,32 @@
 
 .wall-swatch.is-active {
   box-shadow: 0 0 0 2px #fff, 0 0 0 3px #8a6b45;
+}
+
+/* 自定义便签纸用图片显示；最后一个是“导入”按钮 */
+.wall-swatch.is-image {
+  background-size: cover;
+  background-position: center;
+}
+
+.wall-swatch-add {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 253, 247, 0.75);
+  color: #6b5a43;
+  font-size: 15px;
+  line-height: 1;
+}
+
+.wall-swatch-add:hover {
+  background: #fffdf7;
+}
+
+.wall-paper-chip.is-reset {
+  color: #7a6a54;
+  background: transparent;
+  border-style: dashed;
 }
 
 .wall-check {

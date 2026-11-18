@@ -43,7 +43,7 @@ describe('随心贴拖拽背景板更灵敏', () => {
 
 describe('背景墙随缩放与拖拽同步变化', () => {
   it('画布把视图的缩放与平移写成 CSS 变量，纹理层跟着一起动', () => {
-    expect(wallPage).toMatch(/style=\{wallBackdropVars\(view\) as CSSProperties\}/);
+    expect(wallPage).toMatch(/\.\.\.wallBackdropVars\(view\),/);
     const canvas = rule('.wall-canvas');
     expect(canvas).toMatch(/--wall-zoom:\s*1/);
     expect(canvas).toMatch(/--wall-pan-x:\s*0px/);

@@ -13,7 +13,15 @@ export function collectPhotoRefs(state: DataState, photoId: string): PhotoRef[] 
       refs.push({ module: 'exhibition', entityId: exhibition.id, label: `展厅 · ${exhibition.name}` });
     }
   }
-  if (state.wall.items.some((item) => item.type === 'polaroid' && item.photoId === photoId)) {
+  const wallUsesPhoto =
+    state.wall.backgroundImage === photoId ||
+    (state.wall.customPapers ?? []).includes(photoId) ||
+    state.wall.items.some(
+      (item) =>
+        (item.type === 'polaroid' && item.photoId === photoId) ||
+        (item.type === 'note' && item.paperImage === photoId),
+    );
+  if (wallUsesPhoto) {
     refs.push({ module: 'wall', entityId: state.wall.wallId, label: '随心贴' });
   }
   for (const location of state.locations) {
@@ -59,7 +67,22 @@ export function removePhotoReferences(state: DataState, photoId: string): string
   state.wall.items = state.wall.items.filter(
     (item) => !(item.type === 'polaroid' && item.photoId === photoId),
   );
-  if (state.wall.items.length !== wallBefore) modules.add('随心贴');
+  let wallChanged = state.wall.items.length !== wallBefore;
+  for (const item of state.wall.items) {
+    if (item.type === 'note' && item.paperImage === photoId) {
+      item.paperImage = null;
+      wallChanged = true;
+    }
+  }
+  if (state.wall.backgroundImage === photoId) {
+    state.wall.backgroundImage = null;
+    wallChanged = true;
+  }
+  if (state.wall.customPapers?.includes(photoId)) {
+    state.wall.customPapers = state.wall.customPapers.filter((id) => id !== photoId);
+    wallChanged = true;
+  }
+  if (wallChanged) modules.add('随心贴');
 
   for (const location of state.locations) {
     if (location.photoIds.includes(photoId)) {

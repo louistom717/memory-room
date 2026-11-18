@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties, PointerEvent as ReactPointerEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { api, ApiError, thumbUrl } from '../api.ts';
+import { api, ApiError, photoThumbUrlById, thumbUrl } from '../api.ts';
 import type { WallPayload } from '../api.ts';
 import { useApp } from '../state.ts';
 import {
@@ -18,6 +18,7 @@ import {
   clampWallScale,
   inkForPaper,
   nextWallPlacement,
+  normalizeCustomPapers,
   normalizeWallPoint,
   normalizeWallpaper,
   panWallView,
@@ -38,6 +39,13 @@ function todayMonthDay(): { month: number; day: number } {
   return { month: now.getMonth() + 1, day: now.getDate() };
 }
 
+interface WallSaveDraft {
+  items: WallItem[];
+  wallpaper: string;
+  backgroundImage: string | null;
+  customPapers: string[];
+}
+
 export default function WallPage() {
   const { toast, openDrawer } = useApp();
   const queryClient = useQueryClient();
@@ -46,11 +54,14 @@ export default function WallPage() {
   const [items, setItems] = useState<WallItem[]>([]);
   const [notes, setNotes] = useState<Note[]>([]);
   const [wallpaper, setWallpaper] = useState<string>('cork');
+  const [backgroundImage, setBackgroundImage] = useState<string | null>(null);
+  const [customPapers, setCustomPapers] = useState<string[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [composerOpen, setComposerOpen] = useState(false);
   const [draftText, setDraftText] = useState('');
   const [draftColor, setDraftColor] = useState(PAPER_COLORS[0].value);
+  const [draftPaperImage, setDraftPaperImage] = useState<string | null>(null);
   const [draftReminder, setDraftReminder] = useState(false);
   const [saving, setSaving] = useState(false);
   const [savedAt, setSavedAt] = useState<string | null>(null);
@@ -64,7 +75,10 @@ export default function WallPage() {
   const pannedRef = useRef(false);
   const noteEditorRef = useRef<HTMLTextAreaElement>(null);
   const itemsRef = useRef<WallItem[]>([]);
-  const pendingRef = useRef<{ items: WallItem[]; wallpaper: string } | null>(null);
+  const wallpaperRef = useRef<string>(wallpaper);
+  const backgroundRef = useRef<string | null>(null);
+  const customPapersRef = useRef<string[]>([]);
+  const pendingRef = useRef<WallSaveDraft | null>(null);
   const saveTimer = useRef<number | null>(null);
   const savingRef = useRef(false);
   const noteTimers = useRef<Map<string, number>>(new Map());
@@ -100,6 +114,8 @@ export default function WallPage() {
     if (saveTimer.current || savingRef.current) return;
     setItems(wallQuery.data.wall.items);
     setWallpaper(normalizeWallpaper(wallQuery.data.wall.wallpaper));
+    setBackgroundImage(wallQuery.data.wall.backgroundImage ?? null);
+    setCustomPapers(normalizeCustomPapers(wallQuery.data.wall.customPapers));
     itemsRef.current = wallQuery.data.wall.items;
   }, [wallQuery.data]);
 
@@ -141,7 +157,7 @@ export default function WallPage() {
     savingRef.current = true;
     setSaving(true);
     try {
-      const saved = await api.saveWall({ wallpaper: next.wallpaper, items: next.items });
+      const saved = await api.saveWall(next);
       queryClient.setQueryData<WallPayload>(['wall'], (old) =>
         old ? { ...old, wall: saved } : old,
       );
@@ -156,8 +172,13 @@ export default function WallPage() {
   }, [queryClient, toast]);
 
   const queueSave = useCallback(
-    (next: { items: WallItem[]; wallpaper: string }) => {
-      pendingRef.current = next;
+    (patch: Partial<WallSaveDraft> = {}) => {
+      pendingRef.current = {
+        items: patch.items ?? itemsRef.current,
+        wallpaper: patch.wallpaper ?? wallpaperRef.current,
+        backgroundImage: patch.backgroundImage !== undefined ? patch.backgroundImage : backgroundRef.current,
+        customPapers: patch.customPapers ?? customPapersRef.current,
+      };
       if (saveTimer.current) window.clearTimeout(saveTimer.current);
       saveTimer.current = window.setTimeout(() => {
         void flush();
@@ -165,6 +186,18 @@ export default function WallPage() {
     },
     [flush],
   );
+
+  useEffect(() => {
+    wallpaperRef.current = wallpaper;
+  }, [wallpaper]);
+
+  useEffect(() => {
+    backgroundRef.current = backgroundImage;
+  }, [backgroundImage]);
+
+  useEffect(() => {
+    customPapersRef.current = customPapers;
+  }, [customPapers]);
 
   useEffect(
     () => () => {
@@ -185,17 +218,17 @@ export default function WallPage() {
       setItems((prev) => {
         const next = updater(prev);
         itemsRef.current = next;
-        queueSave({ items: next, wallpaper });
+        queueSave({ items: next });
         return next;
       });
     },
-    [queueSave, wallpaper],
+    [queueSave],
   );
 
   const addItem = useCallback(
     (
       draft:
-        | { type: 'note'; noteId: string; paperColor: string }
+        | { type: 'note'; noteId: string; paperColor: string; paperImage?: string | null }
         | { type: 'polaroid'; photoId: string; noteId: null; caption: string },
     ) => {
       const spot = nextWallPlacement(itemsRef.current);
@@ -227,11 +260,12 @@ export default function WallPage() {
       queryClient.setQueryData<WallPayload>(['wall'], (old) =>
         old ? { ...old, notes: upsertWallNote(old.notes, note) } : old,
       );
-      addItem({ type: 'note', noteId: note.id, paperColor: draftColor });
+      addItem({ type: 'note', noteId: note.id, paperColor: draftColor, paperImage: draftPaperImage });
       setComposerOpen(false);
       setDraftText('');
       setDraftReminder(false);
       setDraftColor(PAPER_COLORS[0].value);
+      setDraftPaperImage(null);
       toast(draftReminder ? '便签贴好了，日历里会有这条提醒' : '便签贴好了');
     } catch (err) {
       toast((err as ApiError).message, 'error');
@@ -313,7 +347,7 @@ export default function WallPage() {
     const onUp = () => {
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
-      if (moved) queueSave({ items: itemsRef.current, wallpaper });
+      if (moved) queueSave({ items: itemsRef.current });
       else if (item.type === 'note') setEditing({ noteId: item.id, seq: Date.now() });
     };
 
@@ -356,7 +390,7 @@ export default function WallPage() {
     const onUp = () => {
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
-      if (moved) queueSave({ items: itemsRef.current, wallpaper });
+      if (moved) queueSave({ items: itemsRef.current });
     };
 
     window.addEventListener('pointermove', onMove);
@@ -453,7 +487,54 @@ export default function WallPage() {
 
   const changeWallpaper = (key: string) => {
     setWallpaper(key);
-    queueSave({ items: itemsRef.current, wallpaper: key });
+    setBackgroundImage(null);
+    // 选内置墙纸即收起自定义背景板
+    queueSave({ wallpaper: key, backgroundImage: null });
+  };
+
+  const chooseBackground = () => {
+    openDrawer({
+      mode: 'select',
+      multiple: false,
+      title: '选一张照片做背景板（也可以先在照片库里导入）',
+      sourceModule: 'wall',
+      onConfirm: (photos) => {
+        const photo = photos[0];
+        if (!photo) return;
+        setBackgroundImage(photo.id);
+        queueSave({ backgroundImage: photo.id });
+        toast('背景板换好了，内置墙纸先收起来');
+      },
+    });
+  };
+
+  const clearBackground = () => {
+    setBackgroundImage(null);
+    queueSave({ backgroundImage: null });
+    toast('换回内置墙纸');
+  };
+
+  const addCustomPaper = () => {
+    openDrawer({
+      mode: 'select',
+      multiple: false,
+      title: '选一张照片做便签纸（也可以先在照片库里导入）',
+      sourceModule: 'wall',
+      onConfirm: (photos) => {
+        const photo = photos[0];
+        if (!photo) return;
+        const next = normalizeCustomPapers([...customPapersRef.current, photo.id]);
+        setCustomPapers(next);
+        queueSave({ customPapers: next });
+        if (selected?.type === 'note') {
+          updateSelected({ paperImage: photo.id } as Partial<WallItem>);
+        } else {
+          setDraftPaperImage(photo.id);
+          setComposerOpen(true);
+        }
+        toast('便签纸已加入自定义，和内置纸色一起可选');
+      },
+    });
   };
 
   const swapPhoto = () => {
@@ -540,7 +621,7 @@ export default function WallPage() {
           {WALLPAPER_KEYS.map((key) => (
             <button
               key={key}
-              className={`wall-paper-chip ${wallpaper === key ? 'is-active' : ''}`}
+              className={`wall-paper-chip ${!backgroundImage && wallpaper === key ? 'is-active' : ''}`}
               title={WALLPAPERS[key].hint}
               onClick={() => changeWallpaper(key)}
             >
@@ -548,13 +629,40 @@ export default function WallPage() {
               {WALLPAPERS[key].label}
             </button>
           ))}
+          <button
+            className={`wall-paper-chip ${backgroundImage ? 'is-active' : ''}`}
+            title="从照片库选一张图片做整面背景板，也可以先导入"
+            onClick={chooseBackground}
+          >
+            <span
+              className="wall-paper-dot swatch-custom"
+              style={
+                backgroundImage
+                  ? { backgroundImage: `url("${photoThumbUrlById(backgroundImage, '240')}")` }
+                  : undefined
+              }
+            />
+            {backgroundImage ? '自定义背景' : '自定义背景…'}
+          </button>
+          {backgroundImage ? (
+            <button className="wall-paper-chip is-reset" onClick={clearBackground}>
+              换回墙纸
+            </button>
+          ) : null}
         </div>
 
         <div className="wall-stage">
           <div
-            className={`wall-canvas wallpaper-${wallpaper} ${panning ? 'is-panning' : ''}`}
+            className={`wall-canvas wallpaper-${wallpaper} ${backgroundImage ? 'has-custom-bg' : ''} ${
+              panning ? 'is-panning' : ''
+            }`}
             ref={wallRef}
-            style={wallBackdropVars(view) as CSSProperties}
+            style={{
+              ...wallBackdropVars(view),
+              ...(backgroundImage
+                ? { '--wall-bg-image': `url("${photoThumbUrlById(backgroundImage, '1600')}")` }
+                : {}),
+            } as CSSProperties}
             onPointerDown={beginCanvasPan}
             onClick={(event) => {
               if (pannedRef.current) {
@@ -599,6 +707,12 @@ export default function WallPage() {
                         }}
                         onPointerDown={(event) => beginDrag(event, item)}
                       >
+                        {item.paperImage ? (
+                          <span
+                            className="wall-note-paper"
+                            style={{ backgroundImage: `url("${photoThumbUrlById(item.paperImage)}")` }}
+                          />
+                        ) : null}
                         <span className="wall-note-text">
                           {note?.text ?? '这张便签的随笔被删掉了'}
                         </span>
@@ -677,17 +791,37 @@ export default function WallPage() {
                       />
                     </label>
                     <div className="wall-field">
-                      <span>纸色</span>
+                      <span>纸色 / 自定义纸</span>
                       <div className="wall-swatches">
                         {PAPER_COLORS.map((color) => (
                           <button
                             key={color.value}
-                            className={`wall-swatch ${selected.paperColor === color.value ? 'is-active' : ''}`}
+                            className={`wall-swatch ${
+                              !selected.paperImage && selected.paperColor === color.value ? 'is-active' : ''
+                            }`}
                             style={{ backgroundColor: color.value }}
                             title={color.label}
-                            onClick={() => updateSelected({ paperColor: color.value } as Partial<WallItem>)}
+                            onClick={() =>
+                              updateSelected({ paperColor: color.value, paperImage: null } as Partial<WallItem>)
+                            }
                           />
                         ))}
+                        {customPapers.map((id) => (
+                          <button
+                            key={id}
+                            className={`wall-swatch is-image ${selected.paperImage === id ? 'is-active' : ''}`}
+                            style={{ backgroundImage: `url("${photoThumbUrlById(id, '240')}")` }}
+                            title="自定义便签纸"
+                            onClick={() => updateSelected({ paperImage: id } as Partial<WallItem>)}
+                          />
+                        ))}
+                        <button
+                          className="wall-swatch wall-swatch-add"
+                          title="导入一张便签纸图片"
+                          onClick={addCustomPaper}
+                        >
+                          ＋
+                        </button>
                       </div>
                     </div>
                     <label className="wall-check">
@@ -804,17 +938,38 @@ export default function WallPage() {
               onChange={(event) => setDraftText(event.target.value)}
             />
             <div className="wall-field">
-              <span>纸色</span>
+              <span>纸色 / 自定义纸</span>
               <div className="wall-swatches">
                 {PAPER_COLORS.map((color) => (
                   <button
                     key={color.value}
-                    className={`wall-swatch ${draftColor === color.value ? 'is-active' : ''}`}
+                    className={`wall-swatch ${
+                      !draftPaperImage && draftColor === color.value ? 'is-active' : ''
+                    }`}
                     style={{ backgroundColor: color.value }}
                     title={color.label}
-                    onClick={() => setDraftColor(color.value)}
+                    onClick={() => {
+                      setDraftColor(color.value);
+                      setDraftPaperImage(null);
+                    }}
                   />
                 ))}
+                {customPapers.map((id) => (
+                  <button
+                    key={id}
+                    className={`wall-swatch is-image ${draftPaperImage === id ? 'is-active' : ''}`}
+                    style={{ backgroundImage: `url("${photoThumbUrlById(id, '240')}")` }}
+                    title="自定义便签纸"
+                    onClick={() => setDraftPaperImage(id)}
+                  />
+                ))}
+                <button
+                  className="wall-swatch wall-swatch-add"
+                  title="导入一张便签纸图片"
+                  onClick={addCustomPaper}
+                >
+                  ＋
+                </button>
               </div>
             </div>
             <label className="wall-check">

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   PAPER_COLORS,
   WALLPAPER_KEYS,
+  WALL_MAX_CUSTOM_PAPERS,
   WALL_MAX_SCALE,
   WALL_MAX_SHAPE,
   WALL_MAX_ZOOM,
@@ -16,6 +17,8 @@ import {
   inkForPaper,
   nextWallPlacement,
   normalizePaperColor,
+  normalizePaperImage,
+  normalizeCustomPapers,
   normalizeWallPoint,
   normalizeWallpaper,
   panWallView,
@@ -76,6 +79,20 @@ describe('随心贴墙面数学与纸色', () => {
     expect(normalizePaperColor('#000000')).toBe(allowed[0]);
     expect(inkForPaper('#f3e7c9')).toBe('#3a322a');
     expect(inkForPaper('#2c2c2c')).toBe('#f7f2e8');
+  });
+
+  it('自定义便签纸：图片 id 只接受非空字符串，纸库去重且最多 12 张', () => {
+    expect(normalizePaperImage('p-1')).toBe('p-1');
+    expect(normalizePaperImage('')).toBeNull();
+    expect(normalizePaperImage(null)).toBeNull();
+    expect(normalizePaperImage(42)).toBeNull();
+
+    expect(normalizeCustomPapers(['p-1', 'p-1', '', 3, 'p-2'])).toEqual(['p-1', 'p-2']);
+    expect(normalizeCustomPapers(undefined)).toEqual([]);
+    expect(normalizeCustomPapers('p-1')).toEqual([]);
+    const many = Array.from({ length: 20 }, (_, index) => `p-${index}`);
+    expect(normalizeCustomPapers(many)).toHaveLength(WALL_MAX_CUSTOM_PAPERS);
+    expect(normalizeCustomPapers(many)[0]).toBe('p-0');
   });
 
   it('背景层拿到与便签层同一套缩放/平移参数', () => {

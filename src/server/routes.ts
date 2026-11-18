@@ -51,7 +51,9 @@ import {
   clampTilt,
   clampWallScale,
   clampWallShape,
+  normalizeCustomPapers,
   normalizePaperColor,
+  normalizePaperImage,
   normalizeWallpaper,
   normalizeWallPoint,
   WALL_MAX_ITEMS,
@@ -812,12 +814,26 @@ export async function registerRoutes(app: FastifyInstance, ctx: RouteContext): P
       seen.add(next.id);
       if (next.type === 'note' && !noteIds.has(next.noteId)) bad('便签对应的随笔不存在');
       if (next.type === 'polaroid' && !photoIds.has(next.photoId)) bad('拍立得的照片不存在或已被删除');
+      // 自定义纸张引用的图片被删掉时退回纯色纸，不阻断整面墙的保存
+      if (next.type === 'note' && next.paperImage && !photoIds.has(next.paperImage)) {
+        next.paperImage = null;
+      }
       return next;
     });
+
+    const hasBackground = 'backgroundImage' in body;
+    const backgroundImage =
+      typeof body.backgroundImage === 'string' && photoIds.has(body.backgroundImage)
+        ? body.backgroundImage
+        : null;
+    const hasCustomPapers = Array.isArray(body.customPapers);
+    const customPapers = normalizeCustomPapers(body.customPapers).filter((id) => photoIds.has(id));
 
     await store.update(['wall'], (draft) => {
       draft.wall.wallpaper = normalizeWallpaper(body.wallpaper ?? draft.wall.wallpaper);
       draft.wall.items = normalized;
+      if (hasBackground) draft.wall.backgroundImage = backgroundImage;
+      if (hasCustomPapers) draft.wall.customPapers = customPapers;
     });
     return store.state.wall;
   });
@@ -1116,6 +1132,7 @@ function normalizeWallItem(item: Record<string, unknown>): WallItem {
     type: 'note',
     noteId: asString(item.noteId, 'noteId'),
     paperColor: normalizePaperColor(item.paperColor),
+    paperImage: normalizePaperImage(item.paperImage),
     width: clampWallShape(Number(item.width ?? 1)),
     height: clampWallShape(Number(item.height ?? 1)),
   };

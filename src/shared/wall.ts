@@ -53,6 +53,25 @@ export function normalizePaperColor(value: unknown): string {
   return PAPER_COLORS.some((color) => color.value === value) ? (value as string) : PAPER_COLORS[0].value;
 }
 
+/** 自定义便签纸图片最多保留的张数 */
+export const WALL_MAX_CUSTOM_PAPERS = 12;
+
+/** 自定义便签纸的图片 id；缺省或非法时返回 null，表示使用纯色纸张 */
+export function normalizePaperImage(value: unknown): string | null {
+  return typeof value === 'string' && value.length > 0 ? value : null;
+}
+
+/** 清理导入过的便签纸图片库：去重、丢掉非字符串，最多 12 张。 */
+export function normalizeCustomPapers(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  const seen = new Set<string>();
+  for (const entry of value) {
+    if (typeof entry === 'string' && entry.length > 0) seen.add(entry);
+    if (seen.size >= WALL_MAX_CUSTOM_PAPERS) break;
+  }
+  return [...seen];
+}
+
 export function clampWallScale(value: number, fallback = WALL_DEFAULT_SCALE): number {
   const n = Number.isFinite(value) ? value : fallback;
   return Math.round(Math.min(WALL_MAX_SCALE, Math.max(WALL_MIN_SCALE, n)) * 100) / 100;

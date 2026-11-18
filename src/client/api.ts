@@ -212,8 +212,12 @@ export const api = {
     request<Exhibition>(`/api/exhibitions/${hallId}/walls/order`, jsonInit('PUT', { wallIds })),
 
   wall: () => request<WallPayload>('/api/wall'),
-  saveWall: (input: { wallpaper?: string; items: WallItem[] }) =>
-    request<Wall>('/api/wall', jsonInit('PUT', input)),
+  saveWall: (input: {
+    wallpaper?: string;
+    items: WallItem[];
+    backgroundImage?: string | null;
+    customPapers?: string[];
+  }) => request<Wall>('/api/wall', jsonInit('PUT', input)),
 
   calendarMonth: (month: string) => request<CalendarMonth>(`/api/calendar?month=${month}`),
   calendarYear: (year: number) => request<CalendarYear>(`/api/calendar?year=${year}`),
@@ -264,7 +268,12 @@ async function pollJob(jobId: string): Promise<ImportJobView> {
 }
 
 export function thumbUrl(photo: Photo, size: '240' | '640' | '1600' = '640'): string {
-  return `/media/thumb/${photo.id}/${size}`;
+  return photoThumbUrlById(photo.id, size);
+}
+
+/** 只有照片 id 时也拼得出缩略图地址，随心贴的自定义背景与便签纸用它。 */
+export function photoThumbUrlById(id: string, size: '240' | '640' | '1600' = '640'): string {
+  return `/media/thumb/${id}/${size}`;
 }
 
 export function originalUrl(photo: Photo): string {

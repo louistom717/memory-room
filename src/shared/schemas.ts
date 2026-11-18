@@ -213,6 +213,8 @@ export const wallSchema = z
     wallId: z.string(),
     wallpaper: z.string(),
     items: z.array(wallItemSchema),
+    backgroundImage: z.string().nullable().optional(),
+    customPapers: z.array(z.string()).optional(),
   })
   .passthrough();
 

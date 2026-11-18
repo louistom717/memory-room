@@ -188,6 +188,8 @@ export interface WallNoteItem {
   /** 便签纸宽高相对基准尺寸的倍数，拖动右下角改变形状 */
   width?: number;
   height?: number;
+  /** 自定义便签纸图片（照片 id）；设置后用图片做纸张底纹，null 表示用纯色 */
+  paperImage?: string | null;
 }
 
 export interface WallPolaroidItem {
@@ -209,6 +211,10 @@ export interface Wall {
   wallId: string;
   wallpaper: string;
   items: WallItem[];
+  /** 自定义背景板图片（照片 id）；null 或缺省时用内置墙纸 */
+  backgroundImage?: string | null;
+  /** 导入过的便签纸图片库（照片 id），与内置纸色并列选择 */
+  customPapers?: string[];
 }
 
 export interface CalendarHidden {
