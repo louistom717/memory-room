@@ -1,9 +1,9 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError } from '../api.ts';
 import { useApp } from '../state.ts';
-import { albumSpineLook, spineCssVars } from '../../shared/albumSpine.ts';
+import { albumSpineLook, SHELF_HOVER_DELAY, spineCssVars } from '../../shared/albumSpine.ts';
 import {
   DEFAULT_SHELF_LOOK,
   SHELF_STYLES,
@@ -29,6 +29,35 @@ export default function AlbumsPage() {
   const albumsQuery = useQuery({ queryKey: ['albums'], queryFn: api.albums });
   // 书架外观只存在本机，切换它不改任何影集数据
   const [look, setLook] = useState<ShelfLook>(localShelfLook);
+  // 鼠标停留 100ms 才抽出；快速划过一排时只有最终停留的书会动
+  const [pulledId, setPulledId] = useState<string | null>(null);
+  const pullTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const clearPullTimer = () => {
+    if (pullTimer.current) {
+      clearTimeout(pullTimer.current);
+      pullTimer.current = null;
+    }
+  };
+
+  const schedulePull = (id: string, delay = SHELF_HOVER_DELAY) => {
+    clearPullTimer();
+    if (delay <= 0) {
+      setPulledId(id);
+      return;
+    }
+    pullTimer.current = setTimeout(() => {
+      pullTimer.current = null;
+      setPulledId(id);
+    }, delay);
+  };
+
+  const releasePull = (id: string) => {
+    clearPullTimer();
+    setPulledId((prev) => (prev === id ? null : prev));
+  };
+
+  useEffect(() => clearPullTimer, []);
 
   const commitLook = (updater: (prev: ShelfLook) => ShelfLook) => {
     setLook((prev) => {
@@ -147,10 +176,21 @@ export default function AlbumsPage() {
               {albums.map((album, index) => {
                 const spine = albumSpineLook(album, index);
                 return (
-                  <div className="shelf-book" key={album.id} style={spineCssVars(spine)}>
+                  <div
+                    className={`shelf-book ${pulledId === album.id ? 'is-pulled' : ''}`}
+                    key={album.id}
+                    style={spineCssVars(spine)}
+                  >
                     <button
                       className="book-spine"
                       onClick={() => navigate(`/albums/${album.id}`)}
+                      onPointerEnter={(event) => {
+                        if (event.pointerType !== 'touch') schedulePull(album.id);
+                      }}
+                      onPointerLeave={() => releasePull(album.id)}
+                      onPointerDown={(event) => {
+                        if (event.pointerType === 'touch') schedulePull(album.id, 0);
+                      }}
                       title={`${spine.title} · ${album.photoIds.length} 张照片`}
                       aria-label={`打开影集《${spine.title}》`}
                     >

@@ -1,6 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
+  SHELF_HOVER_DELAY,
+  SHELF_PULL_DURATION,
   SPINE_STYLES,
   SPINE_STYLE_IDS,
   albumSpineLook,
@@ -100,6 +102,35 @@ describe('书脊尺寸与文字', () => {
     expect(vars['--spine-height']).toBe(`${look.height}px`);
     expect(vars['--spine-bg']).toBe(look.tone);
     expect(vars['--spine-font']).toBe('var(--serif)');
+    expect(vars['--spine-pull']).toBe(`${look.width / 2}px`);
+  });
+});
+
+describe('悬浮抽出', () => {
+  it('停留 100ms 才触发，抽出与复位都是 200ms', () => {
+    expect(SHELF_HOVER_DELAY).toBe(100);
+    expect(SHELF_PULL_DURATION).toBe(200);
+    expect(page).toContain('schedulePull(album.id)');
+    expect(page).toContain('setPulledId(id)');
+    expect(page).toContain('pulledId === album.id ? \'is-pulled\' : \'\'');
+    expect(page).toContain("event.pointerType === 'touch'");
+    expect(page).toContain('onPointerLeave={() => releasePull(album.id)}');
+  });
+
+  it('抽出距离是自身厚度的一半，提亮 7%，投影加深', () => {
+    const pulled = css.match(/\.shelf-book\.is-pulled \.book-spine \{[^}]*\}/s)?.[0] ?? '';
+    expect(pulled).toMatch(/translate3d\(0, 4px, var\(--spine-pull/);
+    expect(pulled).toMatch(/brightness\(1\.07\)/);
+    expect(pulled).toMatch(/box-shadow:[\s\S]*rgba\(20, 16, 12, 0\.95\)/);
+    expect(css).toMatch(/\.book-spine \{[^}]*transform 200ms ease-out/s);
+    expect(css).toMatch(/\.shelf-book\.is-pulled \.book-shelf-shadow \{[^}]*scaleX\(1\.16\)/s);
+  });
+
+  it('只有被悬浮的那本变，相邻书不带位移', () => {
+    // 状态是单个 id，而不是一组书
+    expect(page).toContain('const [pulledId, setPulledId] = useState<string | null>(null)');
+    expect(page).not.toContain('.shelf-book:hover .book-spine');
+    expect(css).not.toMatch(/\.shelf-book:hover \.book-spine/);
   });
 });
 

@@ -142,6 +142,11 @@ export function albumSpineLook(album: Album, index = 0): AlbumSpineLook {
   };
 }
 
+/** 悬浮意向延迟：快速划过一排书时，只让最终停留的那本抽出。 */
+export const SHELF_HOVER_DELAY = 100;
+/** 抽出与复位动画时长，ease-out。 */
+export const SHELF_PULL_DURATION = 200;
+
 /** 书脊的尺寸与配色通过 CSS 变量传给样式表。 */
 export function spineCssVars(look: AlbumSpineLook): Record<string, string> {
   return {
@@ -151,5 +156,6 @@ export function spineCssVars(look: AlbumSpineLook): Record<string, string> {
     '--spine-ink': look.ink,
     '--spine-accent': look.accent,
     '--spine-font': look.fontFamily === 'serif' ? 'var(--serif)' : 'var(--sans)',
+    '--spine-pull': `${look.width / 2}px`,
   };
 }
