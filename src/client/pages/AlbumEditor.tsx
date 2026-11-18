@@ -10,7 +10,7 @@ import {
   fitPhotoBox,
   scalePhotoBox,
 } from '../../shared/albumLayout.ts';
-import { moveItem, parsePosition } from '../../shared/order.ts';
+import { insertAt, moveItem, parsePosition } from '../../shared/order.ts';
 import type {
   AlbumLayoutElement,
   AlbumLayoutPage,
@@ -297,18 +297,19 @@ export default function AlbumEditor() {
       h: 0.2,
     };
     const page: AlbumLayoutPage = { id: newElementId('page'), elements: [text] };
-    const next = [...pages, page];
-    setLayoutPages(next);
-    setLayoutPageIndex(next.length - 1);
+    // 新页插在当前选中页的下一页，而不是永远追加到最后
+    const at = Math.min(layoutPageIndex + 1, pages.length);
+    setLayoutPages(insertAt(pages, at, page));
+    setLayoutPageIndex(at);
     setSelectedElementId(text.id);
   };
 
   const addBlankPage = () => {
     const pages = layoutPages ?? makeLayout();
     const page: AlbumLayoutPage = { id: newElementId('page'), elements: [] };
-    const next = [...pages, page];
-    setLayoutPages(next);
-    setLayoutPageIndex(next.length - 1);
+    const at = Math.min(layoutPageIndex + 1, pages.length);
+    setLayoutPages(insertAt(pages, at, page));
+    setLayoutPageIndex(at);
     setSelectedElementId(null);
   };
 

@@ -77,6 +77,17 @@ describe('影集排版：左侧栏可以加空白页', () => {
   });
 });
 
+describe('影集排版：新页插在当前页之后', () => {
+  it('文字页和空白页都按当前选中页的下一位插入', () => {
+    for (const anchor of ['const addTextOnlyPage = () => {', 'const addBlankPage = () => {']) {
+      const fn = sliceBetween(editor, anchor, anchor.startsWith('const addTextOnlyPage') ? 'const addBlankPage' : 'const removePage');
+      expect(fn).toContain('Math.min(layoutPageIndex + 1, pages.length)');
+      expect(fn).toContain('insertAt(pages, at, page)');
+      expect(fn).toContain('setLayoutPageIndex(at)');
+    }
+  });
+});
+
 describe('影集排版：照片可以调大小', () => {
   it('选中的照片带一个可拖拽的缩放把手', () => {
     expect(editor).toContain('className="layout-resize"');

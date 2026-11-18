@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { moveItem, parsePosition } from '../../src/shared/order.ts';
+import { insertAt, moveItem, parsePosition } from '../../src/shared/order.ts';
 
 describe('影集排序', () => {
   it('moveItem 把照片移到目标位置，其余顺序保持不变', () => {
@@ -14,6 +14,16 @@ describe('影集排序', () => {
     expect(moveItem(ids, 1, 1)).toBe(ids);
     expect(moveItem(ids, -1, 0)).toBe(ids);
     expect(moveItem(ids, 0, 3)).toBe(ids);
+  });
+
+  it('insertAt 把新页插到指定位置，首尾越界时自动夹取', () => {
+    const pages = ['p1', 'p2', 'p3'];
+    expect(insertAt(pages, 1, 'new')).toEqual(['p1', 'new', 'p2', 'p3']);
+    expect(insertAt(pages, 3, 'new')).toEqual(['p1', 'p2', 'p3', 'new']);
+    expect(insertAt(pages, 0, 'new')).toEqual(['new', 'p1', 'p2', 'p3']);
+    expect(insertAt(pages, 99, 'new')).toEqual(['p1', 'p2', 'p3', 'new']);
+    expect(insertAt(pages, -3, 'new')).toEqual(['new', 'p1', 'p2', 'p3']);
+    expect(pages).toEqual(['p1', 'p2', 'p3']);
   });
 
   it('parsePosition 接受用户输入的位置并夹在有效范围内', () => {

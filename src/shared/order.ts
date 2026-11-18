@@ -7,6 +7,12 @@ export function moveItem<T>(items: T[], from: number, to: number): T[] {
   return next;
 }
 
+/** 把 item 插到 index 位置（从 0 开始），越界时夹到首尾；不修改原数组。 */
+export function insertAt<T>(items: T[], index: number, item: T): T[] {
+  const at = Math.min(Math.max(index, 0), items.length);
+  return [...items.slice(0, at), item, ...items.slice(at)];
+}
+
 /** 把用户输入的位置（从 1 开始）夹在 1..length 之间；非法输入返回 null。 */
 export function parsePosition(raw: string, length: number): number | null {
   const value = Number.parseInt(raw.trim(), 10);
