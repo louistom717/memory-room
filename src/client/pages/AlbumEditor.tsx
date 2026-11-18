@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError, thumbUrl } from '../api.ts';
 import { useApp } from '../state.ts';
 import { STYLE_PRESETS } from '../../shared/albumLayout.ts';
+import { moveItem, parsePosition } from '../../shared/order.ts';
 import type { AlbumStyle, AlbumTypography, BodyPosition, BodySize, Photo, TitleFont } from '../../shared/types.ts';
 import '../styles/albums.css';
 
@@ -28,6 +29,7 @@ export default function AlbumEditor() {
   const [coverId, setCoverId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [knownPhotos, setKnownPhotos] = useState<Record<string, Photo>>({});
+  const [posEdit, setPosEdit] = useState<{ id: string; value: string } | null>(null);
   const dragIndex = useRef<number | null>(null);
 
   useEffect(() => {
@@ -82,13 +84,14 @@ export default function AlbumEditor() {
   };
 
   const move = (from: number, to: number) => {
-    if (to < 0 || to >= ids.length || from === to) return;
-    setIds((prev) => {
-      const next = [...prev];
-      const [item] = next.splice(from, 1);
-      next.splice(to, 0, item);
-      return next;
-    });
+    setIds((prev) => moveItem(prev, from, to));
+  };
+
+  const applyPosition = (photoId: string, raw: string) => {
+    const from = ids.indexOf(photoId);
+    const target = parsePosition(raw, ids.length);
+    if (from !== -1 && target !== null) move(from, target - 1);
+    setPosEdit(null);
   };
 
   const sortByTakenAt = () => {
@@ -218,13 +221,13 @@ export default function AlbumEditor() {
                   按拍摄时间排序
                 </button>
               </div>
-              <p className="muted small">拖动缩略图调整阅读顺序，排在最前的会先出现。</p>
-              <div className="order-list">
+              <p className="muted small">拖动照片调整阅读顺序；单击照片可直接输入它要排在第几位。</p>
+              <div className="order-grid">
                 {orderedPhotos.map((photo, index) => (
                   <div
                     key={photo.id}
-                    className="order-item"
-                    draggable
+                    className={`order-thumb ${posEdit?.id === photo.id ? 'editing' : ''}`}
+                    draggable={posEdit?.id !== photo.id}
                     onDragStart={() => {
                       dragIndex.current = index;
                     }}
@@ -233,25 +236,33 @@ export default function AlbumEditor() {
                       if (dragIndex.current !== null) move(dragIndex.current, index);
                       dragIndex.current = null;
                     }}
+                    onClick={() => {
+                      if (posEdit) return;
+                      setPosEdit({ id: photo.id, value: String(index + 1) });
+                    }}
+                    title="拖动排序，或单击输入位置"
                   >
-                    <span className="order-index">{String(index + 1).padStart(2, '0')}</span>
                     <img src={thumbUrl(photo, '240')} alt={photo.originalName} />
-                    <div className="order-meta">
-                      <p>{photo.originalName}</p>
-                      <span className="muted small">{photo.takenAt.slice(0, 10)}</span>
-                    </div>
-                    <div className="order-move">
-                      <button className="btn text small" onClick={() => move(index, index - 1)} disabled={index === 0}>
-                        ↑
-                      </button>
-                      <button
-                        className="btn text small"
-                        onClick={() => move(index, index + 1)}
-                        disabled={index === orderedPhotos.length - 1}
-                      >
-                        ↓
-                      </button>
-                    </div>
+                    {posEdit?.id === photo.id ? (
+                      <input
+                        className="order-pos-input"
+                        type="number"
+                        min={1}
+                        max={orderedPhotos.length}
+                        value={posEdit.value}
+                        autoFocus
+                        aria-label="输入新的位置"
+                        onClick={(e) => e.stopPropagation()}
+                        onChange={(e) => setPosEdit({ id: photo.id, value: e.target.value })}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') e.currentTarget.blur();
+                          if (e.key === 'Escape') setPosEdit(null);
+                        }}
+                        onBlur={() => applyPosition(photo.id, posEdit.value)}
+                      />
+                    ) : (
+                      <span className="order-badge">{index + 1}</span>
+                    )}
                   </div>
                 ))}
               </div>
