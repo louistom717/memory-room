@@ -376,7 +376,7 @@
 .style-preview img {
   width: 86%;
   height: 68%;
-  object-fit: cover;
+  object-fit: contain;
   box-shadow: 0 12px 24px -14px rgba(0, 0, 0, 0.5);
 }
 
@@ -466,7 +466,7 @@
 .typo-preview img {
   width: 100%;
   height: 55%;
-  object-fit: cover;
+  object-fit: contain;
 }
 
 .typo-caption {
@@ -517,7 +517,7 @@
 .cover-preview img {
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
 }
 
 .cover-preview::after {
@@ -735,7 +735,7 @@
 .reader-photo img {
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
   display: block;
   transition: filter 260ms var(--ease);
 }

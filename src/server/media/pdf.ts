@@ -11,6 +11,7 @@ import {
   type PagePreset,
 } from '../../shared/albumLayout.ts';
 import type { Album, Note, Photo } from '../../shared/types.ts';
+import { containRect } from '../../shared/fit.ts';
 import { StoreError } from '../store/store.ts';
 
 const MM = 2.834645669;
@@ -156,14 +157,16 @@ export async function renderAlbumPdf(input: RenderInput): Promise<Uint8Array> {
       const boxY = H - (block.y + block.h) * H;
       const boxW = block.w * W;
       const boxH = block.h * H;
-      const scale = Math.min(boxW / image.width, boxH / image.height);
-      const drawW = image.width * scale;
-      const drawH = image.height * scale;
+      // 等比缩放完整放入版心：不裁切任何边缘，照片保持导入时的比例。
+      const placed = containRect(
+        { width: image.width, height: image.height },
+        { width: boxW, height: boxH },
+      );
       page.drawImage(image, {
-        x: boxX + (boxW - drawW) / 2,
-        y: boxY + (boxH - drawH) / 2,
-        width: drawW,
-        height: drawH,
+        x: boxX + placed.x,
+        y: boxY + placed.y,
+        width: placed.width,
+        height: placed.height,
       });
     }
 
