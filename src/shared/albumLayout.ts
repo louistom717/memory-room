@@ -174,6 +174,20 @@ export function fitPhotoBox(box: LayoutBox, aspect: number): LayoutBox {
 }
 
 /**
+ * 收框时保留贴边锚点：原本贴着上/左/右/下的照片，收紧后仍贴在同一边；
+ * 只有悬在页面中间的照片才居中收缩。用于渲染时统一照片块与画面边界。
+ */
+export function fitPhotoBoxAnchored(box: LayoutBox, aspect: number): LayoutBox {
+  const fitted = fitPhotoBox(box, aspect);
+  const edge = 1e-6;
+  if (Math.abs(box.x) < edge) fitted.x = 0;
+  else if (Math.abs(box.x + box.w - 1) < edge) fitted.x = 1 - fitted.w;
+  if (Math.abs(box.y) < edge) fitted.y = 0;
+  else if (Math.abs(box.y + box.h - 1) < edge) fitted.y = 1 - fitted.h;
+  return fitted;
+}
+
+/**
  * 以左上角为锚点等比缩放照片框：宽高比固定为照片比例，不超出页面，也不小于 min。
  * deltaW / deltaH 为拖拽产生的宽度、高度变化量（页面归一化坐标）。
  */
@@ -324,13 +338,23 @@ export function buildAlbumPages(params: {
   const noteText = noteTextByPhoto(notes);
   const pages: AlbumPage[] = [];
 
+  /**
+   * 让照片块等于照片画面本身：照片四边都能贴到页边，
+   * 也不会因为 object-fit 留白出现点不到的“隐形外扩边界”。
+   */
+  const fitBlock = (block: AlbumBlock): AlbumBlock => {
+    const photo = byId.get(block.photoId);
+    if (!photo || photo.width <= 0 || photo.height <= 0) return block;
+    return { ...block, ...fitPhotoBoxAnchored(block, photo.width / photo.height) };
+  };
+
   if (album.layout && album.layout.length > 0) {
     return album.layout.map((layoutPage, index) => {
       const blocks: AlbumBlock[] = [];
       const textBlocks: AlbumTextBlock[] = [];
       for (const el of layoutPage.elements) {
         if (el.kind === 'photo' && el.photoId && byId.has(el.photoId)) {
-          blocks.push({ photoId: el.photoId, x: el.x, y: el.y, w: el.w, h: el.h });
+          blocks.push(fitBlock({ photoId: el.photoId, x: el.x, y: el.y, w: el.w, h: el.h }));
         } else if (el.kind === 'text' && el.text?.trim()) {
           textBlocks.push({
             id: el.id,
@@ -361,7 +385,7 @@ export function buildAlbumPages(params: {
     pageNumber: 1,
     title: album.title,
     blocks: coverPhoto
-      ? [{ photoId: coverPhoto.id, x: 0.08, y: 0.12, w: 0.84, h: 0.66 }]
+      ? [fitBlock({ photoId: coverPhoto.id, x: 0.08, y: 0.12, w: 0.84, h: 0.66 })]
       : [],
     captionY: 0.86,
   });
@@ -377,23 +401,25 @@ export function buildAlbumPages(params: {
 
     if (slice.length === 2 && album.stylePreset === 'diary') {
       blocks = [
-        { photoId: slice[0], x: 0.06, y: 0.07, w: 0.56, h: 0.4 },
-        { photoId: slice[1], x: 0.34, y: 0.5, w: 0.6, h: 0.4 },
+        fitBlock({ photoId: slice[0], x: 0.06, y: 0.07, w: 0.56, h: 0.4 }),
+        fitBlock({ photoId: slice[1], x: 0.34, y: 0.5, w: 0.6, h: 0.4 }),
       ];
       captionY = 0.9;
     } else if (slice.length === 1) {
       const l = singleLayout(album.stylePreset);
-      blocks = [{ photoId: slice[0], x: l.x, y: l.y, w: l.w, h: l.h }];
+      blocks = [fitBlock({ photoId: slice[0], x: l.x, y: l.y, w: l.w, h: l.h })];
       captionY = l.captionY;
     } else {
       const l = singleLayout(album.stylePreset);
-      blocks = slice.map((id, idx) => ({
-        photoId: id,
-        x: idx === 0 ? l.x : l.x + 0.46,
-        y: l.y,
-        w: l.w / 2 - 0.01,
-        h: l.h,
-      }));
+      blocks = slice.map((id, idx) =>
+        fitBlock({
+          photoId: id,
+          x: idx === 0 ? l.x : l.x + 0.46,
+          y: l.y,
+          w: l.w / 2 - 0.01,
+          h: l.h,
+        }),
+      );
       captionY = l.captionY;
     }
 
