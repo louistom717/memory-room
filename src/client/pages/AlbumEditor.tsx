@@ -42,7 +42,6 @@ export default function AlbumEditor() {
   const [layoutPages, setLayoutPages] = useState<AlbumLayoutPage[] | null>(null);
   const [layoutPageIndex, setLayoutPageIndex] = useState(0);
   const [selectedElementId, setSelectedElementId] = useState<string | null>(null);
-  const [addPhotoId, setAddPhotoId] = useState('');
   const dragRef = useRef<{
     id: string;
     startX: number;
@@ -202,7 +201,6 @@ export default function AlbumEditor() {
         : prev,
     );
     setSelectedElementId(element.id);
-    setAddPhotoId('');
   };
 
   const addTextToPage = () => {
@@ -645,21 +643,23 @@ export default function AlbumEditor() {
                     </div>
                     <div className="field">
                       <span>往本页加照片</span>
-                      <select className="input" value={addPhotoId} onChange={(e) => setAddPhotoId(e.target.value)}>
-                        <option value="">选择照片…</option>
-                        {orderedPhotos.map((photo) => (
-                          <option key={photo.id} value={photo.id}>
-                            {photo.originalName}
-                          </option>
-                        ))}
-                      </select>
-                      <button
-                        className="btn ghost small"
-                        disabled={!addPhotoId}
-                        onClick={() => addPhotoToPage(addPhotoId)}
-                      >
-                        添加到本页
-                      </button>
+                      {orderedPhotos.length === 0 ? (
+                        <p className="muted small">还没有照片，先回到第 1 步挑几张。</p>
+                      ) : (
+                        <div className="layout-photo-picker">
+                          {orderedPhotos.map((photo) => (
+                            <button
+                              key={photo.id}
+                              className="layout-photo-option"
+                              title={`${photo.originalName} · 点击加到本页`}
+                              aria-label={`把 ${photo.originalName} 加到本页`}
+                              onClick={() => addPhotoToPage(photo.id)}
+                            >
+                              <img src={thumbUrl(photo, '240')} alt={photo.originalName} />
+                            </button>
+                          ))}
+                        </div>
+                      )}
                     </div>
                     <button className="btn ghost small" onClick={addTextToPage}>
                       ＋ 文字
