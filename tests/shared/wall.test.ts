@@ -10,6 +10,7 @@ import {
   WALL_MIN_SCALE,
   WALL_MIN_SHAPE,
   WALL_MIN_ZOOM,
+  WALL_PAN_START_PX,
   clampTilt,
   clampWallPoint,
   clampWallScale,
@@ -19,6 +20,7 @@ import {
   nextWallPlacement,
   normalizePaperColor,
   normalizeWallpaper,
+  panWallView,
   patchWallNote,
   resizeWallShape,
   upsertWallNote,
@@ -164,5 +166,14 @@ describe('随心贴墙面数学与纸色', () => {
     expect(back.panY).toBeCloseTo(0, 6);
 
     expect(zoomWallView(start, 99, 0, 0).zoom).toBe(WALL_MAX_ZOOM);
+  });
+
+  it('拖动背景墙：平移量跟随指针位移，缩放不变，起拖阈值足够小', () => {
+    expect(WALL_PAN_START_PX).toBeLessThanOrEqual(4);
+    const start = { zoom: 1.5, panX: 10, panY: -4 };
+    expect(panWallView(start, 30, 20)).toEqual({ zoom: 1.5, panX: 40, panY: 16 });
+    expect(panWallView(start, 0.333, -0.337)).toEqual({ zoom: 1.5, panX: 10.33, panY: -4.34 });
+    // 异常位移不会把墙面平移成 NaN
+    expect(panWallView(start, Number.NaN, 5)).toEqual({ zoom: 1.5, panX: 10, panY: 1 });
   });
 });

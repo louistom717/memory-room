@@ -37,10 +37,11 @@ export const WALL_POLAROID_BASE = 158;
 export const WALL_MIN_SHAPE = 0.5;
 export const WALL_MAX_SHAPE = 2.4;
 
-/** 背景墙缩放范围 20%～300%，与长按判定时长（毫秒） */
+/** 背景墙缩放范围 20%～300% */
 export const WALL_MIN_ZOOM = 0.2;
 export const WALL_MAX_ZOOM = 3;
-export const WALL_PAN_HOLD_MS = 260;
+/** 墙面平移的起拖阈值（像素）：移动超过它立刻开始平移，不用长按等待 */
+export const WALL_PAN_START_PX = 4;
 
 export function normalizeWallpaper(value: unknown): WallpaperKey {
   return WALLPAPER_KEYS.includes(value as WallpaperKey) ? (value as WallpaperKey) : 'cork';
@@ -102,6 +103,17 @@ export function zoomWallView(view: WallView, nextZoom: number, focusX: number, f
     zoom,
     panX: Math.round((focusX - (focusX - view.panX) * ratio) * 100) / 100,
     panY: Math.round((focusY - (focusY - view.panY) * ratio) * 100) / 100,
+  };
+}
+
+/** 拖动背景墙：按指针位移更新平移量，缩放保持不变。 */
+export function panWallView(view: WallView, dx: number, dy: number): WallView {
+  const moveX = Number.isFinite(dx) ? dx : 0;
+  const moveY = Number.isFinite(dy) ? dy : 0;
+  return {
+    zoom: view.zoom,
+    panX: Math.round((view.panX + moveX) * 100) / 100,
+    panY: Math.round((view.panY + moveY) * 100) / 100,
   };
 }
 

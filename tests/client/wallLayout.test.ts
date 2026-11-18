@@ -30,3 +30,12 @@ describe('随心贴背景板没有隐形边界', () => {
     expect(wallPage).not.toMatch(/Math\.min\(1, Math\.max\(0, Math\.round\(\(origin[XY] \+ d[xy]\)/);
   });
 });
+
+describe('随心贴拖拽背景板更灵敏', () => {
+  it('不再等待长按计时器，移动超过阈值立即平移并合并到动画帧', () => {
+    expect(wallPage).not.toMatch(/WALL_PAN_HOLD_MS/);
+    expect(wallPage).toMatch(/WALL_PAN_START_PX/);
+    expect(wallPage).toMatch(/requestAnimationFrame/);
+    expect(wallPage).toMatch(/setView\(panWallView\(origin, latest\.dx, latest\.dy\)\)/);
+  });
+});

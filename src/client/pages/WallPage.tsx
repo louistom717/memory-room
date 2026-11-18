@@ -12,7 +12,7 @@ import {
   WALL_MAX_SCALE,
   WALL_MIN_SCALE,
   WALL_NOTE_BASE,
-  WALL_PAN_HOLD_MS,
+  WALL_PAN_START_PX,
   WALL_POLAROID_BASE,
   clampTilt,
   clampWallPoint,
@@ -20,6 +20,7 @@ import {
   inkForPaper,
   nextWallPlacement,
   normalizeWallpaper,
+  panWallView,
   patchWallNote,
   resizeWallShape,
   upsertWallNote,
@@ -58,6 +59,8 @@ export default function WallPage() {
 
   const wallRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<WallView>(view);
+  // 刚拖动过背景墙时，随后的 click 不再当成“点空白取消选中”
+  const pannedRef = useRef(false);
   const noteEditorRef = useRef<HTMLTextAreaElement>(null);
   const itemsRef = useRef<WallItem[]>([]);
   const pendingRef = useRef<{ items: WallItem[]; wallpaper: string } | null>(null);
@@ -359,7 +362,7 @@ export default function WallPage() {
     window.addEventListener('pointerup', onUp);
   };
 
-  // 长按墙面空白处后拖动，整面墙平移，便签跟着一起走。
+  // 在墙面空白处按住拖动即平移整面墙；移动超过阈值立刻响应，不再等长按。
   const beginCanvasPan = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (event.button !== 0) return;
     if (event.target !== event.currentTarget) return;
@@ -367,29 +370,40 @@ export default function WallPage() {
     const startY = event.clientY;
     const origin = { ...viewRef.current };
     let dragging = false;
-    const holdTimer = window.setTimeout(() => {
-      dragging = true;
-      setPanning(true);
-    }, WALL_PAN_HOLD_MS);
+    let frame = 0;
+    let latest = { dx: 0, dy: 0 };
+
+    // 平移量合并到一帧里更新，指针事件再密也只渲染一次
+    const paint = () => {
+      frame = 0;
+      setView(panWallView(origin, latest.dx, latest.dy));
+    };
 
     const finish = () => {
-      window.clearTimeout(holdTimer);
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', finish);
       window.removeEventListener('pointercancel', finish);
-      if (dragging) setPanning(false);
+      if (frame) {
+        window.cancelAnimationFrame(frame);
+        frame = 0;
+        paint();
+      }
+      if (dragging) {
+        setPanning(false);
+        pannedRef.current = true;
+      }
     };
 
     const onMove = (moveEvent: PointerEvent) => {
+      const dx = moveEvent.clientX - startX;
+      const dy = moveEvent.clientY - startY;
       if (!dragging) {
-        if (Math.hypot(moveEvent.clientX - startX, moveEvent.clientY - startY) > 6) finish();
-        return;
+        if (Math.hypot(dx, dy) < WALL_PAN_START_PX) return;
+        dragging = true;
+        setPanning(true);
       }
-      setView({
-        zoom: origin.zoom,
-        panX: Math.round((origin.panX + moveEvent.clientX - startX) * 100) / 100,
-        panY: Math.round((origin.panY + moveEvent.clientY - startY) * 100) / 100,
-      });
+      latest = { dx, dy };
+      if (!frame) frame = window.requestAnimationFrame(paint);
     };
 
     window.addEventListener('pointermove', onMove);
@@ -541,6 +555,10 @@ export default function WallPage() {
             ref={wallRef}
             onPointerDown={beginCanvasPan}
             onClick={(event) => {
+              if (pannedRef.current) {
+                pannedRef.current = false;
+                return;
+              }
               if (event.target === event.currentTarget) setSelectedId(null);
             }}
           >
@@ -758,7 +776,7 @@ export default function WallPage() {
                   点墙上的便签或拍立得可以改字、换纸色、缩放、倾斜、调层级；拖动就能换位置。
                 </p>
                 <p className="wall-hint">
-                  拖动便签右下角的小把手可以改纸张形状；滚轮缩放墙面，长按空白处拖动整面墙。
+                  拖动便签右下角的小把手可以改纸张形状；滚轮缩放墙面，在空白处按住拖动就能平移整面墙。
                 </p>
                 <p className="wall-hint">换墙纸不会挪动已经贴好的东西。</p>
                 <div className="wall-stat">
