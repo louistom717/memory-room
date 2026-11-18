@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { geoMercator, geoPath, type GeoPath, type GeoProjection } from 'd3-geo';
+import { geoMercator, geoPath, type GeoContext, type GeoPermissibleObjects, type GeoProjection } from 'd3-geo';
 import { feature } from 'topojson-client';
 import type { Feature, FeatureCollection, Geometry } from 'geojson';
 import type { GeometryCollection, Topology } from 'topojson-specification';
@@ -24,7 +24,33 @@ interface HitTarget {
   location: Location | null;
 }
 
+interface GeoCache {
+  key: string;
+  projection: GeoProjection;
+  /** 底图轮廓，按尺寸/模式缓存，拖动与缩放时不再重新投影所有多边形 */
+  basePath: Path2D;
+  /** 雾层裁剪用的陆地图层 */
+  clipPath: Path2D;
+  /** 中国分省界线与右下角小图共用的轮廓 */
+  chinaPath: Path2D;
+}
+
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
+
+/** 把地理数据投影成 Path2D；Path2D 没有 beginPath，用一层轻量适配满足 d3 的接口。 */
+function projectPath(projection: GeoProjection, object: GeoPermissibleObjects): Path2D {
+  const path = new Path2D();
+  const context = {
+    beginPath: () => undefined,
+    moveTo: (x: number, y: number) => path.moveTo(x, y),
+    lineTo: (x: number, y: number) => path.lineTo(x, y),
+    arc: (x: number, y: number, radius: number, startAngle: number, endAngle: number, anticlockwise?: boolean) =>
+      path.arc(x, y, radius, startAngle, endAngle, anticlockwise),
+    closePath: () => path.closePath(),
+  } satisfies GeoContext;
+  geoPath(projection, context)(object);
+  return path;
+}
 
 function countryMatches(city: CityRecord, mode: 'world' | 'china'): boolean {
   return mode === 'world' || city.country === '中国';
@@ -70,7 +96,7 @@ export default function FootprintPage() {
   const fogRef = useRef<HTMLCanvasElement | null>(null);
   const sizeRef = useRef({ w: 0, h: 0, dpr: 1 });
   const viewRef = useRef({ scale: 1, x: 0, y: 0 });
-  const geoCacheRef = useRef<{ key: string; projection: GeoProjection; path: GeoPath } | null>(null);
+  const geoCacheRef = useRef<GeoCache | null>(null);
   const assetsRef = useRef<GeoAssets | null>(null);
   const citiesRef = useRef<CityRecord[]>([]);
   const locationsRef = useRef<Location[]>([]);
@@ -79,6 +105,7 @@ export default function FootprintPage() {
     null,
   );
   const drawRef = useRef<() => void>(() => undefined);
+  const frameRef = useRef<number | null>(null);
 
   assetsRef.current = assets;
   citiesRef.current = cities;
@@ -166,9 +193,15 @@ export default function FootprintPage() {
     const cacheKey = `${mode}-${w.toFixed(1)}x${h.toFixed(1)}`;
     if (!geoCacheRef.current || geoCacheRef.current.key !== cacheKey) {
       const projection = mode === 'world' ? createWorldProjection(w, h) : createChinaProjection(w, h);
-      geoCacheRef.current = { key: cacheKey, projection, path: geoPath(projection, ctx) };
+      geoCacheRef.current = {
+        key: cacheKey,
+        projection,
+        basePath: projectPath(projection, mode === 'world' ? currentAssets.countries : currentAssets.china),
+        clipPath: projectPath(projection, mode === 'world' ? currentAssets.land : currentAssets.china),
+        chinaPath: projectPath(projection, currentAssets.china),
+      };
     }
-    const { projection, path } = geoCacheRef.current;
+    const { projection, basePath, clipPath, chinaPath } = geoCacheRef.current;
     const view = viewRef.current;
     const lit = locationsRef.current.filter(
       (l) => l.lit && Number.isFinite(l.lng) && Number.isFinite(l.lat),
@@ -184,13 +217,11 @@ export default function FootprintPage() {
     ctx.save();
     ctx.translate(view.x, view.y);
     ctx.scale(view.scale, view.scale);
-    ctx.beginPath();
-    path(mode === 'world' ? currentAssets.countries : currentAssets.china);
     ctx.fillStyle = '#dcd9d0';
-    ctx.fill();
+    ctx.fill(basePath);
     ctx.strokeStyle = 'rgba(84, 82, 74, 0.4)';
     ctx.lineWidth = 0.55 / view.scale;
-    ctx.stroke();
+    ctx.stroke(basePath);
     ctx.restore();
 
     const fog = fogRef.current;
@@ -201,9 +232,7 @@ export default function FootprintPage() {
       fctx.save();
       fctx.translate(view.x, view.y);
       fctx.scale(view.scale, view.scale);
-      fctx.beginPath();
-      geoPath(projection, fctx)(mode === 'world' ? currentAssets.land : currentAssets.china);
-      fctx.clip();
+      fctx.clip(clipPath);
       fctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       fctx.fillStyle = mode === 'world' ? 'rgba(233, 231, 224, 0.93)' : 'rgba(230, 228, 221, 0.84)';
       fctx.fillRect(0, 0, w, h);
@@ -235,12 +264,10 @@ export default function FootprintPage() {
       ctx.save();
       ctx.translate(view.x, view.y);
       ctx.scale(view.scale, view.scale);
-      ctx.beginPath();
-      path(currentAssets.china);
       ctx.strokeStyle = province.color;
       ctx.lineWidth = province.lineWidth / view.scale;
       ctx.lineJoin = 'round';
-      ctx.stroke();
+      ctx.stroke(chinaPath);
       ctx.restore();
     }
 
@@ -391,6 +418,15 @@ export default function FootprintPage() {
     }
   }, [mode]);
 
+  // 拖动、缩放、悬停都合并到一帧里绘制，指针事件再密也只重绘一次
+  const scheduleDraw = useCallback(() => {
+    if (frameRef.current !== null) return;
+    frameRef.current = window.requestAnimationFrame(() => {
+      frameRef.current = null;
+      drawRef.current();
+    });
+  }, []);
+
   useEffect(() => {
     drawRef.current = draw;
     draw();
@@ -441,11 +477,18 @@ export default function FootprintPage() {
         x: mx - (mx - view.x) * ratio,
         y: my - (my - view.y) * ratio,
       };
-      drawRef.current();
+      scheduleDraw();
     };
     canvas.addEventListener('wheel', onWheel, { passive: false });
     return () => canvas.removeEventListener('wheel', onWheel);
-  }, [mode]);
+  }, [mode, scheduleDraw]);
+
+  useEffect(
+    () => () => {
+      if (frameRef.current !== null) window.cancelAnimationFrame(frameRef.current);
+    },
+    [],
+  );
 
   const refresh = () =>
     Promise.all([
@@ -600,7 +643,7 @@ export default function FootprintPage() {
       if (Math.abs(dx) + Math.abs(dy) > 4) drag.moved = true;
       if (drag.moved) {
         viewRef.current = { ...viewRef.current, x: drag.originX + dx, y: drag.originY + dy };
-        drawRef.current();
+        scheduleDraw();
       }
       return;
     }
@@ -608,10 +651,10 @@ export default function FootprintPage() {
     const previous = hoverRef.current;
     if (hit) {
       hoverRef.current = { target: hit, x: event.clientX - rect.left, y: event.clientY - rect.top };
-      if (!previous || previous.target.city.code !== hit.city.code) drawRef.current();
+      if (!previous || previous.target.city.code !== hit.city.code) scheduleDraw();
     } else if (previous) {
       hoverRef.current = null;
-      drawRef.current();
+      scheduleDraw();
     }
   };
 
@@ -628,7 +671,7 @@ export default function FootprintPage() {
     dragRef.current = null;
     if (hoverRef.current) {
       hoverRef.current = null;
-      drawRef.current();
+      scheduleDraw();
     }
   };
 
@@ -707,7 +750,7 @@ export default function FootprintPage() {
               const next = clamp(view.scale * 1.25, 0.9, mode === 'world' ? 9 : 7);
               const ratio = next / view.scale;
               viewRef.current = { scale: next, x: cx - (cx - view.x) * ratio, y: cy - (cy - view.y) * ratio };
-              drawRef.current();
+              scheduleDraw();
             }}
           >
             ＋
@@ -721,7 +764,7 @@ export default function FootprintPage() {
               const next = clamp(view.scale / 1.25, 0.9, 9);
               const ratio = next / view.scale;
               viewRef.current = { scale: next, x: cx - (cx - view.x) * ratio, y: cy - (cy - view.y) * ratio };
-              drawRef.current();
+              scheduleDraw();
             }}
           >
             －
@@ -730,7 +773,7 @@ export default function FootprintPage() {
             aria-label="回到全图"
             onClick={() => {
               viewRef.current = { scale: 1, x: 0, y: 0 };
-              drawRef.current();
+              scheduleDraw();
             }}
           >
             ⟲

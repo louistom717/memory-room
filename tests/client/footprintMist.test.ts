@@ -10,7 +10,7 @@ describe('中国地图省界画在雾层之上', () => {
     const provinceAt = source.indexOf('chinaProvinceStroke(view.scale)');
     expect(fogAt).toBeGreaterThan(-1);
     expect(provinceAt).toBeGreaterThan(fogAt);
-    expect(source.slice(provinceAt, provinceAt + 260)).toMatch(/currentAssets\.china/);
+    expect(source.slice(provinceAt, provinceAt + 360)).toMatch(/ctx\.stroke\(chinaPath\)/);
   });
 
   it('中国模式的雾比世界模式更透，薄雾下仍能看见陆地轮廓', () => {
@@ -41,6 +41,24 @@ describe('点亮城市更醒目且没有扩散效果', () => {
     expect(source).not.toMatch(/pulseRef/);
     expect(source).not.toMatch(/波纹/);
     expect(source).not.toMatch(/easeOut/);
-    expect(source).not.toMatch(/requestAnimationFrame/);
+    expect(source).not.toMatch(/const pulse =/);
+  });
+});
+
+describe('足迹地图渲染性能', () => {
+  it('投影轮廓缓存成 Path2D，拖动缩放时不再重复投影所有多边形', () => {
+    expect(source).toMatch(/function projectPath\(/);
+    expect(source).toMatch(/basePath: projectPath\(/);
+    expect(source).toMatch(/ctx\.fill\(basePath\)/);
+    expect(source).toMatch(/fctx\.clip\(clipPath\)/);
+    expect(source).not.toMatch(/geoPath\(projection, fctx\)/);
+    expect(source).not.toMatch(/ctx\.beginPath\(\);\s*path\(/);
+  });
+
+  it('拖动、缩放与悬停的重绘合并到动画帧', () => {
+    expect(source).toMatch(/const scheduleDraw = useCallback/);
+    expect(source).toMatch(/requestAnimationFrame/);
+    expect(source).toMatch(/x: drag\.originX \+ dx[\s\S]{0,160}scheduleDraw\(\)/);
+    expect(source).toMatch(/scheduleDraw\(\);\s*\};\s*canvas\.addEventListener\('wheel'/);
   });
 });
