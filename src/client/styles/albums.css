@@ -474,6 +474,20 @@
   display: block;
 }
 
+.layout-resize {
+  position: absolute;
+  right: 3px;
+  bottom: 3px;
+  width: 12px;
+  height: 12px;
+  border: 1px solid #fff;
+  background: var(--accent);
+  border-radius: 2px;
+  cursor: nwse-resize;
+  touch-action: none;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+}
+
 .layout-text {
   display: block;
   width: 100%;

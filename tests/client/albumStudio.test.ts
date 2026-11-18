@@ -57,3 +57,19 @@ describe('影集排版：照片边界就是画面边界', () => {
     expect(body).not.toMatch(/outline-offset:\s*1px/);
   });
 });
+
+describe('影集排版：照片可以调大小', () => {
+  it('选中的照片带一个可拖拽的缩放把手', () => {
+    expect(editor).toContain('className="layout-resize"');
+    expect(editor).toContain('onPointerDown={(event) => startResize(event, element)}');
+    expect(editor).toContain('onPointerMove={(event) => onResizeMove(event, element)}');
+    expect(editor).toContain('scalePhotoBox(resize.box, resize.aspect, deltaW, deltaH)');
+  });
+
+  it('把手有明确的缩放光标和尺寸，不抢拖拽事件', () => {
+    const body = rule('.layout-resize');
+    expect(body).toMatch(/cursor:\s*nwse-resize/);
+    expect(body).toMatch(/position:\s*absolute/);
+    expect(body).toMatch(/touch-action:\s*none/);
+  });
+});

@@ -7,6 +7,7 @@ import {
   fitPhotoBox,
   normalizeAlbumLayout,
   noteTextByPhoto,
+  scalePhotoBox,
 } from '../../src/shared/albumLayout.ts';
 import type { Album, AlbumLayoutPage, Note, Photo } from '../../src/shared/types.ts';
 
@@ -222,5 +223,30 @@ describe('影集自由排版', () => {
 
     // 非法比例不动原框，避免图片信息缺失时把元素缩成 0
     expect(fitPhotoBox({ x: 0.1, y: 0.2, w: 0.3, h: 0.4 }, 0)).toEqual({ x: 0.1, y: 0.2, w: 0.3, h: 0.4 });
+  });
+
+  it('scalePhotoBox 等比调整照片大小，并受页面边界和最小尺寸约束', () => {
+    const base = { x: 0.2, y: 0.2, w: 0.4, h: 0.2 };
+    const bigger = scalePhotoBox(base, 2, 0.1, 0);
+    expect(bigger.x).toBeCloseTo(0.2, 6);
+    expect(bigger.y).toBeCloseTo(0.2, 6);
+    expect(bigger.w).toBeCloseTo(0.5, 6);
+    expect(bigger.h).toBeCloseTo(0.25, 6);
+
+    const byHeight = scalePhotoBox(base, 2, 0, 0.05);
+    expect(byHeight.w).toBeCloseTo(0.5, 6);
+    expect(byHeight.h).toBeCloseTo(0.25, 6);
+
+    const smaller = scalePhotoBox(base, 2, 0, -0.05);
+    expect(smaller.w).toBeCloseTo(0.3, 6);
+    expect(smaller.h).toBeCloseTo(0.15, 6);
+
+    const edge = scalePhotoBox(base, 2, 5, 0);
+    expect(edge.w).toBeCloseTo(0.8, 6);
+    expect(edge.y! + edge.h).toBeLessThanOrEqual(1.0001);
+
+    const tiny = scalePhotoBox(base, 2, -5, 0, 0.08);
+    expect(tiny.w).toBeCloseTo(0.08, 6);
+    expect(tiny.h).toBeCloseTo(0.04, 6);
   });
 });

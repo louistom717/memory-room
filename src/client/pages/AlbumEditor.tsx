@@ -3,7 +3,13 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError, thumbUrl } from '../api.ts';
 import { useApp } from '../state.ts';
-import { STYLE_PRESETS, clampPosition, defaultLayoutFor, fitPhotoBox } from '../../shared/albumLayout.ts';
+import {
+  STYLE_PRESETS,
+  clampPosition,
+  defaultLayoutFor,
+  fitPhotoBox,
+  scalePhotoBox,
+} from '../../shared/albumLayout.ts';
 import { moveItem, parsePosition } from '../../shared/order.ts';
 import type {
   AlbumLayoutElement,
@@ -52,6 +58,15 @@ export default function AlbumEditor() {
     boxH: number;
     width: number;
     height: number;
+  } | null>(null);
+  const resizeRef = useRef<{
+    id: string;
+    startX: number;
+    startY: number;
+    box: { x: number; y: number; w: number; h: number };
+    aspect: number;
+    canvasW: number;
+    canvasH: number;
   } | null>(null);
   const dragIndex = useRef<number | null>(null);
 
@@ -192,6 +207,38 @@ export default function AlbumEditor() {
 
   const endDrag = () => {
     dragRef.current = null;
+  };
+
+  const startResize = (event: React.PointerEvent<HTMLSpanElement>, element: AlbumLayoutElement) => {
+    const photo = element.photoId ? knownPhotos[element.photoId] : undefined;
+    const canvas = (event.currentTarget.closest('.layout-canvas') as HTMLElement | null)?.getBoundingClientRect();
+    if (!photo || photo.width <= 0 || photo.height <= 0 || !canvas) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const box = boxOf(element);
+    resizeRef.current = {
+      id: element.id,
+      startX: event.clientX,
+      startY: event.clientY,
+      box: { x: box.x, y: box.y, w: box.w, h: box.h },
+      aspect: photo.width / photo.height,
+      canvasW: canvas.width,
+      canvasH: canvas.height,
+    };
+    event.currentTarget.setPointerCapture(event.pointerId);
+    setSelectedElementId(element.id);
+  };
+
+  const onResizeMove = (event: React.PointerEvent<HTMLSpanElement>, element: AlbumLayoutElement) => {
+    const resize = resizeRef.current;
+    if (!resize || resize.id !== element.id) return;
+    const deltaW = (event.clientX - resize.startX) / resize.canvasW;
+    const deltaH = (event.clientY - resize.startY) / resize.canvasH;
+    updateElement(element.id, scalePhotoBox(resize.box, resize.aspect, deltaW, deltaH));
+  };
+
+  const endResize = () => {
+    resizeRef.current = null;
   };
 
   const addPhotoToPage = (photoId: string) => {
@@ -705,7 +752,9 @@ export default function AlbumEditor() {
                             </div>
                           </>
                         ) : (
-                          <p className="muted small">拖动照片调整位置，也可以继续往这一页加照片。</p>
+                          <p className="muted small">
+                            拖动照片调整位置；点选后拖右下角的小方块可以改变大小，也可以继续往这一页加照片。
+                          </p>
                         )}
                         <button className="btn text small" onClick={() => removeElement(selectedElement.id)}>
                           删除这个元素
@@ -757,6 +806,16 @@ export default function AlbumEditor() {
                               {element.text || '（空文字）'}
                             </span>
                           )}
+                          {element.kind === 'photo' && selectedElementId === element.id ? (
+                            <span
+                              className="layout-resize"
+                              aria-label="拖动调整照片大小"
+                              onPointerDown={(event) => startResize(event, element)}
+                              onPointerMove={(event) => onResizeMove(event, element)}
+                              onPointerUp={endResize}
+                              onPointerCancel={endResize}
+                            />
+                          ) : null}
                         </div>
                         );
                       })}

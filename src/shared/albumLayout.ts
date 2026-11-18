@@ -149,6 +149,26 @@ export function fitPhotoBox(box: LayoutBox, aspect: number): LayoutBox {
   return { x: box.x + (box.w - w) / 2, y: box.y + (box.h - h) / 2, w, h };
 }
 
+/**
+ * 以左上角为锚点等比缩放照片框：宽高比固定为照片比例，不超出页面，也不小于 min。
+ * deltaW / deltaH 为拖拽产生的宽度、高度变化量（页面归一化坐标）。
+ */
+export function scalePhotoBox(
+  box: LayoutBox,
+  aspect: number,
+  deltaW: number,
+  deltaH: number,
+  min = 0.05,
+): LayoutBox {
+  if (!Number.isFinite(aspect) || aspect <= 0) return { ...box };
+  const byWidth = box.w + deltaW;
+  const byHeight = box.w + deltaH * aspect;
+  const targetW = Math.abs(deltaW) >= Math.abs(deltaH * aspect) ? byWidth : byHeight;
+  const maxW = Math.min(1 - box.x, (1 - box.y) * aspect);
+  const w = Math.min(Math.max(targetW, min), Math.max(min, maxW));
+  return { x: box.x, y: box.y, w, h: w / aspect };
+}
+
 export function clampPosition(x: number, y: number, w: number, h: number): { x: number; y: number } {
   const width = Math.min(Math.max(w, 0.02), 1);
   const height = Math.min(Math.max(h, 0.02), 1);
