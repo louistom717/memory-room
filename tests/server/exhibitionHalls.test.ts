@@ -174,6 +174,54 @@ describe('多展厅与多面展墙', () => {
     expect(reloaded.json().walls[0].items[0]).toMatchObject({ labelX: 0, labelY: 1, labelSize: 32 });
   });
 
+  it('墙面可以拖动调整顺序，也可以右键删除；最后一面墙不可删', async () => {
+    const detail = await server.app.inject({ method: 'GET', url: `/api/exhibitions/${hallId}` });
+    const [{ id: firstWallId }, secondWall] = detail.json().walls as { id: string; name: string }[];
+    expect(secondWall.id).toBe(secondWallId);
+
+    const reordered = await server.app.inject({
+      method: 'PUT',
+      url: `/api/exhibitions/${hallId}/walls/order`,
+      payload: { wallIds: [secondWallId, firstWallId] },
+    });
+    expect(reordered.statusCode, reordered.body).toBe(200);
+    expect(reordered.json().walls.map((wall: { id: string }) => wall.id)).toEqual([
+      secondWallId,
+      firstWallId,
+    ]);
+
+    const incomplete = await server.app.inject({
+      method: 'PUT',
+      url: `/api/exhibitions/${hallId}/walls/order`,
+      payload: { wallIds: [secondWallId] },
+    });
+    expect(incomplete.statusCode).toBe(400);
+
+    const deleted = await server.app.inject({
+      method: 'DELETE',
+      url: `/api/exhibitions/${hallId}/walls/${firstWallId}`,
+    });
+    expect(deleted.statusCode).toBe(200);
+    expect(deleted.json().walls.map((wall: { id: string }) => wall.id)).toEqual([secondWallId]);
+
+    const missing = await server.app.inject({
+      method: 'DELETE',
+      url: `/api/exhibitions/${hallId}/walls/nope`,
+    });
+    expect(missing.statusCode).toBe(404);
+
+    const last = await server.app.inject({
+      method: 'DELETE',
+      url: `/api/exhibitions/${hallId}/walls/${secondWallId}`,
+    });
+    expect(last.statusCode).toBe(400);
+    expect(last.json().error.message).toContain('至少保留一面墙');
+
+    const reloaded = await server.app.inject({ method: 'GET', url: `/api/exhibitions/${hallId}` });
+    expect(reloaded.json().walls).toHaveLength(1);
+    expect(reloaded.json().walls[0].id).toBe(secondWallId);
+  });
+
   it('拒绝不存在的展厅与展墙', async () => {
     expect((await server.app.inject({ method: 'GET', url: '/api/exhibitions/nope' })).statusCode).toBe(404);
     const missingWall = await server.app.inject({

@@ -699,6 +699,44 @@ export async function registerRoutes(app: FastifyInstance, ctx: RouteContext): P
     return store.state.exhibitions.find((entry) => entry.id === hallId);
   });
 
+  app.delete('/api/exhibitions/:hallId/walls/:wallId', async (req) => {
+    const { hallId, wallId } = req.params as { hallId: string; wallId: string };
+    const hall = store.state.exhibitions.find((entry) => entry.id === hallId);
+    if (!hall) throw new StoreError('HALL_NOT_FOUND', '展厅不存在', 404);
+    if (!hall.walls.some((wall) => wall.id === wallId)) {
+      throw new StoreError('WALL_NOT_FOUND', '展墙不存在', 404);
+    }
+    if (hall.walls.length <= 1) bad('至少保留一面墙');
+    await store.update(['exhibitions'], (draft) => {
+      const targetHall = draft.exhibitions.find((entry) => entry.id === hallId);
+      if (!targetHall) return;
+      targetHall.walls = targetHall.walls.filter((wall) => wall.id !== wallId);
+      targetHall.updatedAt = nowIso();
+    });
+    return store.state.exhibitions.find((entry) => entry.id === hallId);
+  });
+
+  app.put('/api/exhibitions/:hallId/walls/order', async (req) => {
+    const { hallId } = req.params as { hallId: string };
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const hall = store.state.exhibitions.find((entry) => entry.id === hallId);
+    if (!hall) throw new StoreError('HALL_NOT_FOUND', '展厅不存在', 404);
+    if (!Array.isArray(body.wallIds)) bad('wallIds 必须是数组');
+    const order = (body.wallIds as unknown[]).filter((id): id is string => typeof id === 'string');
+    const known = new Set(hall.walls.map((wall) => wall.id));
+    if (order.length !== known.size || order.some((id) => !known.has(id))) {
+      bad('墙面顺序必须包含当前展厅的每一面墙');
+    }
+    await store.update(['exhibitions'], (draft) => {
+      const targetHall = draft.exhibitions.find((entry) => entry.id === hallId);
+      if (!targetHall) return;
+      const byId = new Map(targetHall.walls.map((wall) => [wall.id, wall]));
+      targetHall.walls = order.map((id) => byId.get(id)!).filter(Boolean);
+      targetHall.updatedAt = nowIso();
+    });
+    return store.state.exhibitions.find((entry) => entry.id === hallId);
+  });
+
   app.patch('/api/exhibitions/:hallId/walls/:wallId', async (req) => {
     const { hallId, wallId } = req.params as { hallId: string; wallId: string };
     const body = (req.body ?? {}) as Record<string, unknown>;

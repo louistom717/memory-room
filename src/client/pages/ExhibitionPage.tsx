@@ -7,6 +7,7 @@ import type {
 import { Link } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError, thumbUrl } from '../api.ts';
+import { moveItem } from '../../shared/order.ts';
 import { useApp } from '../state.ts';
 import {
   FRAME_PRESETS,
@@ -124,6 +125,7 @@ export default function ExhibitionPage() {
   const [saving, setSaving] = useState(false);
   const [savedAt, setSavedAt] = useState<string | null>(null);
   const [entering, setEntering] = useState(false);
+  const [wallMenu, setWallMenu] = useState<{ x: number; y: number; wallId: string } | null>(null);
 
   const halls = hallsQuery.data ?? [];
   const hall = halls.find((entry) => entry.id === hallId) ?? null;
@@ -135,6 +137,7 @@ export default function ExhibitionPage() {
   const pendingRef = useRef<ExhibitionItem[] | null>(null);
   const targetRef = useRef<{ hallId: string; wallId: string } | null>(null);
   const saveTimer = useRef<number | null>(null);
+  const wallDragIndex = useRef<number | null>(null);
 
   useEffect(() => {
     itemsRef.current = items;
@@ -332,6 +335,49 @@ export default function ExhibitionPage() {
     }
   };
 
+  const deleteWall = async (wallId: string) => {
+    setWallMenu(null);
+    if (!hall) return;
+    const target = hall.walls.find((entry) => entry.id === wallId);
+    if (!target) return;
+    if (hall.walls.length <= 1) {
+      toast('至少保留一面墙', 'error');
+      return;
+    }
+    if (!window.confirm(`删除「${target.name}」？墙上的作品会一起移除。`)) return;
+    if (mode === 'edit') await flush();
+    try {
+      const saved = await api.deleteExhibitionWall(hall.id, wallId);
+      cacheHall(saved);
+      const activeIndex = saved.walls.findIndex((entry) => entry.id === wall?.id);
+      setWallIndex(activeIndex >= 0 ? activeIndex : Math.max(0, Math.min(safeWallIndex, saved.walls.length - 1)));
+      setSelectedId(null);
+      setSpotlightId(null);
+      toast('墙面已删除');
+    } catch (err) {
+      toast((err as ApiError).message, 'error');
+    }
+  };
+
+  const reorderWalls = async (from: number | null, to: number) => {
+    if (!hall || from === null || from === to) return;
+    const activeId = wall?.id ?? null;
+    const nextOrder = moveItem(
+      hall.walls.map((entry) => entry.id),
+      from,
+      to,
+    );
+    if (mode === 'edit') await flush();
+    try {
+      const saved = await api.reorderExhibitionWalls(hall.id, nextOrder);
+      cacheHall(saved);
+      if (activeId) setWallIndex(Math.max(0, saved.walls.findIndex((entry) => entry.id === activeId)));
+      toast('墙面顺序已更新');
+    } catch (err) {
+      toast((err as ApiError).message, 'error');
+    }
+  };
+
   const switchWall = async (index: number) => {
     if (index === safeWallIndex) return;
     if (mode === 'edit') await flush();
@@ -364,6 +410,10 @@ export default function ExhibitionPage() {
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;
+      if (wallMenu) {
+        setWallMenu(null);
+        return;
+      }
       if (spotlightId) {
         setSpotlightId(null);
         return;
@@ -377,7 +427,7 @@ export default function ExhibitionPage() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [mode, spotlightId, flush]);
+  }, [mode, spotlightId, wallMenu, flush]);
 
   const selected = items.find((item) => item.id === selectedId) ?? null;
   const selectedPhoto = selected ? photoMap.get(selected.photoId) : undefined;
@@ -667,21 +717,54 @@ export default function ExhibitionPage() {
   );
 
   const wallTabs = hall ? (
-    <div className="ex-wall-tabs">
-      {hall.walls.map((entry, index) => (
-        <button
-          key={entry.id}
-          className={`ex-wall-tab ${index === safeWallIndex ? 'is-active' : ''}`}
-          onClick={() => void switchWall(index)}
-        >
-          {entry.name}
-          <i>{entry.items.length}</i>
+    <>
+      <div className="ex-wall-tabs">
+        {hall.walls.map((entry, index) => (
+          <button
+            key={entry.id}
+            className={`ex-wall-tab ${index === safeWallIndex ? 'is-active' : ''}`}
+            draggable
+            title="拖动调整墙面顺序；右键删除"
+            onDragStart={() => {
+              wallDragIndex.current = index;
+            }}
+            onDragEnd={() => {
+              wallDragIndex.current = null;
+            }}
+            onDragOver={(event) => event.preventDefault()}
+            onDrop={() => void reorderWalls(wallDragIndex.current, index)}
+            onContextMenu={(event) => {
+              event.preventDefault();
+              setWallMenu({ x: event.clientX, y: event.clientY, wallId: entry.id });
+            }}
+            onClick={() => void switchWall(index)}
+          >
+            {entry.name}
+            <i>{entry.items.length}</i>
+          </button>
+        ))}
+        <button className="ex-wall-tab ex-wall-add" onClick={() => void addWall()}>
+          ＋ 新墙面
         </button>
-      ))}
-      <button className="ex-wall-tab ex-wall-add" onClick={() => void addWall()}>
-        ＋ 新墙面
-      </button>
-    </div>
+      </div>
+      {wallMenu ? (
+        <>
+          <div
+            className="ex-menu-backdrop"
+            onClick={() => setWallMenu(null)}
+            onContextMenu={(event) => {
+              event.preventDefault();
+              setWallMenu(null);
+            }}
+          />
+          <div className="ex-context-menu" style={{ left: wallMenu.x, top: wallMenu.y }}>
+            <button className="ex-context-item" onClick={() => void deleteWall(wallMenu.wallId)}>
+              删除这面墙
+            </button>
+          </div>
+        </>
+      ) : null}
+    </>
   ) : null;
 
   // 展厅总览：从首页进来先看各展厅入口和新建入口

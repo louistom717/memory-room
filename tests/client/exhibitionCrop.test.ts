@@ -19,6 +19,34 @@ describe('布展模式不裁切照片', () => {
   });
 });
 
+describe('展厅：墙面排序与删除', () => {
+  const page = readFileSync(new URL('../../src/client/pages/ExhibitionPage.tsx', import.meta.url), 'utf8');
+
+  it('墙面标签可拖拽排序，重排后仍停留在原来那面墙', () => {
+    expect(page).toContain('onDrop={() => void reorderWalls(wallDragIndex.current, index)}');
+    expect(page).toContain('api.reorderExhibitionWalls(hall.id, nextOrder)');
+    expect(page).toContain('saved.walls.findIndex((entry) => entry.id === activeId)');
+  });
+
+  it('右键墙面弹出删除选项，删除前有确认', () => {
+    expect(page).toContain('onContextMenu={(event) => {');
+    expect(page).toContain('setWallMenu({ x: event.clientX, y: event.clientY, wallId: entry.id })');
+    expect(page).toContain('删除这面墙');
+    expect(page).toContain('window.confirm(`删除「${target.name}」？');
+  });
+
+  it('只剩一面墙时不发删除请求', () => {
+    const fn = page.slice(page.indexOf('const deleteWall ='), page.indexOf('const reorderWalls ='));
+    expect(fn).toContain('hall.walls.length <= 1');
+    expect(fn).toContain("toast('至少保留一面墙', 'error')");
+  });
+
+  it('菜单和墙面标签有对应的交互样式', () => {
+    expect(rule('.ex-context-menu')).toMatch(/position:\s*fixed/);
+    expect(rule('.ex-wall-tab')).toMatch(/cursor:\s*grab/);
+  });
+});
+
 describe('布展模式：展签可拖拽、字号可调', () => {
   const page = readFileSync(new URL('../../src/client/pages/ExhibitionPage.tsx', import.meta.url), 'utf8');
 

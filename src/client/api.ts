@@ -200,6 +200,10 @@ export const api = {
     request<Exhibition>(`/api/exhibitions/${hallId}/walls`, jsonInit('POST', { name })),
   saveExhibitionWall: (hallId: string, wallId: string, input: { items?: unknown[]; name?: string }) =>
     request<Exhibition>(`/api/exhibitions/${hallId}/walls/${wallId}`, jsonInit('PATCH', input)),
+  deleteExhibitionWall: (hallId: string, wallId: string) =>
+    request<Exhibition>(`/api/exhibitions/${hallId}/walls/${wallId}`, { method: 'DELETE' }),
+  reorderExhibitionWalls: (hallId: string, wallIds: string[]) =>
+    request<Exhibition>(`/api/exhibitions/${hallId}/walls/order`, jsonInit('PUT', { wallIds })),
 
   wall: () => request<WallPayload>('/api/wall'),
   saveWall: (input: { wallpaper?: string; items: WallItem[] }) =>
