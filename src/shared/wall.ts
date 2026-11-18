@@ -19,11 +19,13 @@ export const PAPER_COLORS = [
 ];
 
 /**
- * 便签坐标的可放置范围。首屏对应 0～1，向四周各多留出一段空间，
- * 让便签可以拖到首屏之外，形成接近无边界的墙面。
+ * 便签坐标：0～1 对应首屏，向四周无限延伸，没有边界。
+ * 这里只挡住非数字并把精度收到 4 位小数，不做任何夹取——拖多远都原样保留。
  */
-export const WALL_COORD_MIN = -2;
-export const WALL_COORD_MAX = 3;
+export function normalizeWallPoint(value: number, fallback = 0.5): number {
+  const n = Number.isFinite(value) ? value : fallback;
+  return Math.round(n * 10000) / 10000;
+}
 
 export const WALL_MIN_SCALE = 0.4;
 export const WALL_MAX_SCALE = 3;
@@ -59,11 +61,6 @@ export function clampWallScale(value: number, fallback = WALL_DEFAULT_SCALE): nu
 export function clampTilt(value: number): number {
   const n = Number.isFinite(value) ? value : 0;
   return Math.round(Math.min(WALL_MAX_TILT, Math.max(-WALL_MAX_TILT, n)) * 10) / 10;
-}
-
-export function clampWallPoint(value: number, fallback = 0.5): number {
-  const n = Number.isFinite(value) ? value : fallback;
-  return Math.round(Math.min(WALL_COORD_MAX, Math.max(WALL_COORD_MIN, n)) * 10000) / 10000;
 }
 
 /** 便签宽高倍数夹在 50%～240%。 */
@@ -152,8 +149,8 @@ export function nextWallPlacement(
   const index = existing.length % WALL_SLOTS.length;
   const slot = WALL_SLOTS[index];
   return {
-    x: clampWallPoint(slot.x + 0.015),
-    y: clampWallPoint(slot.y + 0.015),
+    x: normalizeWallPoint(slot.x + 0.015),
+    y: normalizeWallPoint(slot.y + 0.015),
     scale,
     rotation: tiltForIndex(existing.length),
   };

@@ -15,10 +15,10 @@ import {
   WALL_PAN_START_PX,
   WALL_POLAROID_BASE,
   clampTilt,
-  clampWallPoint,
   clampWallScale,
   inkForPaper,
   nextWallPlacement,
+  normalizeWallPoint,
   normalizeWallpaper,
   panWallView,
   patchWallNote,
@@ -299,8 +299,8 @@ export default function WallPage() {
           entry.id === item.id
             ? {
                 ...entry,
-                x: clampWallPoint(originX + dx),
-                y: clampWallPoint(originY + dy),
+                x: normalizeWallPoint(originX + dx),
+                y: normalizeWallPoint(originY + dy),
               }
             : entry,
         );

@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { cleanupDir, importOne, startServer, tempDir, type TestServer } from './helpers.ts';
-import { PAPER_COLORS, WALL_COORD_MAX, WALL_COORD_MIN, WALL_MAX_ITEMS, WALLPAPER_KEYS } from '../../src/shared/wall.ts';
+import { PAPER_COLORS, WALL_MAX_ITEMS, WALLPAPER_KEYS } from '../../src/shared/wall.ts';
 
 async function getWall(server: TestServer) {
   const res = await server.app.inject({ method: 'GET', url: '/api/wall' });
@@ -82,7 +82,7 @@ describe('P6 随心贴：便签、拍立得、墙纸与持久化', () => {
     expect((await getWall(server)).wall.wallpaper).toBe('dusk');
   });
 
-  it('越界尺寸/坐标/倾斜被夹紧，未知墙纸与纸色退回默认值', async () => {
+  it('大范围坐标原样保留，越界尺寸/倾斜被夹紧，未知墙纸与纸色退回默认值', async () => {
     const res = await server.app.inject({
       method: 'PUT',
       url: '/api/wall',
@@ -97,8 +97,8 @@ describe('P6 随心贴：便签、拍立得、墙纸与持久化', () => {
     expect(res.statusCode).toBe(200);
     const saved = res.json();
     expect(saved.wallpaper).toBe('cork');
-    expect(saved.items[0].x).toBe(WALL_COORD_MIN);
-    expect(saved.items[0].y).toBe(WALL_COORD_MAX);
+    expect(saved.items[0].x).toBe(-9);
+    expect(saved.items[0].y).toBe(5);
     expect(saved.items[0].scale).toBe(3);
     expect(saved.items[0].rotation).toBe(15);
     expect(saved.items[0].paperColor).toBe(PAPER_COLORS[0].value);

@@ -49,11 +49,11 @@ import {
 } from '../shared/exhibition.ts';
 import {
   clampTilt,
-  clampWallPoint,
   clampWallScale,
   clampWallShape,
   normalizePaperColor,
   normalizeWallpaper,
+  normalizeWallPoint,
   WALL_MAX_ITEMS,
 } from '../shared/wall.ts';
 
@@ -1096,8 +1096,8 @@ function normalizeWallItem(item: Record<string, unknown>): WallItem {
   if ([x, y, scale].some((n) => Number.isNaN(n))) bad('随心贴物品坐标不合法');
   const base = {
     id: typeof item.id === 'string' && item.id ? item.id : randomUUID(),
-    x: clampWallPoint(x),
-    y: clampWallPoint(y),
+    x: normalizeWallPoint(x),
+    y: normalizeWallPoint(y),
     scale: clampWallScale(scale),
     rotation: clampTilt(rotation),
     zIndex: Number.isFinite(Number(item.zIndex)) ? Number(item.zIndex) : 1,

@@ -24,9 +24,10 @@ describe('随心贴顶栏不遮挡右上角按钮', () => {
 });
 
 describe('随心贴背景板没有隐形边界', () => {
-  it('拖动便签时用扩展后的 clampWallPoint，不再硬夹回首屏 0～1', () => {
-    expect(wallPage).toMatch(/x:\s*clampWallPoint\(originX \+ dx\)/);
-    expect(wallPage).toMatch(/y:\s*clampWallPoint\(originY \+ dy\)/);
+  it('拖动便签时坐标不夹取，拖多远都按位移原样更新', () => {
+    expect(wallPage).toMatch(/x:\s*normalizeWallPoint\(originX \+ dx\)/);
+    expect(wallPage).toMatch(/y:\s*normalizeWallPoint\(originY \+ dy\)/);
+    expect(wallPage).not.toMatch(/clampWallPoint/);
     expect(wallPage).not.toMatch(/Math\.min\(1, Math\.max\(0, Math\.round\(\(origin[XY] \+ d[xy]\)/);
   });
 });
