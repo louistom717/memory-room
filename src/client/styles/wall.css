@@ -1,5 +1,6 @@
 /* 随心贴：温暖手作感——墙纸纹理、暖光、纸张卷边 */
 .wall-page {
+  margin-top: var(--topbar-h);
   min-height: calc(100vh - var(--topbar-h));
   background: linear-gradient(180deg, #efe6d8 0%, #e7dccb 60%, #e2d6c3 100%);
   color: #3a322a;

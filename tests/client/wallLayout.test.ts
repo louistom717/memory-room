@@ -1,0 +1,23 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+
+const css = readFileSync(new URL('../../src/client/styles/wall.css', import.meta.url), 'utf8');
+
+function rule(selector: string): string {
+  const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const match = css.match(new RegExp(`${escaped}\\s*\\{([^}]*)\\}`));
+  return match?.[1] ?? '';
+}
+
+describe('随心贴顶栏不遮挡右上角按钮', () => {
+  it('页面整体下移一个顶栏高度，固定顶栏不会盖住「＋ 贴一张」', () => {
+    const page = rule('.wall-page');
+    expect(page).toMatch(/margin-top:\s*var\(--topbar-h\)/);
+    expect(page).toMatch(/min-height:\s*calc\(100vh\s*-\s*var\(--topbar-h\)\)/);
+  });
+
+  it('顶栏高度变量仍然存在，偏移量有明确来源', () => {
+    const base = readFileSync(new URL('../../src/client/styles/base.css', import.meta.url), 'utf8');
+    expect(base).toMatch(/--topbar-h:\s*\d+px/);
+  });
+});
