@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   CHINA_MAIN_BOUNDS,
   CHINA_PROVINCE_STROKE,
+  LIT_CITY_COLOR,
   WORLD_ROTATION,
   chinaProvinceStroke,
   createChinaProjection,
@@ -11,6 +12,17 @@ import {
 function alphaOf(color: string): number {
   const match = color.match(/rgba\([^)]*,\s*([0-9.]+)\)/);
   return match ? Number(match[1]) : 1;
+}
+
+function rgbOf(hex: string): [number, number, number] {
+  const int = Number.parseInt(hex.replace('#', ''), 16);
+  return [(int >> 16) & 255, (int >> 8) & 255, int & 255];
+}
+
+function colorDistance(a: string, b: string): number {
+  const [ar, ag, ab] = rgbOf(a);
+  const [br, bg, bb] = rgbOf(b);
+  return Math.hypot(ar - br, ag - bg, ab - bb);
 }
 
 describe('中国地图省界薄雾', () => {
@@ -27,6 +39,16 @@ describe('中国地图省界薄雾', () => {
     expect(chinaProvinceStroke(0.2).lineWidth).toBeCloseTo(1.1);
     expect(chinaProvinceStroke(Number.NaN).lineWidth).toBeCloseTo(0.7);
     expect(chinaProvinceStroke(-3).lineWidth).toBeCloseTo(0.7);
+  });
+});
+
+describe('已点亮城市的标记色', () => {
+  it('与米灰底图反差明显，且比原来的浅棕色更醒目', () => {
+    expect(LIT_CITY_COLOR).toBe('#2f6f63');
+    const base = '#dcd9d0';
+    const distance = colorDistance(LIT_CITY_COLOR, base);
+    expect(distance).toBeGreaterThan(200);
+    expect(distance).toBeGreaterThan(colorDistance('#b8875a', base));
   });
 });
 

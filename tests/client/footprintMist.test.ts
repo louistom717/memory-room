@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 const source = readFileSync(new URL('../../src/client/pages/FootprintPage.tsx', import.meta.url), 'utf8');
+const css = readFileSync(new URL('../../src/client/styles/footprint.css', import.meta.url), 'utf8');
 
 describe('中国地图省界画在雾层之上', () => {
   it('雾层合成之后才重新描分省界线，省界不会被雾整片盖住', () => {
@@ -26,5 +27,20 @@ describe('足迹地图位置', () => {
     expect(source).toMatch(/createWorldProjection\(w, h\)/);
     expect(source).toMatch(/createChinaProjection\(w, h\)/);
     expect(source).not.toMatch(/geoNaturalEarth1\s*\(\)/);
+  });
+});
+
+describe('点亮城市更醒目且没有扩散效果', () => {
+  it('点亮标记使用统一的高对比色，图例颜色同步', () => {
+    expect(source).toMatch(/LIT_CITY_COLOR/);
+    expect(source).not.toMatch(/#b8875a/);
+    expect(css).toMatch(/\.fp-legend-dot\s*\{[^}]*background:\s*#2f6f63/);
+  });
+
+  it('不再绘制圆形波纹与逐帧扩散动画', () => {
+    expect(source).not.toMatch(/pulseRef/);
+    expect(source).not.toMatch(/波纹/);
+    expect(source).not.toMatch(/easeOut/);
+    expect(source).not.toMatch(/requestAnimationFrame/);
   });
 });

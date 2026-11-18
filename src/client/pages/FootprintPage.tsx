@@ -9,7 +9,7 @@ import { useApp } from '../state.ts';
 import { excerpt, formatDateCN } from '../lib/format.ts';
 import { localDateKeyFromIso, todayKey } from '../../shared/dates.ts';
 import { cityByCode, isCityRecord, searchCities, type CityRecord } from '../../shared/cities.ts';
-import { chinaProvinceStroke, createChinaProjection, createWorldProjection } from '../../shared/footprintMap.ts';
+import { chinaProvinceStroke, createChinaProjection, createWorldProjection, LIT_CITY_COLOR } from '../../shared/footprintMap.ts';
 import type { Location } from '../../shared/types.ts';
 import '../styles/footprint.css';
 
@@ -25,7 +25,6 @@ interface HitTarget {
 }
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
-const easeOut = (t: number) => 1 - (1 - t) ** 3;
 
 function countryMatches(city: CityRecord, mode: 'world' | 'china'): boolean {
   return mode === 'world' || city.country === '中国';
@@ -76,11 +75,9 @@ export default function FootprintPage() {
   const citiesRef = useRef<CityRecord[]>([]);
   const locationsRef = useRef<Location[]>([]);
   const hoverRef = useRef<{ target: HitTarget; x: number; y: number } | null>(null);
-  const pulseRef = useRef<{ lng: number; lat: number; start: number } | null>(null);
   const dragRef = useRef<{ startX: number; startY: number; originX: number; originY: number; moved: boolean } | null>(
     null,
   );
-  const animRef = useRef<number | null>(null);
   const drawRef = useRef<() => void>(() => undefined);
 
   assetsRef.current = assets;
@@ -211,19 +208,12 @@ export default function FootprintPage() {
       fctx.fillStyle = mode === 'world' ? 'rgba(233, 231, 224, 0.93)' : 'rgba(230, 228, 221, 0.84)';
       fctx.fillRect(0, 0, w, h);
       fctx.globalCompositeOperation = 'destination-out';
-      const now = performance.now();
       for (const location of lit) {
         const point = projection([location.lng, location.lat]);
         if (!point) continue;
         const x = point[0] * view.scale + view.x;
         const y = point[1] * view.scale + view.y;
-        const base = (mode === 'world' ? 30 : 36) * Math.min(1.9, Math.sqrt(view.scale));
-        let radius = base;
-        const pulse = pulseRef.current;
-        if (pulse && Math.abs(pulse.lng - location.lng) < 1e-6 && Math.abs(pulse.lat - location.lat) < 1e-6) {
-          const progress = clamp((now - pulse.start) / 900, 0, 1);
-          radius = base * easeOut(progress);
-        }
+        const radius = (mode === 'world' ? 30 : 36) * Math.min(1.9, Math.sqrt(view.scale));
         const gradient = fctx.createRadialGradient(x, y, radius * 0.15, x, y, Math.max(4, radius));
         gradient.addColorStop(0, 'rgba(0, 0, 0, 1)');
         gradient.addColorStop(0.64, 'rgba(0, 0, 0, 1)');
@@ -239,7 +229,7 @@ export default function FootprintPage() {
     }
 
     // 中国地图：分省界线在雾层之上再描一遍。线细、半透明，隔着薄雾朦胧可见，
-    // 放大后也不会变粗，点亮的城市与圆圈仍然是视觉重点。
+    // 放大后也不会变粗，点亮的城市标记仍然是视觉重点。
     if (mode === 'china') {
       const province = chinaProvinceStroke(view.scale);
       ctx.save();
@@ -290,32 +280,18 @@ export default function FootprintPage() {
       const point = toScreen(location.lng, location.lat);
       if (!point) continue;
       const active = hoveredCode === location.cityCode;
-      const radius = active ? 5.2 : 4;
+      const radius = active ? 5.4 : 4.6;
       ctx.beginPath();
       ctx.arc(point.x, point.y, radius + 4, 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(255, 253, 247, 0.82)';
+      ctx.fillStyle = 'rgba(255, 253, 247, 0.88)';
       ctx.fill();
       ctx.beginPath();
       ctx.arc(point.x, point.y, radius, 0, Math.PI * 2);
-      ctx.fillStyle = '#b8875a';
+      ctx.fillStyle = LIT_CITY_COLOR;
       ctx.fill();
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.9)';
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.92)';
       ctx.lineWidth = 1;
       ctx.stroke();
-    }
-
-    // 新点亮的波纹
-    const pulse = pulseRef.current;
-    if (pulse) {
-      const point = toScreen(pulse.lng, pulse.lat);
-      if (point) {
-        const progress = clamp((performance.now() - pulse.start) / 1100, 0, 1);
-        ctx.beginPath();
-        ctx.arc(point.x, point.y, 10 + 52 * easeOut(progress), 0, Math.PI * 2);
-        ctx.strokeStyle = `rgba(184, 135, 90, ${0.75 * (1 - progress)})`;
-        ctx.lineWidth = 2;
-        ctx.stroke();
-      }
     }
 
     // 城市名
@@ -471,29 +447,6 @@ export default function FootprintPage() {
     return () => canvas.removeEventListener('wheel', onWheel);
   }, [mode]);
 
-  useEffect(
-    () => () => {
-      if (animRef.current) cancelAnimationFrame(animRef.current);
-    },
-    [],
-  );
-
-  const pulse = () => {
-    if (animRef.current) cancelAnimationFrame(animRef.current);
-    const tick = () => {
-      drawRef.current();
-      const active = pulseRef.current;
-      if (active && performance.now() - active.start < 1100) {
-        animRef.current = requestAnimationFrame(tick);
-      } else {
-        pulseRef.current = null;
-        animRef.current = null;
-        drawRef.current();
-      }
-    };
-    animRef.current = requestAnimationFrame(tick);
-  };
-
   const refresh = () =>
     Promise.all([
       queryClient.invalidateQueries({ queryKey: ['locations'] }),
@@ -520,7 +473,7 @@ export default function FootprintPage() {
     if (!selectedCity || busy) return;
     setBusy(true);
     try {
-      const location = await api.createLocation({
+      await api.createLocation({
         cityName: selectedCity.nameZh,
         countryName: selectedCity.country,
         cityCode: selectedCity.code,
@@ -528,8 +481,6 @@ export default function FootprintPage() {
         lat: selectedCity.lat,
         visit: visitDraft || todayKey(),
       });
-      pulseRef.current = { lng: location.lng, lat: location.lat, start: performance.now() };
-      pulse();
       await refresh();
       toast(`${selectedCity.nameZh}已点亮`);
     } catch (err) {

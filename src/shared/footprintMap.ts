@@ -19,6 +19,12 @@ export const CHINA_MAIN_BOUNDS = {
 } as const;
 
 /**
+ * 已点亮城市的标记色：深青绿在米灰底图上对比明显，
+ * 又不会跳出纸感色调，比原来的浅棕色更醒目。
+ */
+export const LIT_CITY_COLOR = '#2f6f63';
+
+/**
  * 中国地图的省份分界线要画在雾层之上：细、半透明，朦胧可见但不抢城市点位。
  */
 export const CHINA_PROVINCE_STROKE = {
