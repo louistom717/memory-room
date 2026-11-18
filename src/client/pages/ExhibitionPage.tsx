@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type {
+  ChangeEvent,
   CSSProperties,
   DragEvent as ReactDragEvent,
   MouseEvent as ReactMouseEvent,
@@ -234,6 +235,10 @@ export default function ExhibitionPage() {
   const [favorites, setFavorites] = useState<FavoriteArtwork[]>(() => loadFavorites());
   const [infoOpen, setInfoOpen] = useState(false);
   const [favViewId, setFavViewId] = useState<string | null>(null);
+  const [autoTour, setAutoTour] = useState(false);
+  const [audioUrl, setAudioUrl] = useState<string | null>(null);
+  const [audioName, setAudioName] = useState('');
+  const [audioPlaying, setAudioPlaying] = useState(false);
 
   const halls = hallsQuery.data ?? [];
   const hall = halls.find((entry) => entry.id === hallId) ?? null;
@@ -250,6 +255,8 @@ export default function ExhibitionPage() {
   const wallDragIndex = useRef<number | null>(null);
   const roomRef = useRef<HTMLDivElement>(null);
   const roomDragRef = useRef<{ x: number; y: number; yaw: number; pitch: number; moved: boolean } | null>(null);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const audioInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     itemsRef.current = items;
@@ -564,6 +571,7 @@ export default function ExhibitionPage() {
   const switchWall = async (index: number) => {
     if (index === safeWallIndex) return;
     if (mode === 'edit') await flush();
+    setAutoTour(false);
     setWallIndex(index);
     setSelectedId(null);
     setSpotlightId(null);
@@ -582,7 +590,7 @@ export default function ExhibitionPage() {
   const enterMode = (next: Mode) => {
     if (next === 'visit') {
       setEntering(true);
-      window.setTimeout(() => setEntering(false), 1000);
+      window.setTimeout(() => setEntering(false), 320);
     }
     setSelectedId(null);
     setSpotlightId(null);
@@ -597,6 +605,75 @@ export default function ExhibitionPage() {
     setCamera({ yaw: angles[safeWallIndex] ?? 0, pitch: 0, depth: 0 });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mode, safeWallIndex, hall?.id, hall?.walls.length]);
+
+  // 自动漫游：按墙面顺序慢慢推进，用户一动手就停下
+  useEffect(() => {
+    if (!autoTour || mode !== 'visit' || !hall || hall.walls.length < 2) return;
+    const timer = window.setInterval(() => {
+      setWallIndex((prev) => (prev + 1) % hall.walls.length);
+      setSelectedId(null);
+      setSpotlightId(null);
+      setInfoOpen(false);
+    }, 4200);
+    return () => window.clearInterval(timer);
+  }, [autoTour, mode, hall?.id, hall?.walls.length]);
+
+  // 背景音乐只播放用户本地导入的音频，不内置也不伪造任何音源
+  useEffect(() => {
+    if (!audioUrl) {
+      audioRef.current?.pause();
+      audioRef.current = null;
+      return;
+    }
+    const audio = new Audio(audioUrl);
+    audio.loop = true;
+    audio.volume = 0.35;
+    audioRef.current = audio;
+    if (audioPlaying) void audio.play().catch(() => setAudioPlaying(false));
+    return () => {
+      audio.pause();
+      audioRef.current = null;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [audioUrl]);
+
+  useEffect(() => {
+    if (mode !== 'visit') {
+      setAutoTour(false);
+      audioRef.current?.pause();
+      setAudioPlaying(false);
+    }
+  }, [mode]);
+
+  useEffect(
+    () => () => {
+      if (audioUrl) URL.revokeObjectURL(audioUrl);
+    },
+    [audioUrl],
+  );
+
+  const pickAudio = (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    setAudioName(file.name);
+    setAudioUrl(URL.createObjectURL(file));
+    setAudioPlaying(true);
+    event.target.value = '';
+  };
+
+  const toggleAudio = () => {
+    const audio = audioRef.current;
+    if (!audio) return;
+    if (audioPlaying) {
+      audio.pause();
+      setAudioPlaying(false);
+      return;
+    }
+    void audio
+      .play()
+      .then(() => setAudioPlaying(true))
+      .catch(() => setAudioPlaying(false));
+  };
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -833,6 +910,7 @@ export default function ExhibitionPage() {
   const jumpToWall = (index: number) => {
     if (!hall) return;
     const angles = roomAngles(hall.walls.length);
+    setAutoTour(false);
     setWallIndex(index);
     setSelectedId(null);
     setSpotlightId(null);
@@ -843,7 +921,8 @@ export default function ExhibitionPage() {
     if (event.pointerType === 'mouse' && event.button !== 0) return;
     const target = event.target as HTMLElement;
     // 画作与底部导航自己处理点击，不参与转向/移动
-    if (target.closest('.ex-work, .ex-fp-nav')) return;
+    if (target.closest('.ex-work, .ex-fp-nav, .ex-audio')) return;
+    setAutoTour(false);
     roomDragRef.current = {
       x: event.clientX,
       y: event.clientY,
@@ -884,6 +963,7 @@ export default function ExhibitionPage() {
     // 只有画面下半部分算地面；点墙不动，避免误触
     if (yRatio < ROOM_FLOOR_RATIO) return;
     const radius = roomRadius(hall?.walls.length ?? 1);
+    setAutoTour(false);
     setCamera((prev) => ({
       ...prev,
       yaw: yawToward(prev.yaw, xRatio),
@@ -986,7 +1066,10 @@ export default function ExhibitionPage() {
               photo={photoMap.get(item.photoId)}
               selected={false}
               interactive
-              onOpen={() => setSpotlightId(item.id)}
+              onOpen={() => {
+                setAutoTour(false);
+                setSpotlightId(item.id);
+              }}
             />
           ))
         )}
@@ -1038,6 +1121,30 @@ export default function ExhibitionPage() {
     >
       <div className="ex-room-scene">{hall.walls.map(renderRoomWall)}</div>
       <p className="ex-room-hint">拖动转向 · 上下微调俯仰 · 点地面向前走</p>
+      <div className="ex-audio">
+        <button className="ex-audio-btn" onClick={() => audioInputRef.current?.click()}>
+          {audioName ? '更换音乐' : '导入背景音乐'}
+        </button>
+        {audioName ? (
+          <>
+            <button className="ex-audio-btn" onClick={toggleAudio}>
+              {audioPlaying ? '暂停' : '播放'}
+            </button>
+            <span className="ex-audio-name" title={audioName}>
+              {audioName}
+            </span>
+          </>
+        ) : (
+          <span className="ex-audio-name">可选 · 不内置音源</span>
+        )}
+        <input
+          ref={audioInputRef}
+          className="ex-audio-input"
+          type="file"
+          accept="audio/*"
+          onChange={pickAudio}
+        />
+      </div>
       <nav className="ex-fp-nav" aria-label="展区跳转">
         {hall.walls.map((entry, index) => (
           <button
@@ -1479,6 +1586,14 @@ export default function ExhibitionPage() {
                 ) : (
                   <>
                     <span className="ex-visit-hint">← → 切换墙面</span>
+                    <button
+                      className={`btn ghost small ex-tour-toggle ${autoTour ? 'is-on' : ''}`}
+                      disabled={hall.walls.length < 2}
+                      aria-pressed={autoTour}
+                      onClick={() => setAutoTour((prev) => !prev)}
+                    >
+                      {autoTour ? '停止漫游' : '自动漫游'}
+                    </button>
                     <button
                       className="btn ghost small"
                       onClick={() => {

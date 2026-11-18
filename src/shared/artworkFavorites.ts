@@ -36,7 +36,10 @@ export function favoriteId(hallId: string, wallId: string, itemId: string): stri
  * 作品说明的回退顺序：手填信息 > 展签 > 原文件名；缺失项用「—」占位，
  * 不凭空编造作者和年代。
  */
-export function artworkMeta(item: Pick<ExhibitionItem, 'title' | 'artist' | 'year' | 'description' | 'label'>, photoName?: string): ArtworkMeta {
+export function artworkMeta(
+  item: Partial<Pick<ExhibitionItem, 'title' | 'artist' | 'year' | 'description' | 'label'>>,
+  photoName?: string,
+): ArtworkMeta {
   const pick = (value: string | undefined) => (typeof value === 'string' ? value.trim() : '');
   return {
     title: pick(item.title) || pick(item.label) || pick(photoName) || '未命名作品',
