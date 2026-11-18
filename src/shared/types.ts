@@ -61,6 +61,24 @@ export interface AlbumTypography {
   bodySize: BodySize;
 }
 
+/** 自由排版中的一个元素：照片或文字，坐标都是 0–1 的页面比例。 */
+export interface AlbumLayoutElement {
+  id: string;
+  kind: 'photo' | 'text';
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  photoId?: string;
+  text?: string;
+  role?: 'title' | 'body';
+}
+
+export interface AlbumLayoutPage {
+  id: string;
+  elements: AlbumLayoutElement[];
+}
+
 export interface Album {
   id: string;
   title: string;
@@ -68,6 +86,7 @@ export interface Album {
   photoIds: string[];
   stylePreset: AlbumStyle;
   typography: AlbumTypography;
+  layout?: AlbumLayoutPage[] | null;
   createdAt: string;
   updatedAt: string;
   lastExportAt: string | null;

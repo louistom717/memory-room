@@ -77,6 +77,27 @@ export const locationFileSchema = z.object({
   locations: z.array(locationSchema),
 });
 
+const albumLayoutElementSchema = z
+  .object({
+    id: z.string(),
+    kind: z.enum(['photo', 'text']),
+    x: z.number(),
+    y: z.number(),
+    w: z.number(),
+    h: z.number(),
+    photoId: z.string().optional(),
+    text: z.string().optional(),
+    role: z.enum(['title', 'body']).optional(),
+  })
+  .passthrough();
+
+const albumLayoutPageSchema = z
+  .object({
+    id: z.string(),
+    elements: z.array(albumLayoutElementSchema).default([]),
+  })
+  .passthrough();
+
 export const albumSchema = z
   .object({
     id: z.string(),
@@ -89,6 +110,7 @@ export const albumSchema = z
       bodyPosition: z.enum(['bottom', 'side', 'top']),
       bodySize: z.enum(['sm', 'md', 'lg']),
     }),
+    layout: z.array(albumLayoutPageSchema).nullable().default(null),
     createdAt: iso,
     updatedAt: iso,
     lastExportAt: z.string().nullable().default(null),

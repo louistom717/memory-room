@@ -95,6 +95,21 @@ export default function AlbumReader() {
   }
 
   const presetStyle = STYLE_PRESETS[album.stylePreset];
+  const textLayers = (page.textBlocks ?? []).map((block) => (
+    <div
+      key={block.id}
+      className={`reader-text ${block.role}`}
+      style={{
+        left: `${block.x * 100}%`,
+        top: `${block.y * 100}%`,
+        width: `${block.w * 100}%`,
+        height: `${block.h * 100}%`,
+        fontFamily: album.typography.titleFont === 'serif' ? 'var(--serif)' : 'var(--sans)',
+      }}
+    >
+      {block.text}
+    </div>
+  ));
 
   return (
     <div className={`page reader-shell style-${album.stylePreset}`}>
@@ -148,13 +163,17 @@ export default function AlbumReader() {
                   style={{
                     fontFamily: album.typography.titleFont === 'serif' ? 'var(--serif)' : 'var(--sans)',
                     bottom: `${(1 - page.captionY) * 100}%`,
+                    display: page.textBlocks?.length ? 'none' : undefined,
                   }}
                 >
                   {album.title}
                 </h1>
-                <span className="reader-cover-meta">
-                  {formatShortDate(album.updatedAt)} · {album.photoIds.length} 张
-                </span>
+                {!page.textBlocks?.length && (
+                  <span className="reader-cover-meta">
+                    {formatShortDate(album.updatedAt)} · {album.photoIds.length} 张
+                  </span>
+                )}
+                {textLayers}
               </>
             ) : (
               <>
@@ -191,6 +210,7 @@ export default function AlbumReader() {
                       ))}
                   </div>
                 )}
+                {textLayers}
               </>
             )}
             <span className="reader-page-number">{page.pageNumber}</span>

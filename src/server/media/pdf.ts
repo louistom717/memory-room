@@ -133,7 +133,8 @@ export async function renderAlbumPdf(input: RenderInput): Promise<Uint8Array> {
     const page = doc.addPage([W, H]);
     page.drawRectangle({ x: 0, y: 0, width: W, height: H, color: rgb(bg.r, bg.g, bg.b) });
 
-    if (spec.kind === 'cover' && spec.title) {
+    // 自由排版时标题是可选中的文字元素，避免再画一遍默认封面标题。
+    if (spec.kind === 'cover' && spec.title && !spec.textBlocks?.length) {
       const titleSize = Math.min(28 * MM, (W / Math.max(spec.title.length, 1)) * 1.6);
       const titleLines = wrapText(spec.title, titleFont, titleSize, W * 0.82);
       let ty = H * (1 - 0.1);
@@ -168,6 +169,26 @@ export async function renderAlbumPdf(input: RenderInput): Promise<Uint8Array> {
         width: placed.width,
         height: placed.height,
       });
+    }
+
+    // 自由排版里的文字元素：按各自的框与角色绘制。
+    for (const tb of spec.textBlocks ?? []) {
+      const isTitle = tb.role === 'title';
+      const font = isTitle ? titleFont : bodyFont;
+      const size = isTitle ? 8 * MM : bodySize;
+      const lines = wrapText(tb.text, font, size, tb.w * W);
+      let ty = H - tb.y * H - size;
+      for (const line of lines) {
+        if (ty < 0) break;
+        page.drawText(line, {
+          x: tb.x * W,
+          y: ty,
+          size,
+          font,
+          color: rgb(ink.r, ink.g, ink.b),
+        });
+        ty -= size * 1.45;
+      }
     }
 
     if (includeNotes) {

@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { STYLE_PRESETS, buildAlbumPages, noteTextByPhoto } from '../../src/shared/albumLayout.ts';
-import type { Album, Note, Photo } from '../../src/shared/types.ts';
+import {
+  STYLE_PRESETS,
+  buildAlbumPages,
+  clampPosition,
+  defaultLayoutFor,
+  normalizeAlbumLayout,
+  noteTextByPhoto,
+} from '../../src/shared/albumLayout.ts';
+import type { Album, AlbumLayoutPage, Note, Photo } from '../../src/shared/types.ts';
 
 function photo(id: string, takenAt: string): Photo {
   return {
@@ -96,5 +103,104 @@ describe('共享影集版式', () => {
     const pages = buildAlbumPages({ album: album('cinema'), photos: remaining, notes: [] });
     const rendered = pages.filter((p) => p.kind === 'photos').flatMap((p) => p.blocks.map((b) => b.photoId));
     expect(rendered).toEqual(['a', 'c']);
+  });
+});
+
+describe('影集自由排版', () => {
+  const fivePhotos = ['a', 'b', 'c', 'd', 'e'].map((id, index) => photo(id, `2025-08-0${index + 1}T10:00:00`));
+
+  it('初始排版包含封面照片和可拖动的标题，内页按风格张数分页', () => {
+    const layout = defaultLayoutFor({
+      title: '测试影集',
+      coverPhotoId: 'c',
+      photoIds: fivePhotos.map((p) => p.id),
+      stylePreset: 'diary',
+    });
+    expect(layout[0].elements.some((el) => el.kind === 'photo' && el.photoId === 'c')).toBe(true);
+    const titleEl = layout[0].elements.find((el) => el.role === 'title');
+    expect(titleEl?.text).toBe('测试影集');
+    expect(layout).toHaveLength(1 + Math.ceil(fivePhotos.length / STYLE_PRESETS.diary.photosPerPage));
+    const photoCount = layout
+      .slice(1)
+      .flatMap((page) => page.elements)
+      .filter((el) => el.kind === 'photo').length;
+    expect(photoCount).toBe(fivePhotos.length);
+    for (const page of layout) {
+      for (const el of page.elements) {
+        expect(el.x).toBeGreaterThanOrEqual(0);
+        expect(el.y).toBeGreaterThanOrEqual(0);
+        expect(el.x + el.w).toBeLessThanOrEqual(1.0001);
+        expect(el.y + el.h).toBeLessThanOrEqual(1.0001);
+      }
+    }
+  });
+
+  it('自定义排版可一页多图，也可只放文字不放照片', () => {
+    const layout: AlbumLayoutPage[] = [
+      {
+        id: 'p1',
+        elements: [
+          { id: 'cover-photo', kind: 'photo', photoId: 'a', x: 0.1, y: 0.1, w: 0.8, h: 0.5 },
+          { id: 'cover-title', kind: 'text', text: '封面标题', role: 'title', x: 0.1, y: 0.7, w: 0.8, h: 0.2 },
+        ],
+      },
+      {
+        id: 'p2',
+        elements: [
+          { id: 'p2-a', kind: 'photo', photoId: 'b', x: 0.05, y: 0.05, w: 0.42, h: 0.4 },
+          { id: 'p2-b', kind: 'photo', photoId: 'c', x: 0.52, y: 0.05, w: 0.42, h: 0.4 },
+          { id: 'p2-text', kind: 'text', text: '两行\n文字', role: 'body', x: 0.1, y: 0.6, w: 0.8, h: 0.2 },
+        ],
+      },
+      {
+        id: 'p3',
+        elements: [
+          { id: 'p3-text', kind: 'text', text: '只有文字的一页', role: 'body', x: 0.12, y: 0.4, w: 0.76, h: 0.2 },
+        ],
+      },
+    ];
+    const pages = buildAlbumPages({
+      album: { ...album('editorial'), layout },
+      photos: fivePhotos,
+      notes: [],
+    });
+    expect(pages).toHaveLength(3);
+    expect(pages[1].blocks.map((b) => b.photoId)).toEqual(['b', 'c']);
+    expect(pages[2].blocks).toHaveLength(0);
+    expect(pages[2].textBlocks?.map((t) => t.text)).toEqual(['只有文字的一页']);
+    expect(pages[0].textBlocks?.[0].role).toBe('title');
+  });
+
+  it('normalizeAlbumLayout 把拖出页面的坐标夹回页面内，并丢弃无效元素', () => {
+    const result = normalizeAlbumLayout([
+      {
+        id: 'p1',
+        elements: [
+          { id: 'e1', kind: 'photo', photoId: 'a', x: -0.5, y: 0.95, w: 0.5, h: 0.3 },
+          { id: 'e2', kind: 'photo', x: 0.1, y: 0.1, w: 0.2, h: 0.2 },
+          { id: 'e3', kind: 'unknown', x: 0, y: 0, w: 0.2, h: 0.2 },
+          { id: 'e4', kind: 'text', text: '文字', role: 'body', x: 0.9, y: 0.9, w: 0.4, h: 0.4 },
+        ],
+      },
+    ]);
+    expect(result).not.toBeNull();
+    expect(result![0].elements).toHaveLength(2);
+    const photoEl = result![0].elements[0];
+    expect(photoEl.x).toBe(0);
+    expect(photoEl.y).toBeCloseTo(0.7, 6);
+    const textEl = result![0].elements[1];
+    expect(textEl.x).toBeCloseTo(0.6, 6);
+    expect(textEl.y).toBeCloseTo(0.6, 6);
+    expect(textEl.text).toBe('文字');
+  });
+
+  it('normalizeAlbumLayout 对非数组返回 null', () => {
+    expect(normalizeAlbumLayout(null)).toBeNull();
+    expect(normalizeAlbumLayout({ pages: [] })).toBeNull();
+  });
+
+  it('clampPosition 不让元素移出页面', () => {
+    expect(clampPosition(-1, -1, 0.5, 0.5)).toEqual({ x: 0, y: 0 });
+    expect(clampPosition(0.9, 0.9, 0.5, 0.5)).toEqual({ x: 0.5, y: 0.5 });
   });
 });

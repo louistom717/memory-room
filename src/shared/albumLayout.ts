@@ -1,4 +1,13 @@
-import type { Album, AlbumStyle, BodyPosition, BodySize, Note, Photo } from './types.ts';
+import type {
+  Album,
+  AlbumLayoutElement,
+  AlbumLayoutPage,
+  AlbumStyle,
+  BodyPosition,
+  BodySize,
+  Note,
+  Photo,
+} from './types.ts';
 
 export interface AlbumBlock {
   photoId: string;
@@ -9,11 +18,22 @@ export interface AlbumBlock {
   noteText?: string;
 }
 
+export interface AlbumTextBlock {
+  id: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  text: string;
+  role: 'title' | 'body';
+}
+
 export interface AlbumPage {
   kind: 'cover' | 'photos';
   pageNumber: number;
   title?: string;
   blocks: AlbumBlock[];
+  textBlocks?: AlbumTextBlock[];
   captionY: number;
 }
 
@@ -111,8 +131,125 @@ function singleLayout(style: AlbumStyle): { x: number; y: number; w: number; h: 
   }
 }
 
+export function clampPosition(x: number, y: number, w: number, h: number): { x: number; y: number } {
+  const width = Math.min(Math.max(w, 0.02), 1);
+  const height = Math.min(Math.max(h, 0.02), 1);
+  return {
+    x: Math.min(Math.max(x, 0), 1 - width),
+    y: Math.min(Math.max(y, 0), 1 - height),
+  };
+}
+
+function toFinite(value: unknown, fallback: number): number {
+  const n = typeof value === 'number' ? value : Number(value);
+  return Number.isFinite(n) ? n : fallback;
+}
+
+/** 校验并校正从接口/存储读入的自由排版，坐标一律夹在页面内。 */
+export function normalizeAlbumLayout(input: unknown): AlbumLayoutPage[] | null {
+  if (!Array.isArray(input)) return null;
+  const pages: AlbumLayoutPage[] = [];
+  input.forEach((rawPage, pageIndex) => {
+    if (!rawPage || typeof rawPage !== 'object') return;
+    const page = rawPage as Record<string, unknown>;
+    if (!Array.isArray(page.elements)) return;
+    const elements: AlbumLayoutElement[] = [];
+    page.elements.forEach((rawEl, elIndex) => {
+      if (!rawEl || typeof rawEl !== 'object') return;
+      const el = rawEl as Record<string, unknown>;
+      const kind = el.kind === 'photo' || el.kind === 'text' ? el.kind : null;
+      if (!kind) return;
+      if (kind === 'photo' && typeof el.photoId !== 'string') return;
+      const w = Math.min(Math.max(toFinite(el.w, 0.5), 0.02), 1);
+      const h = Math.min(Math.max(toFinite(el.h, 0.5), 0.02), 1);
+      const pos = clampPosition(toFinite(el.x, 0.05), toFinite(el.y, 0.05), w, h);
+      const element: AlbumLayoutElement = {
+        id: typeof el.id === 'string' && el.id ? el.id : `page-${pageIndex + 1}-el-${elIndex + 1}`,
+        kind,
+        x: pos.x,
+        y: pos.y,
+        w,
+        h,
+      };
+      if (kind === 'photo') {
+        element.photoId = el.photoId as string;
+      } else {
+        element.text = typeof el.text === 'string' ? el.text : '';
+        element.role = el.role === 'title' ? 'title' : 'body';
+      }
+      elements.push(element);
+    });
+    pages.push({
+      id: typeof page.id === 'string' && page.id ? page.id : `page-${pageIndex + 1}`,
+      elements,
+    });
+  });
+  return pages.length > 0 ? pages : null;
+}
+
+/** 按当前照片与风格生成一份可拖动的初始排版：封面含照片与标题，内页按每页张数分页。 */
+export function defaultLayoutFor(params: {
+  title: string;
+  coverPhotoId: string | null;
+  photoIds: string[];
+  stylePreset: AlbumStyle;
+}): AlbumLayoutPage[] {
+  const pages: AlbumLayoutPage[] = [];
+  const cover: AlbumLayoutElement[] = [];
+  if (params.coverPhotoId) {
+    cover.push({
+      id: 'cover-photo',
+      kind: 'photo',
+      photoId: params.coverPhotoId,
+      x: 0.08,
+      y: 0.12,
+      w: 0.84,
+      h: 0.66,
+    });
+  }
+  cover.push({
+    id: 'cover-title',
+    kind: 'text',
+    text: params.title || '未命名影集',
+    role: 'title',
+    x: 0.08,
+    y: 0.8,
+    w: 0.84,
+    h: 0.12,
+  });
+  pages.push({ id: 'page-1', elements: cover });
+
+  const perPage = STYLE_PRESETS[params.stylePreset].photosPerPage;
+  for (let i = 0; i < params.photoIds.length; i += perPage) {
+    const slice = params.photoIds.slice(i, i + perPage);
+    const pageNumber = pages.length + 1;
+    const elements: AlbumLayoutElement[] = [];
+    const base = singleLayout(params.stylePreset);
+    slice.forEach((photoId, idx) => {
+      const box =
+        slice.length === 2 && params.stylePreset === 'diary'
+          ? idx === 0
+            ? { x: 0.06, y: 0.07, w: 0.56, h: 0.4 }
+            : { x: 0.34, y: 0.5, w: 0.6, h: 0.4 }
+          : slice.length === 1
+            ? { x: base.x, y: base.y, w: base.w, h: base.h }
+            : { x: idx === 0 ? base.x : base.x + 0.46, y: base.y, w: base.w / 2 - 0.01, h: base.h };
+      elements.push({
+        id: `page-${pageNumber}-photo-${idx + 1}`,
+        kind: 'photo',
+        photoId,
+        ...box,
+      });
+    });
+    pages.push({ id: `page-${pageNumber}`, elements });
+  }
+  return pages;
+}
+
 export function buildAlbumPages(params: {
-  album: Pick<Album, 'title' | 'stylePreset' | 'typography' | 'photoIds' | 'coverPhotoId'>;
+  album: Pick<Album, 'title' | 'stylePreset' | 'typography' | 'photoIds' | 'coverPhotoId'> & {
+    layout?: AlbumLayoutPage[] | null;
+  };
   photos: Photo[];
   notes: Note[];
   includeNotes?: boolean;
@@ -122,6 +259,36 @@ export function buildAlbumPages(params: {
   const byId = new Map(photos.map((p) => [p.id, p]));
   const noteText = noteTextByPhoto(notes);
   const pages: AlbumPage[] = [];
+
+  if (album.layout && album.layout.length > 0) {
+    return album.layout.map((layoutPage, index) => {
+      const blocks: AlbumBlock[] = [];
+      const textBlocks: AlbumTextBlock[] = [];
+      for (const el of layoutPage.elements) {
+        if (el.kind === 'photo' && el.photoId && byId.has(el.photoId)) {
+          blocks.push({ photoId: el.photoId, x: el.x, y: el.y, w: el.w, h: el.h });
+        } else if (el.kind === 'text' && el.text?.trim()) {
+          textBlocks.push({
+            id: el.id,
+            x: el.x,
+            y: el.y,
+            w: el.w,
+            h: el.h,
+            text: el.text.trim(),
+            role: el.role === 'title' ? 'title' : 'body',
+          });
+        }
+      }
+      return {
+        kind: index === 0 ? 'cover' : 'photos',
+        pageNumber: index + 1,
+        title: index === 0 ? album.title : undefined,
+        blocks,
+        textBlocks,
+        captionY: 0.86,
+      };
+    });
+  }
 
   const coverPhoto = album.coverPhotoId ? byId.get(album.coverPhotoId) : undefined;
   pages.push({

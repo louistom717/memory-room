@@ -3,12 +3,21 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError, thumbUrl } from '../api.ts';
 import { useApp } from '../state.ts';
-import { STYLE_PRESETS } from '../../shared/albumLayout.ts';
+import { STYLE_PRESETS, clampPosition, defaultLayoutFor } from '../../shared/albumLayout.ts';
 import { moveItem, parsePosition } from '../../shared/order.ts';
-import type { AlbumStyle, AlbumTypography, BodyPosition, BodySize, Photo, TitleFont } from '../../shared/types.ts';
+import type {
+  AlbumLayoutElement,
+  AlbumLayoutPage,
+  AlbumStyle,
+  AlbumTypography,
+  BodyPosition,
+  BodySize,
+  Photo,
+  TitleFont,
+} from '../../shared/types.ts';
 import '../styles/albums.css';
 
-const STEPS = ['选照片', '排顺序', '选风格', '文字样式', '配封面', '生成'];
+const STEPS = ['选照片', '排顺序', '选风格', '文字样式', '配封面', '排版', '生成'];
 
 const DEFAULT_TYPO: AlbumTypography = { titleFont: 'serif', bodyPosition: 'bottom', bodySize: 'md' };
 
@@ -30,6 +39,19 @@ export default function AlbumEditor() {
   const [saving, setSaving] = useState(false);
   const [knownPhotos, setKnownPhotos] = useState<Record<string, Photo>>({});
   const [posEdit, setPosEdit] = useState<{ id: string; value: string } | null>(null);
+  const [layoutPages, setLayoutPages] = useState<AlbumLayoutPage[] | null>(null);
+  const [layoutPageIndex, setLayoutPageIndex] = useState(0);
+  const [selectedElementId, setSelectedElementId] = useState<string | null>(null);
+  const [addPhotoId, setAddPhotoId] = useState('');
+  const dragRef = useRef<{
+    id: string;
+    startX: number;
+    startY: number;
+    origX: number;
+    origY: number;
+    width: number;
+    height: number;
+  } | null>(null);
   const dragIndex = useRef<number | null>(null);
 
   useEffect(() => {
@@ -40,6 +62,7 @@ export default function AlbumEditor() {
     setStyle(album.stylePreset);
     setTypo(album.typography);
     setCoverId(album.coverPhotoId);
+    setLayoutPages(album.layout ?? null);
     setHydrated(true);
   }, [isEdit, albumQuery.data, hydrated]);
 
@@ -100,6 +123,156 @@ export default function AlbumEditor() {
     );
   };
 
+  const makeLayout = () =>
+    defaultLayoutFor({ title, coverPhotoId: coverId, photoIds: ids, stylePreset: style });
+
+  useEffect(() => {
+    if (step !== 6 || layoutPages || orderedPhotos.length === 0) return;
+    setLayoutPages(makeLayout());
+    // 只在进入排版步骤且还没有排版时生成一次
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [step, layoutPages, orderedPhotos.length]);
+
+  const newElementId = (prefix: string) =>
+    `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+
+  const updateElement = (elementId: string, patch: Partial<AlbumLayoutElement>) => {
+    setLayoutPages((prev) =>
+      prev
+        ? prev.map((page, index) =>
+            index !== layoutPageIndex
+              ? page
+              : {
+                  ...page,
+                  elements: page.elements.map((el) => (el.id === elementId ? { ...el, ...patch } : el)),
+                },
+          )
+        : prev,
+    );
+  };
+
+  const startDrag = (event: React.PointerEvent<HTMLDivElement>, element: AlbumLayoutElement) => {
+    const canvas = (event.currentTarget.closest('.layout-canvas') as HTMLElement | null)?.getBoundingClientRect();
+    if (!canvas) return;
+    event.preventDefault();
+    event.stopPropagation();
+    dragRef.current = {
+      id: element.id,
+      startX: event.clientX,
+      startY: event.clientY,
+      origX: element.x,
+      origY: element.y,
+      width: canvas.width,
+      height: canvas.height,
+    };
+    event.currentTarget.setPointerCapture(event.pointerId);
+    setSelectedElementId(element.id);
+  };
+
+  const onDragMove = (event: React.PointerEvent<HTMLDivElement>, element: AlbumLayoutElement) => {
+    const drag = dragRef.current;
+    if (!drag || drag.id !== element.id) return;
+    const dx = (event.clientX - drag.startX) / drag.width;
+    const dy = (event.clientY - drag.startY) / drag.height;
+    const pos = clampPosition(drag.origX + dx, drag.origY + dy, element.w, element.h);
+    updateElement(element.id, { x: pos.x, y: pos.y });
+  };
+
+  const endDrag = () => {
+    dragRef.current = null;
+  };
+
+  const addPhotoToPage = (photoId: string) => {
+    if (!photoId) return;
+    const count = layoutPages?.[layoutPageIndex]?.elements.filter((el) => el.kind === 'photo').length ?? 0;
+    const element: AlbumLayoutElement = {
+      id: newElementId('photo'),
+      kind: 'photo',
+      photoId,
+      x: 0.12 + Math.min(count, 3) * 0.06,
+      y: 0.12 + Math.min(count, 3) * 0.06,
+      w: 0.56,
+      h: 0.42,
+    };
+    setLayoutPages((prev) =>
+      prev
+        ? prev.map((page, index) =>
+            index === layoutPageIndex ? { ...page, elements: [...page.elements, element] } : page,
+          )
+        : prev,
+    );
+    setSelectedElementId(element.id);
+    setAddPhotoId('');
+  };
+
+  const addTextToPage = () => {
+    const element: AlbumLayoutElement = {
+      id: newElementId('text'),
+      kind: 'text',
+      text: '在这里写一段文字',
+      role: 'body',
+      x: 0.1,
+      y: 0.72,
+      w: 0.8,
+      h: 0.18,
+    };
+    setLayoutPages((prev) =>
+      prev
+        ? prev.map((page, index) =>
+            index === layoutPageIndex ? { ...page, elements: [...page.elements, element] } : page,
+          )
+        : prev,
+    );
+    setSelectedElementId(element.id);
+  };
+
+  const addTextOnlyPage = () => {
+    const pages = layoutPages ?? makeLayout();
+    const text: AlbumLayoutElement = {
+      id: newElementId('text'),
+      kind: 'text',
+      text: '这一页只放文字',
+      role: 'body',
+      x: 0.12,
+      y: 0.4,
+      w: 0.76,
+      h: 0.2,
+    };
+    const page: AlbumLayoutPage = { id: newElementId('page'), elements: [text] };
+    const next = [...pages, page];
+    setLayoutPages(next);
+    setLayoutPageIndex(next.length - 1);
+    setSelectedElementId(text.id);
+  };
+
+  const removePage = () => {
+    if (!layoutPages || layoutPageIndex === 0) return;
+    const next = layoutPages.filter((_, index) => index !== layoutPageIndex);
+    setLayoutPages(next);
+    setLayoutPageIndex(Math.min(layoutPageIndex, next.length - 1));
+    setSelectedElementId(null);
+  };
+
+  const removeElement = (elementId: string) => {
+    setLayoutPages((prev) =>
+      prev
+        ? prev.map((page, index) =>
+            index !== layoutPageIndex
+              ? page
+              : { ...page, elements: page.elements.filter((el) => el.id !== elementId) },
+          )
+        : prev,
+    );
+    setSelectedElementId(null);
+  };
+
+  const resetLayout = () => {
+    if (layoutPages && !window.confirm('按当前照片和风格重新生成排版？已拖动的位置会被覆盖。')) return;
+    setLayoutPages(makeLayout());
+    setLayoutPageIndex(0);
+    setSelectedElementId(null);
+  };
+
   const save = async () => {
     if (ids.length === 0) {
       setStep(1);
@@ -107,7 +280,7 @@ export default function AlbumEditor() {
       return;
     }
     if (!title.trim()) {
-      setStep(6);
+      setStep(7);
       toast('给影集起个标题', 'error');
       return;
     }
@@ -120,6 +293,7 @@ export default function AlbumEditor() {
           coverPhotoId: coverId,
           stylePreset: style,
           typography: typo,
+          layout: layoutPages,
         });
         await queryClient.invalidateQueries();
         toast('影集已更新');
@@ -131,6 +305,7 @@ export default function AlbumEditor() {
           coverPhotoId: coverId ?? undefined,
           stylePreset: style,
           typography: typo,
+          layout: layoutPages,
         });
         await queryClient.invalidateQueries();
         toast('影集已生成');
@@ -153,7 +328,9 @@ export default function AlbumEditor() {
     );
   }
 
-  const canNext = step < 6;
+  const canNext = step < 7;
+  const currentPage = layoutPages?.[layoutPageIndex];
+  const selectedElement = currentPage?.elements.find((el) => el.id === selectedElementId);
 
   return (
     <div className="page editor-page">
@@ -428,6 +605,162 @@ export default function AlbumEditor() {
           {step === 6 && (
             <section className="editor-panel">
               <div className="panel-head">
+                <h2>排版</h2>
+                <button className="btn ghost small" onClick={resetLayout}>
+                  按当前照片重新生成
+                </button>
+              </div>
+              <p className="muted small">
+                拖动照片或文字改变位置；一页可以放多张照片，也可以只放文字。单击元素后可在左侧修改内容。
+              </p>
+              {!layoutPages || !currentPage ? (
+                <button className="btn" onClick={resetLayout}>
+                  生成可编辑排版
+                </button>
+              ) : (
+                <div className="layout-studio">
+                  <aside className="layout-side">
+                    <div className="layout-pages">
+                      {layoutPages.map((page, index) => (
+                        <button
+                          key={page.id}
+                          className={`layout-page-tab ${index === layoutPageIndex ? 'active' : ''}`}
+                          onClick={() => {
+                            setLayoutPageIndex(index);
+                            setSelectedElementId(null);
+                          }}
+                        >
+                          <span>{index === 0 ? '封面' : `第 ${index + 1} 页`}</span>
+                          <i>{page.elements.filter((el) => el.kind === 'photo').length} 图</i>
+                        </button>
+                      ))}
+                    </div>
+                    <div className="layout-page-tools">
+                      <button className="btn ghost small" onClick={addTextOnlyPage}>
+                        ＋ 文字页
+                      </button>
+                      <button className="btn ghost small" disabled={layoutPageIndex === 0} onClick={removePage}>
+                        删除本页
+                      </button>
+                    </div>
+                    <div className="field">
+                      <span>往本页加照片</span>
+                      <select className="input" value={addPhotoId} onChange={(e) => setAddPhotoId(e.target.value)}>
+                        <option value="">选择照片…</option>
+                        {orderedPhotos.map((photo) => (
+                          <option key={photo.id} value={photo.id}>
+                            {photo.originalName}
+                          </option>
+                        ))}
+                      </select>
+                      <button
+                        className="btn ghost small"
+                        disabled={!addPhotoId}
+                        onClick={() => addPhotoToPage(addPhotoId)}
+                      >
+                        添加到本页
+                      </button>
+                    </div>
+                    <button className="btn ghost small" onClick={addTextToPage}>
+                      ＋ 文字
+                    </button>
+                    {selectedElement ? (
+                      <div className="layout-inspector">
+                        {selectedElement.kind === 'text' ? (
+                          <>
+                            <div className="field">
+                              <span>文字内容</span>
+                              <textarea
+                                className="textarea"
+                                value={selectedElement.text ?? ''}
+                                onChange={(e) => updateElement(selectedElement.id, { text: e.target.value })}
+                              />
+                            </div>
+                            <div className="chips">
+                              <button
+                                className={`chip ${selectedElement.role !== 'title' ? 'active' : ''}`}
+                                onClick={() => updateElement(selectedElement.id, { role: 'body' })}
+                              >
+                                正文
+                              </button>
+                              <button
+                                className={`chip ${selectedElement.role === 'title' ? 'active' : ''}`}
+                                onClick={() => updateElement(selectedElement.id, { role: 'title' })}
+                              >
+                                标题
+                              </button>
+                            </div>
+                          </>
+                        ) : (
+                          <p className="muted small">拖动照片调整位置，也可以继续往这一页加照片。</p>
+                        )}
+                        <button className="btn text small" onClick={() => removeElement(selectedElement.id)}>
+                          删除这个元素
+                        </button>
+                      </div>
+                    ) : (
+                      <p className="muted small">点一下页面里的照片或文字，就能在这里修改。</p>
+                    )}
+                  </aside>
+
+                  <div className="layout-canvas-wrap">
+                    <div
+                      className="layout-canvas"
+                      style={{
+                        background: STYLE_PRESETS[style].background,
+                        color: STYLE_PRESETS[style].ink,
+                      }}
+                      onClick={() => setSelectedElementId(null)}
+                    >
+                      {currentPage.elements.map((element) => (
+                        <div
+                          key={element.id}
+                          className={`layout-el ${element.kind} ${
+                            selectedElementId === element.id ? 'selected' : ''
+                          }`}
+                          style={{
+                            left: `${element.x * 100}%`,
+                            top: `${element.y * 100}%`,
+                            width: `${element.w * 100}%`,
+                            height: `${element.h * 100}%`,
+                          }}
+                          onPointerDown={(event) => startDrag(event, element)}
+                          onPointerMove={(event) => onDragMove(event, element)}
+                          onPointerUp={endDrag}
+                          onPointerCancel={endDrag}
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            setSelectedElementId(element.id);
+                          }}
+                        >
+                          {element.kind === 'photo' && element.photoId ? (
+                            <img src={`/media/thumb/${element.photoId}/640`} alt="" draggable={false} />
+                          ) : (
+                            <span
+                              className={`layout-text ${element.role === 'title' ? 'title' : 'body'}`}
+                            >
+                              {element.text || '（空文字）'}
+                            </span>
+                          )}
+                        </div>
+                      ))}
+                      {currentPage.elements.length === 0 && (
+                        <p className="layout-empty">这一页是空的，从左侧加照片或文字。</p>
+                      )}
+                    </div>
+                    <p className="muted small layout-canvas-foot">
+                      {layoutPageIndex === 0 ? '封面' : `第 ${layoutPageIndex + 1} 页`} ·{' '}
+                      {currentPage.elements.length} 个元素 · 位置会随影集一起保存
+                    </p>
+                  </div>
+                </div>
+              )}
+            </section>
+          )}
+
+          {step === 7 && (
+            <section className="editor-panel">
+              <div className="panel-head">
                 <h2>生成</h2>
               </div>
               <div className="final-grid">
@@ -439,7 +772,24 @@ export default function AlbumEditor() {
                       value={title}
                       maxLength={40}
                       placeholder="例如：八月在海边"
-                      onChange={(e) => setTitle(e.target.value)}
+                      onChange={(e) => {
+                        const value = e.target.value;
+                        setTitle(value);
+                        setLayoutPages((prev) =>
+                          prev
+                            ? prev.map((page, index) =>
+                                index === 0
+                                  ? {
+                                      ...page,
+                                      elements: page.elements.map((el) =>
+                                        el.id === 'cover-title' ? { ...el, text: value } : el,
+                                      ),
+                                    }
+                                  : page,
+                              )
+                            : prev,
+                        );
+                      }}
                     />
                   </div>
                   <dl className="final-summary">
@@ -485,12 +835,12 @@ export default function AlbumEditor() {
             上一步
           </button>
           <span className="muted small">
-            {step} / 6 · {ids.length} 张照片
+            {step} / 7 · {ids.length} 张照片
           </span>
           <button
             className="btn small"
             disabled={!canNext}
-            onClick={() => setStep((s) => Math.min(6, s + 1))}
+            onClick={() => setStep((s) => Math.min(7, s + 1))}
           >
             下一步
           </button>

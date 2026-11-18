@@ -340,6 +340,137 @@
   text-align: center;
 }
 
+/* ---------- 自由排版 ---------- */
+.layout-studio {
+  display: grid;
+  grid-template-columns: 240px minmax(0, 1fr);
+  gap: 28px;
+  margin-top: 18px;
+  align-items: start;
+}
+
+.layout-side {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.layout-pages {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.layout-page-tab {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  font-size: 12px;
+  text-align: left;
+}
+
+.layout-page-tab i {
+  font-style: normal;
+  font-size: 10.5px;
+  color: var(--muted);
+}
+
+.layout-page-tab.active {
+  border-color: var(--ink);
+  background: rgba(255, 255, 255, 0.82);
+}
+
+.layout-page-tools {
+  display: flex;
+  gap: 8px;
+}
+
+.layout-inspector {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--line);
+}
+
+.layout-canvas-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  align-items: flex-start;
+}
+
+.layout-canvas {
+  position: relative;
+  width: min(100%, 420px);
+  aspect-ratio: 210 / 297;
+  border: 1px solid var(--line-strong);
+  box-shadow: var(--shadow-card);
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+}
+
+.layout-el {
+  position: absolute;
+  overflow: hidden;
+  cursor: grab;
+  touch-action: none;
+}
+
+.layout-el:active {
+  cursor: grabbing;
+}
+
+.layout-el.selected {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.layout-el img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+  display: block;
+}
+
+.layout-text {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  white-space: pre-wrap;
+  line-height: 1.6;
+}
+
+.layout-text.title {
+  font-family: var(--serif);
+  font-size: 22px;
+  letter-spacing: 0.08em;
+}
+
+.layout-text.body {
+  font-size: 12px;
+  opacity: 0.88;
+}
+
+.layout-empty {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.layout-canvas-foot {
+  margin: 0;
+}
+
 .style-grid {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
@@ -742,6 +873,24 @@
 
 .reader-photo:hover img {
   filter: brightness(1.04);
+}
+
+.reader-text {
+  position: absolute;
+  overflow: hidden;
+  white-space: pre-wrap;
+  line-height: 1.6;
+  z-index: 2;
+}
+
+.reader-text.title {
+  font-size: clamp(20px, 2.6vw, 32px);
+  letter-spacing: 0.08em;
+}
+
+.reader-text.body {
+  font-size: 13px;
+  opacity: 0.86;
 }
 
 .reader-cover-title {
