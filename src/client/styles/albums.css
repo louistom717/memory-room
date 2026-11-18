@@ -1157,6 +1157,13 @@
   animation: page-curl-next 680ms cubic-bezier(0.32, 0.04, 0.24, 1) forwards;
 }
 
+/* 跟手时卷曲高光由拖动进度驱动 */
+.reader-turn.driven::before {
+  animation: none;
+  opacity: calc(var(--turn-progress, 0) * 0.78);
+  transform: none;
+}
+
 .reader-turn.prev::before {
   left: 0;
   width: 26%;
@@ -1169,6 +1176,13 @@
     transparent 72%
   );
   animation: page-curl-prev 680ms cubic-bezier(0.32, 0.04, 0.24, 1) forwards;
+}
+
+.reader-turn.driven.next::before,
+.reader-turn.driven.prev::before {
+  animation: none;
+  opacity: calc(var(--turn-progress, 0) * 0.78);
+  transform: none;
 }
 
 @keyframes page-curl-next {
@@ -1209,6 +1223,13 @@
 .reader-turn.prev {
   transform-origin: right center;
   animation: page-flip-prev 680ms cubic-bezier(0.32, 0.04, 0.24, 1) forwards;
+}
+
+/* 拖动 / 滚轮翻页由 JS 直接给 transform，不再叠加关键帧动画 */
+.reader-turn.driven,
+.reader-turn.driven.next,
+.reader-turn.driven.prev {
+  animation: none;
 }
 
 .reader-turn::after {

@@ -1,10 +1,20 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError } from '../api.ts';
 import { useApp } from '../state.ts';
 import { STYLE_PRESETS } from '../../shared/albumLayout.ts';
 import type { AlbumPage, StylePreset } from '../../shared/albumLayout.ts';
+import {
+  dragProgress,
+  readerHitZone,
+  settleDuration,
+  shouldCompleteTurn,
+  turnAngle,
+  zoneDirection,
+} from '../../shared/readerGesture.ts';
+import type { TurnDirection } from '../../shared/readerGesture.ts';
+import { playPaperTurn } from '../lib/paperSound.ts';
 import type { Album } from '../../shared/types.ts';
 import { formatShortDate } from '../lib/format.ts';
 import '../styles/albums.css';
@@ -117,6 +127,26 @@ function PageSheet({
   );
 }
 
+interface TurnState {
+  from: number;
+  dir: TurnDirection;
+  progress: number;
+  /** 释放后的过渡时长，拖动过程中为 0（直接跟手） */
+  settle: number;
+  mode: 'drag' | 'settle';
+}
+
+interface TurnDrag {
+  from: number;
+  startX: number;
+  lastX: number;
+  width: number;
+  dir: TurnDirection;
+  velocity: number;
+  lastAt: number;
+  moved: boolean;
+}
+
 export default function AlbumReader() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
@@ -125,28 +155,153 @@ export default function AlbumReader() {
   const detailQuery = useQuery({ queryKey: ['album', id], queryFn: () => api.album(id!), enabled: Boolean(id) });
   const [index, setIndex] = useState(0);
   // 翻页动画期间盖在最上层的旧页，动画结束后卸载
-  const [turn, setTurn] = useState<{ from: number; dir: 'next' | 'prev' } | null>(null);
+  const [turn, setTurn] = useState<TurnState | null>(null);
   const [exportOpen, setExportOpen] = useState(false);
   const [preset, setPreset] = useState<'a4' | 'square'>('a4');
   const [includeNotes, setIncludeNotes] = useState(true);
   const [exporting, setExporting] = useState(false);
+  const bookRef = useRef<HTMLDivElement | null>(null);
+  const dragRef = useRef<TurnDrag | null>(null);
+  const finishTimer = useRef<number | null>(null);
+  const suppressClick = useRef(false);
 
   const album = detailQuery.data?.album;
   const pages = detailQuery.data?.pages ?? [];
   const page = pages[index];
 
+  const clearFinishTimer = () => {
+    if (finishTimer.current !== null) {
+      window.clearTimeout(finishTimer.current);
+      finishTimer.current = null;
+    }
+  };
+
+  /** 滚轮、键盘与箭头共用的翻页：从 0 平滑转到 180°，与拖动释放后的动效一致。 */
+  const animateTurn = useCallback(
+    (dir: TurnDirection) => {
+      if (turn) return;
+      const target = dir === 'next' ? index + 1 : index - 1;
+      if (target < 0 || target >= pages.length) return;
+      clearFinishTimer();
+      setTurn({ from: index, dir, progress: 0, settle: 0, mode: 'settle' });
+      setIndex(target);
+      playPaperTurn(1);
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          const duration = settleDuration(0);
+          setTurn((prev) => (prev ? { ...prev, progress: 1, settle: duration } : prev));
+          finishTimer.current = window.setTimeout(() => setTurn(null), duration + 30);
+        });
+      });
+    },
+    [index, pages.length, turn],
+  );
+
   const go = useCallback(
     (next: number) => {
-      if (next < 0 || next >= pages.length) return;
-      setTurn({ from: index, dir: next > index ? 'next' : 'prev' });
-      setIndex(next);
+      if (next < 0 || next >= pages.length || next === index) return;
+      animateTurn(next > index ? 'next' : 'prev');
     },
-    [index, pages.length],
+    [animateTurn, index, pages.length],
   );
+
+  const onPointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (event.button !== 0 || turn) return;
+    const rect = event.currentTarget.getBoundingClientRect();
+    if (rect.width <= 0) return;
+    // 命中判定：边缘 10% 优先翻页，正文区不在这里处理
+    const zone = readerHitZone((event.clientX - rect.left) / rect.width);
+    const dir = zoneDirection(zone);
+    if (!dir) return;
+    const target = dir === 'next' ? index + 1 : index - 1;
+    if (target < 0 || target >= pages.length) return;
+    event.preventDefault();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    dragRef.current = {
+      from: index,
+      startX: event.clientX,
+      lastX: event.clientX,
+      width: rect.width,
+      dir,
+      velocity: 0,
+      lastAt: performance.now(),
+      moved: false,
+    };
+    suppressClick.current = false;
+    setTurn({ from: index, dir, progress: 0, settle: 0, mode: 'drag' });
+    setIndex(target);
+  };
+
+  const onPointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
+    const drag = dragRef.current;
+    if (!drag) return;
+    const now = performance.now();
+    const elapsed = Math.max(1, now - drag.lastAt);
+    drag.velocity = (event.clientX - drag.lastX) / elapsed;
+    drag.lastX = event.clientX;
+    drag.lastAt = now;
+    if (Math.abs(event.clientX - drag.startX) > 3) {
+      drag.moved = true;
+      suppressClick.current = true;
+    }
+    const progress = dragProgress(event.clientX - drag.startX, drag.width, drag.dir);
+    setTurn((prev) => (prev ? { ...prev, progress } : prev));
+  };
+
+  const settleDrag = (complete: boolean, drag: TurnDrag) => {
+    const duration = settleDuration(drag.velocity);
+    setTurn((prev) => (prev ? { ...prev, settle: duration, mode: 'settle' } : prev));
+    requestAnimationFrame(() => {
+      setTurn((prev) => (prev ? { ...prev, progress: complete ? 1 : 0 } : prev));
+      clearFinishTimer();
+      finishTimer.current = window.setTimeout(() => {
+        setTurn(null);
+        if (!complete) setIndex(drag.from);
+      }, duration + 30);
+    });
+    if (complete) playPaperTurn(1);
+  };
+
+  const onPointerUp = (event: React.PointerEvent<HTMLDivElement>) => {
+    const drag = dragRef.current;
+    if (!drag) return;
+    dragRef.current = null;
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
+    settleDrag(shouldCompleteTurn(event.clientX - drag.startX, drag.width, drag.dir), drag);
+  };
+
+  const onPointerCancel = () => {
+    const drag = dragRef.current;
+    if (!drag) return;
+    dragRef.current = null;
+    settleDrag(false, drag);
+  };
 
   useEffect(() => {
     setIndex(0);
+    setTurn(null);
   }, [id]);
+
+  useEffect(() => () => clearFinishTimer(), []);
+
+  // 滚轮翻页：与拖动释放后走同一条 180° 动画
+  useEffect(() => {
+    const book = bookRef.current;
+    if (!book) return;
+    let lastAt = 0;
+    const onWheel = (event: WheelEvent) => {
+      if (Math.abs(event.deltaY) < 4) return;
+      event.preventDefault();
+      const now = performance.now();
+      if (now - lastAt < 240) return;
+      lastAt = now;
+      animateTurn(event.deltaY > 0 ? 'next' : 'prev');
+    };
+    book.addEventListener('wheel', onWheel, { passive: false });
+    return () => book.removeEventListener('wheel', onWheel);
+  }, [animateTurn]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -232,13 +387,39 @@ export default function AlbumReader() {
         </button>
 
         <div className="reader-page-wrap">
-          <div className="reader-book">
+          <div
+            className="reader-book"
+            ref={bookRef}
+            onPointerDown={onPointerDown}
+            onPointerMove={onPointerMove}
+            onPointerUp={onPointerUp}
+            onPointerCancel={onPointerCancel}
+            onClickCapture={(event) => {
+              if (!suppressClick.current) return;
+              event.preventDefault();
+              event.stopPropagation();
+              suppressClick.current = false;
+            }}
+          >
             <PageSheet album={album} page={page} presetStyle={presetStyle} onOpenPhoto={openViewer} />
             {turn && pages[turn.from] ? (
               <div
-                key={`${turn.from}-${turn.dir}`}
-                className={`reader-turn ${turn.dir}`}
-                onAnimationEnd={() => setTurn(null)}
+                key={`${turn.from}-${turn.dir}-${turn.mode}`}
+                className={`reader-turn driven ${turn.dir}`}
+                style={
+                  {
+                    transform: `rotateY(${turnAngle(turn.progress, turn.dir)}deg)`,
+                    transition: turn.settle
+                      ? `transform ${turn.settle}ms cubic-bezier(0.22, 0.61, 0.36, 1)`
+                      : 'none',
+                    '--turn-progress': String(turn.progress),
+                  } as React.CSSProperties
+                }
+                onTransitionEnd={(event) => {
+                  if (event.target === event.currentTarget && turn.mode === 'settle' && turn.progress === 1) {
+                    setTurn(null);
+                  }
+                }}
               >
                 <PageSheet
                   album={album}
@@ -250,7 +431,7 @@ export default function AlbumReader() {
             ) : null}
           </div>
           <p className="reader-footnote muted small">
-            第 {page.pageNumber} 页 / 共 {pages.length} 页 · 左右方向键翻页，点照片可写随笔
+            第 {page.pageNumber} 页 / 共 {pages.length} 页 · 左右边缘拖动翻页，滚轮或方向键也可以翻
           </p>
         </div>
 

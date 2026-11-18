@@ -17,10 +17,11 @@ function keyframes(name: string): string {
 
 describe('影集阅读器：仿真翻页', () => {
   it('翻页时旧页作为独立纸面盖在上层，动画结束后卸载', () => {
-    expect(reader).toContain('className={`reader-turn ${turn.dir}`}');
-    expect(reader).toContain('onAnimationEnd={() => setTurn(null)}');
+    expect(reader).toContain('className={`reader-turn driven ${turn.dir}`}');
+    expect(reader).toContain('onTransitionEnd={(event) =>');
+    expect(reader).toContain('setTurn(null)');
     expect(reader).toContain('page={pages[turn.from]}');
-    expect(reader).toContain('setTurn({ from: index, dir: next > index ? \'next\' : \'prev\' })');
+    expect(reader).toContain('turnAngle(turn.progress, turn.dir)');
   });
 
   it('前后翻页分别绕左、右书脊做 3D 旋转', () => {
