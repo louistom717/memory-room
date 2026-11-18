@@ -31,7 +31,7 @@ describe('页面比例：三种画幅', () => {
 
   it('编辑器的画布与阅读器共用同一个比例值', () => {
     expect(editor).toContain('PAGE_RATIOS[ratio].label');
-    expect(editor).toContain("className={`layout-canvas ratio-${pageRatio}`}");
+    expect(editor).toContain("className={`layout-canvas ratio-${pageRatio} template-${activeTemplate}`}");
     expect(editor).toContain('aspectRatio: pageRatioCss(pageRatio)');
     expect(reader).toContain('aspectRatio: spreadRatioCss(album.pageRatio)');
     expect(reader).toContain('className={`page reader-shell style-${album.stylePreset} ratio-${normalizePageRatio(album.pageRatio)}`}');

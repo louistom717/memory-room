@@ -81,9 +81,14 @@ export interface AlbumLayoutElement {
   fontFamily?: TitleFont;
 }
 
+/** 内页模板：整页大图 / 上图下文 / 双图并列 / 纯文字页，或自由排版。 */
+export type AlbumPageTemplate = 'full' | 'stacked' | 'duo' | 'text' | 'free';
+
 export interface AlbumLayoutPage {
   id: string;
   elements: AlbumLayoutElement[];
+  /** 页面模板；缺省按自由排版处理，旧排版不会被重新摆放 */
+  template?: AlbumPageTemplate;
 }
 
 export type SpineTextSlot = 'author' | 'issue' | 'publisher' | 'custom';

@@ -25,11 +25,18 @@ import {
   normalizeAlbumTypography,
   normalizeSpineTexts,
 } from '../../shared/albumModel.ts';
+import {
+  PAGE_TEMPLATES,
+  PAGE_TEMPLATE_IDS,
+  applyPageTemplate,
+  normalizePageTemplate,
+} from '../../shared/albumTemplates.ts';
 import { insertAt, moveItem, parsePosition } from '../../shared/order.ts';
 import type {
   AlbumLayoutElement,
   AlbumLayoutPage,
   AlbumPageRatio,
+  AlbumPageTemplate,
   AlbumSpineText,
   AlbumStyle,
   AlbumTypography,
@@ -58,6 +65,10 @@ const SPINE_PLACEHOLDERS: Record<SpineTextSlot, string> = {
 };
 
 const TEXT_COLORS = ['#22201d', '#8c5a3c', '#b03a2e', '#3f6b5f', '#3d4f8c', '#7a3d6b'];
+
+function pageTemplateLabel(template: AlbumPageTemplate): string {
+  return template === 'free' ? '自由排版' : PAGE_TEMPLATES[template].label;
+}
 
 export default function AlbumEditor() {
   const { id } = useParams<{ id: string }>();
@@ -196,6 +207,10 @@ export default function AlbumEditor() {
   const newElementId = (prefix: string) =>
     `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
 
+  /** 封面永远自由编辑；内页按自身模板决定是否可以手动挪动。 */
+  const activeTemplate: AlbumPageTemplate =
+    layoutPageIndex === 0 ? 'free' : normalizePageTemplate(layoutPages?.[layoutPageIndex]?.template);
+
   const updateElement = (elementId: string, patch: Partial<AlbumLayoutElement>) => {
     setLayoutPages((prev) =>
       prev
@@ -219,6 +234,7 @@ export default function AlbumEditor() {
   };
 
   const startDrag = (event: React.PointerEvent<HTMLDivElement>, element: AlbumLayoutElement) => {
+    if (activeTemplate !== 'free') return;
     const canvas = (event.currentTarget.closest('.layout-canvas') as HTMLElement | null)?.getBoundingClientRect();
     if (!canvas) return;
     event.preventDefault();
@@ -254,6 +270,7 @@ export default function AlbumEditor() {
   };
 
   const startResize = (event: React.PointerEvent<HTMLSpanElement>, element: AlbumLayoutElement) => {
+    if (activeTemplate !== 'free') return;
     const photo = element.photoId ? knownPhotos[element.photoId] : undefined;
     const canvas = (event.currentTarget.closest('.layout-canvas') as HTMLElement | null)?.getBoundingClientRect();
     if (!photo || photo.width <= 0 || photo.height <= 0 || !canvas) return;
@@ -299,9 +316,12 @@ export default function AlbumEditor() {
     };
     setLayoutPages((prev) =>
       prev
-        ? prev.map((page, index) =>
-            index === layoutPageIndex ? { ...page, elements: [...page.elements, element] } : page,
-          )
+        ? prev.map((page, index) => {
+            if (index !== layoutPageIndex) return page;
+            const next = { ...page, elements: [...page.elements, element] };
+            const template = normalizePageTemplate(page.template);
+            return template === 'free' ? next : applyPageTemplate(next, template);
+          })
         : prev,
     );
     setSelectedElementId(element.id);
@@ -320,9 +340,12 @@ export default function AlbumEditor() {
     };
     setLayoutPages((prev) =>
       prev
-        ? prev.map((page, index) =>
-            index === layoutPageIndex ? { ...page, elements: [...page.elements, element] } : page,
-          )
+        ? prev.map((page, index) => {
+            if (index !== layoutPageIndex) return page;
+            const next = { ...page, elements: [...page.elements, element] };
+            const template = normalizePageTemplate(page.template);
+            return template === 'free' ? next : applyPageTemplate(next, template);
+          })
         : prev,
     );
     setSelectedElementId(element.id);
@@ -355,7 +378,10 @@ export default function AlbumEditor() {
       w: 0.76,
       h: 0.2,
     };
-    const page: AlbumLayoutPage = { id: newElementId('page'), elements: [text] };
+    const page = applyPageTemplate(
+      { id: newElementId('page'), template: 'text', elements: [text] },
+      'text',
+    );
     // 新页插在当前选中页的下一页，而不是永远追加到最后
     const at = Math.min(layoutPageIndex + 1, pages.length);
     setLayoutPages(insertAt(pages, at, page));
@@ -365,7 +391,7 @@ export default function AlbumEditor() {
 
   const addBlankPage = () => {
     const pages = layoutPages ?? makeLayout();
-    const page: AlbumLayoutPage = { id: newElementId('page'), elements: [] };
+    const page: AlbumLayoutPage = { id: newElementId('page'), template: 'free', elements: [] };
     const at = Math.min(layoutPageIndex + 1, pages.length);
     setLayoutPages(insertAt(pages, at, page));
     setLayoutPageIndex(at);
@@ -401,6 +427,17 @@ export default function AlbumEditor() {
               ? page
               : { ...page, elements: page.elements.filter((el) => el.id !== elementId) },
           )
+        : prev,
+    );
+    setSelectedElementId(null);
+  };
+
+  /** 单页切换模板或自由排版；只改本页元素的摆放，不删内容。 */
+  const setPageTemplate = (template: AlbumPageTemplate) => {
+    if (layoutPageIndex === 0) return;
+    setLayoutPages((prev) =>
+      prev
+        ? prev.map((page, index) => (index === layoutPageIndex ? applyPageTemplate(page, template) : page))
         : prev,
     );
     setSelectedElementId(null);
@@ -763,7 +800,10 @@ export default function AlbumEditor() {
                           }}
                         >
                           <span>{index === 0 ? '封面' : `第 ${index + 1} 页`}</span>
-                          <i>{page.elements.filter((el) => el.kind === 'photo').length} 图</i>
+                          <i>
+                            {pageTemplateLabel(index === 0 ? 'free' : normalizePageTemplate(page.template))} ·{' '}
+                            {page.elements.filter((el) => el.kind === 'photo').length} 图
+                          </i>
                         </button>
                       ))}
                     </div>
@@ -778,6 +818,34 @@ export default function AlbumEditor() {
                         删除本页
                       </button>
                     </div>
+                    {layoutPageIndex > 0 && (
+                      <div className="field layout-template-field">
+                        <span>本页版式</span>
+                        <div className="chips">
+                          {PAGE_TEMPLATE_IDS.map((templateId) => (
+                            <button
+                              key={templateId}
+                              className={`chip ${activeTemplate === templateId ? 'active' : ''}`}
+                              title={PAGE_TEMPLATES[templateId].description}
+                              onClick={() => setPageTemplate(templateId)}
+                            >
+                              {PAGE_TEMPLATES[templateId].label}
+                            </button>
+                          ))}
+                          <button
+                            className={`chip ${activeTemplate === 'free' ? 'active' : ''}`}
+                            onClick={() => setPageTemplate('free')}
+                          >
+                            自由排版
+                          </button>
+                        </div>
+                        <p className="muted small">
+                          {activeTemplate === 'free'
+                            ? '自由排版：拖动照片和文字，位置会随影集保存。'
+                            : '模板会按当前照片与文字自动排版；想手动挪动就切到自由排版。'}
+                        </p>
+                      </div>
+                    )}
                     <div className="field">
                       <span>往本页加照片</span>
                       {orderedPhotos.length === 0 ? (
@@ -909,7 +977,8 @@ export default function AlbumEditor() {
 
                   <div className="layout-canvas-wrap">
                     <div
-                      className={`layout-canvas ratio-${pageRatio}`}
+                      className={`layout-canvas ratio-${pageRatio} template-${activeTemplate}`}
+                      data-template={activeTemplate}
                       style={{
                         background: STYLE_PRESETS[style].background,
                         color: STYLE_PRESETS[style].ink,
@@ -955,7 +1024,7 @@ export default function AlbumEditor() {
                               {element.text || '（空文字）'}
                             </span>
                           )}
-                          {element.kind === 'photo' && selectedElementId === element.id ? (
+                          {element.kind === 'photo' && selectedElementId === element.id && activeTemplate === 'free' ? (
                             <span
                               className="layout-resize"
                               aria-label="拖动调整照片大小"

@@ -3,6 +3,7 @@ import type {
   AlbumLayoutElement,
   AlbumLayoutPage,
   AlbumPageRatio,
+  AlbumPageTemplate,
   AlbumStyle,
   BodyPosition,
   BodySize,
@@ -12,6 +13,7 @@ import type {
   TitleFont,
 } from './types.ts';
 import { defaultCoverBlocks } from './coverLayout.ts';
+import { normalizePageTemplate, templatePhotoBoxes } from './albumTemplates.ts';
 
 export interface AlbumBlock {
   photoId: string;
@@ -299,6 +301,7 @@ export function normalizeAlbumLayout(input: unknown): AlbumLayoutPage[] | null {
     pages.push({
       id: typeof page.id === 'string' && page.id ? page.id : `page-${pageIndex + 1}`,
       elements,
+      template: normalizePageTemplate(page.template),
     });
   });
   return pages.length > 0 ? pages : null;
@@ -333,25 +336,19 @@ export function defaultLayoutFor(params: {
   for (let i = 0; i < params.photoIds.length; i += perPage) {
     const slice = params.photoIds.slice(i, i + perPage);
     const pageNumber = pages.length + 1;
-    const elements: AlbumLayoutElement[] = [];
-    const base = singleLayout(params.stylePreset);
-    slice.forEach((photoId, idx) => {
-      const box =
-        slice.length === 2 && params.stylePreset === 'diary'
-          ? idx === 0
-            ? { x: 0.06, y: 0.07, w: 0.56, h: 0.4 }
-            : { x: 0.34, y: 0.5, w: 0.6, h: 0.4 }
-          : slice.length === 1
-            ? { x: base.x, y: base.y, w: base.w, h: base.h }
-            : { x: idx === 0 ? base.x : base.x + 0.46, y: base.y, w: base.w / 2 - 0.01, h: base.h };
-      elements.push({
+    // 默认走模板：单图用整页大图，双图并行；之后可单页切成自由排版
+    const template: AlbumPageTemplate = slice.length >= 2 ? 'duo' : 'full';
+    const boxes = templatePhotoBoxes(template, slice.length);
+    pages.push({
+      id: `page-${pageNumber}`,
+      template,
+      elements: slice.map((photoId, idx) => ({
         id: `page-${pageNumber}-photo-${idx + 1}`,
-        kind: 'photo',
+        kind: 'photo' as const,
         photoId,
-        ...box,
-      });
+        ...boxes[idx],
+      })),
     });
-    pages.push({ id: `page-${pageNumber}`, elements });
   }
   return pages;
 }

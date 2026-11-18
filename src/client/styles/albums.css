@@ -607,6 +607,11 @@
   gap: 8px;
 }
 
+/* 模板页由版式自动摆放，不显示可拖拽的手型 */
+.layout-canvas:not(.template-free) .layout-el {
+  cursor: default;
+}
+
 .layout-photo-picker {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
