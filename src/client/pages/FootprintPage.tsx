@@ -312,8 +312,11 @@ export default function FootprintPage() {
         ctx.scale(view.scale, view.scale);
         ctx.fillStyle = CITY_BOUNDARY_FILL;
         ctx.strokeStyle = CITY_BOUNDARY_STROKE.color;
+        // 画布已按视图缩放：除以 scale 后，线宽在屏幕上保持恒定细线，
+        // 城市被放大时相对轮廓自然变细，且不会随缩放变粗或糊边。
         ctx.lineWidth = CITY_BOUNDARY_STROKE.width / view.scale;
         ctx.lineJoin = 'round';
+        ctx.lineCap = 'round';
         for (const location of lit) {
           const path = cityPaths.get(location.cityCode);
           if (!path) continue;

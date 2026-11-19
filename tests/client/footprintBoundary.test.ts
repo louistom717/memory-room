@@ -40,6 +40,14 @@ describe('点亮城市绘制行政边界', () => {
     expect(source).toMatch(/ctx\.fill\(path\);\s*ctx\.stroke\(path\);/);
   });
 
+  it('描边细、屏幕线宽恒定，放大时相对轮廓收细，并保留圆角连接避免锯齿', () => {
+    expect(source).toMatch(/ctx\.lineWidth = CITY_BOUNDARY_STROKE\.width \/ view\.scale/);
+    expect(source).toMatch(/ctx\.lineJoin = 'round'/);
+    expect(source).toMatch(/ctx\.lineCap = 'round'/);
+    // 不再把线宽夹回变粗的区间，缩放后屏幕上始终是一条细线
+    expect(source).not.toMatch(/CITY_BOUNDARY_STROKE\.(minWidth|maxWidth)/);
+  });
+
   it('边界数据到达后重新绘制，点亮状态变化也会重绘', () => {
     expect(source).toMatch(/boundariesRef\.current = boundaries/);
     expect(source).toMatch(/\}, \[draw, locations, cities, assets, boundaries\]\)/);

@@ -42,6 +42,19 @@ function positionsOf(geometry: Geometry): Position[] {
   return [];
 }
 
+/** 每个环按顺序取出坐标点，不做摊平，便于检查环内重复点。 */
+function ringsOf(geometry: Geometry): Position[][] {
+  if (geometry.type === 'Polygon') return geometry.coordinates;
+  if (geometry.type === 'MultiPolygon') return geometry.coordinates.flat();
+  return [];
+}
+
+function decimalPlaces(value: number): number {
+  const text = String(value);
+  const dot = text.indexOf('.');
+  return dot < 0 ? 0 : text.length - dot - 1;
+}
+
 describe('城市边界索引', () => {
   it('按编码展开，一个行政边界可对应多个城市条目', () => {
     const index = buildCityBoundaryIndex({
@@ -126,7 +139,65 @@ describe('城市边界数据完整性', () => {
     expect(entry).toBeTruthy();
     expect(entry?.license).toMatch(/PDDL|Public Domain/i);
     expect(entry?.url).toMatch(/^https:\/\//);
+    // 固定到具体 commit，保证全量 ADM2 数据可复现。
+    expect(entry?.url).toContain('/wmgeolab/geoBoundaries/blob/9469f09/');
     expect(entry?.modifications).toBeTruthy();
+    expect(entry?.modifications).toMatch(/6 位小数/);
+    expect(entry?.modifications).toMatch(/scripts\/build-china-cities\.mjs/);
+  });
+});
+
+describe('边界几何精度', () => {
+  it('保留全量 ADM2 顶点并使用 6 位小数，而不是旧版的 4 位小数', () => {
+    let total = 0;
+    let precise = 0;
+    for (const feature of boundariesRaw.features) {
+      for (const [lng, lat] of positionsOf(feature.geometry)) {
+        total += 1;
+        expect(decimalPlaces(lng)).toBeLessThanOrEqual(6);
+        expect(decimalPlaces(lat)).toBeLessThanOrEqual(6);
+        if (decimalPlaces(lng) > 4 || decimalPlaces(lat) > 4) precise += 1;
+      }
+    }
+    // 旧文件全量 8,856 个坐标；全量 ADM2 子集保留岛屿与全部环，坐标数应超过 9,000。
+    expect(total).toBeGreaterThan(9000);
+    // 绝大多数坐标保留 5–6 位小数，证明没有退回旧的 4 位小数截断。
+    expect(precise / total).toBeGreaterThan(0.9);
+  });
+
+  it('所有环有效：至少 4 个点、首尾闭合、没有连续重复点', () => {
+    for (const feature of boundariesRaw.features) {
+      for (const ring of ringsOf(feature.geometry)) {
+        expect(ring.length).toBeGreaterThanOrEqual(4);
+        expect(ring[0]).toEqual(ring[ring.length - 1]);
+        for (let i = 1; i < ring.length; i += 1) {
+          expect(ring[i]).not.toEqual(ring[i - 1]);
+        }
+      }
+    }
+  });
+
+  it('索引覆盖 cities.json 里除直辖市、三沙与台湾外的全部城市，且不包含多余编码', () => {
+    const index = buildCityBoundaryIndex(boundariesRaw);
+    const chinaCities = cities.filter((city) => city.country === '中国');
+    const absent = ['CN-SANSHA', 'CN-TAIPEI', 'CN-KAOHSIUNG', 'CN-TAICHUNG', 'CN-TAINAN', 'CN-HUALIEN', 'CN-KENTING'];
+    const expected = chinaCities.filter(
+      (city) => !(city.code in REGION_PROVINCE_BY_CODE) && !absent.includes(city.code),
+    );
+    expect(expected.length).toBe(164);
+    expect(index.size).toBe(expected.length);
+    for (const city of expected) expect(index.has(city.code)).toBe(true);
+    const knownCodes = new Set(chinaCities.map((city) => city.code));
+    for (const code of index.keys()) expect(knownCodes.has(code)).toBe(true);
+  });
+
+  it('每个要素都是完整几何，编码数组非空且不含空字符串', () => {
+    for (const feature of boundariesRaw.features) {
+      expect(feature.geometry.type).toMatch(/^(Polygon|MultiPolygon)$/);
+      expect(Array.isArray(feature.properties.codes)).toBe(true);
+      expect(feature.properties.codes.length).toBeGreaterThan(0);
+      expect(feature.properties.codes.every((code) => typeof code === 'string' && code.length > 0)).toBe(true);
+    }
   });
 });
 
@@ -142,5 +213,12 @@ describe('点亮城市边界配色', () => {
     expect(strokeAlpha).toBeGreaterThan(alpha);
     expect(CITY_BOUNDARY_STROKE.width).toBeGreaterThan(0.5);
     expect(CITY_BOUNDARY_STROKE.width).toBeLessThan(2);
+  });
+
+  it('描边比填充更深且足够细，屏幕线宽保持不变', () => {
+    expect(CITY_BOUNDARY_STROKE.width).toBeGreaterThan(0.5);
+    expect(CITY_BOUNDARY_STROKE.width).toBeLessThan(2);
+    expect(CITY_BOUNDARY_STROKE).not.toHaveProperty('minWidth');
+    expect(CITY_BOUNDARY_STROKE).not.toHaveProperty('maxWidth');
   });
 });
