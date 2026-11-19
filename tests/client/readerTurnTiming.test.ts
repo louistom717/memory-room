@@ -35,7 +35,7 @@ describe('内容切换时机：翻页中锁定，落地后同步切换', () => {
 
   it('过渡结束事件作为兜底，也同时切换摊面并卸载纸页', () => {
     expect(reader).toMatch(
-      /onTransitionEnd=\{\(event\) => \{[\s\S]*?setSpread\(turn\.dir === 'next' \? turn\.from \+ 1 : turn\.from - 1\);\s*setTurn\(null\);/,
+      /onTransitionEnd=\{\s*index === 0\s*\?\s*\(event\) => \{[\s\S]*?if \(event\.propertyName !== 'transform'\) return;[\s\S]*?setSpread\(turn\.dir === 'next' \? turn\.from \+ 1 : turn\.from - 1\);\s*setTurn\(null\);/,
     );
   });
 

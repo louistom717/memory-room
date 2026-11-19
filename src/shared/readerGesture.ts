@@ -34,6 +34,55 @@ export function dragVerticalCurl(deltaY: number, height: number): number {
   return clamp(deltaY / height, -1, 1);
 }
 
+/** 书页横向切成多少条带拼出连续卷曲。 */
+export const TURN_STRIP_COUNT = 6;
+
+/** 翻页中段额外的卷曲弧度，靠近自由边最明显。 */
+export const CURL_MAX_DEG = 24;
+
+/**
+ * 卷曲权重：0 在书脊、1 在自由边。
+ * 书脊保留极轻弧度，向自由边平滑递增，保证曲面连续无折痕。
+ */
+export function curlWeight(t: number): number {
+  const v = clamp(Number.isFinite(t) ? t : 0, 0, 1);
+  return 0.22 + 0.78 * v * v;
+}
+
+/**
+ * 把整页翻角分配到每条横带。
+ *
+ * 角度总和始终等于整页翻角：进度 0 / 1 时曲率为零（平直），
+ * 中段曲率最大，且自由边（靠近拖拽角落）弯曲最多、书脊侧最少。
+ */
+export function curlStripAngles(
+  progress: number,
+  dir: TurnDirection,
+  strips = TURN_STRIP_COUNT,
+  curlStrength = 1,
+): number[] {
+  const count = Math.max(1, Math.floor(Number.isFinite(strips) ? strips : TURN_STRIP_COUNT));
+  const p = clamp(Number.isFinite(progress) ? progress : 0, 0, 1);
+  const plane = turnAngle(p, dir);
+  const base = plane / count;
+  const amplitude = Math.sin(Math.PI * p) * CURL_MAX_DEG * clamp(curlStrength, 0, 1);
+  const weights = Array.from({ length: count }, (_, index) => curlWeight((index + 0.5) / count));
+  const mean = weights.reduce((sum, weight) => sum + weight, 0) / count;
+  // 翻页方向决定正负角：让自由边的条带比书脊侧转得更多
+  const bendSign = dir === 'next' ? -1 : 1;
+  return weights.map((weight) => round(base + amplitude * bendSign * (weight - mean)));
+}
+
+/** 纵向卷曲：靠近自由边的条带倾斜更多，拖拽点附近卷得最明显。 */
+export function curlTiltY(curlY: number, t: number): number {
+  const y = clamp(Number.isFinite(curlY) ? curlY : 0, -1, 1);
+  return round(y * 5 * curlWeight(t));
+}
+
+function round(value: number): number {
+  return Math.round(value * 100) / 100;
+}
+
 export type ReaderHitZone = 'turn-prev' | 'turn-next' | 'body';
 export type TurnDirection = 'next' | 'prev';
 

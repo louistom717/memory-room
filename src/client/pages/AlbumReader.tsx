@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError } from '../api.ts';
@@ -11,14 +11,16 @@ import {
   BOUNCE_EASING,
   TURN_DURATION,
   TURN_EASING,
+  TURN_STRIP_COUNT,
   completeDuration,
+  curlStripAngles,
+  curlTiltY,
   dragProgress,
   dragVerticalCurl,
   pageCurl,
   readerHitZone,
   settleDuration,
   shouldCompleteTurn,
-  turnAngle,
   zoneDirection,
 } from '../../shared/readerGesture.ts';
 import type { TurnDirection } from '../../shared/readerGesture.ts';
@@ -151,6 +153,8 @@ interface TurnDrag {
   velocity: number;
   lastAt: number;
   moved: boolean;
+  /** 按下位置带来的角落卷曲倾向：底部为正，顶部为负 */
+  originCurl: number;
 }
 
 export default function AlbumReader() {
@@ -199,7 +203,7 @@ export default function AlbumReader() {
       const target = dir === 'next' ? spread + 1 : spread - 1;
       if (target < 0 || target > maxSpread) return;
       clearFinishTimer();
-      setTurn({ from: spread, dir, progress: 0, settle: 0, easing: TURN_EASING, curlY: 0, mode: 'settle' });
+      setTurn({ from: spread, dir, progress: 0, settle: 0, easing: TURN_EASING, curlY: 0.35, mode: 'settle' });
       playPaperTurn(1);
       requestAnimationFrame(() => {
         requestAnimationFrame(() => {
@@ -253,6 +257,8 @@ export default function AlbumReader() {
       velocity: 0,
       lastAt: performance.now(),
       moved: false,
+      // 从右下 / 左下角起手时，纵向卷曲天然偏向底部
+      originCurl: ((event.clientY - rect.top) / rect.height - 0.5) * 0.8,
     };
     setTurn({ from: spread, dir, progress: 0, settle: 0, easing: TURN_EASING, curlY: 0, mode: 'drag' });
   };
@@ -277,7 +283,10 @@ export default function AlbumReader() {
       suppressClick.current = true;
     }
     const progress = dragProgress(event.clientX - drag.startX, drag.width, drag.dir, drag.velocity);
-    const curlY = dragVerticalCurl(event.clientY - drag.startY, drag.height);
+    const curlY = Math.max(
+      -1,
+      Math.min(1, drag.originCurl + dragVerticalCurl(event.clientY - drag.startY, drag.height)),
+    );
     setTurn((prev) => (prev ? { ...prev, progress, curlY } : prev));
   };
 
@@ -408,6 +417,73 @@ export default function AlbumReader() {
     <PageSheet album={album} page={target} presetStyle={presetStyle} onOpenPhoto={openViewer} />
   );
 
+  const turnAngles = turn ? curlStripAngles(turn.progress, turn.dir, TURN_STRIP_COUNT) : [];
+  const turnTilt = turn ? turn.curlY * pageCurl(turn.progress) : 0;
+
+  /**
+   * 把翻起的书页切成若干条带，首条贴着书脊、后续条带逐段接在自由边一侧；
+   * 每条带绕书脊侧边缘旋转，靠近拖拽角落的条带转得更多，拼出连续柔曲面。
+   */
+  const renderTurnStrips = (): ReactNode => {
+    if (!turn) return null;
+    const stripWidth = `${100 / TURN_STRIP_COUNT}%`;
+    const build = (index: number): ReactNode => {
+      if (index >= TURN_STRIP_COUNT) return null;
+      const t = (index + 0.5) / TURN_STRIP_COUNT;
+      const angle = turnAngles[index] ?? 0;
+      const shade = Math.min(0.22, (Math.abs(angle) / 180) * 0.45);
+      // 条带只显示整页的一条纵向切片，靠负偏移把内容对齐到原位
+      const contentLeft =
+        turn.dir === 'next' ? -index * 100 : -(TURN_STRIP_COUNT - 1 - index) * 100;
+      const placement =
+        turn.dir === 'next'
+          ? { left: index === 0 ? 0 : '100%', width: stripWidth }
+          : { right: index === 0 ? 0 : '100%', width: stripWidth };
+      return (
+        <div
+          key={index}
+          className={`reader-turn-strip ${turn.dir}`}
+          style={{
+            ...placement,
+            transform: `rotateY(${angle}deg) rotateX(${curlTiltY(turnTilt, t)}deg)`,
+            transition: turn.settle ? `transform ${turn.settle}ms ${turn.easing}` : 'none',
+          }}
+          onTransitionEnd={
+            index === 0
+              ? (event) => {
+                  if (event.propertyName !== 'transform') return;
+                  if (turn.mode !== 'settle' || turn.progress !== 1) return;
+                  setSpread(turn.dir === 'next' ? turn.from + 1 : turn.from - 1);
+                  setTurn(null);
+                }
+              : undefined
+          }
+        >
+          <div className="reader-turn-face front">
+            <div
+              className="reader-turn-page"
+              style={{ left: `${contentLeft}%`, width: `${TURN_STRIP_COUNT * 100}%` }}
+            >
+              {renderSheet(turnFront ?? null)}
+            </div>
+            <span className="reader-turn-shade" style={{ opacity: shade }} />
+          </div>
+          <div className="reader-turn-face back">
+            <div
+              className="reader-turn-page"
+              style={{ left: `${contentLeft}%`, width: `${TURN_STRIP_COUNT * 100}%` }}
+            >
+              {renderSheet(turnBack ?? null)}
+            </div>
+            <span className="reader-turn-shade" style={{ opacity: shade }} />
+          </div>
+          {build(index + 1)}
+        </div>
+      );
+    };
+    return build(0);
+  };
+
   return (
     <div className={`page reader-shell style-${album.stylePreset} ratio-${normalizePageRatio(album.pageRatio)}`}>
       <div className="reader-bar">
@@ -466,30 +542,11 @@ export default function AlbumReader() {
               <span className="reader-spine" aria-hidden="true" />
               {turn && (turnFront || turnBack) ? (
                 <div
-                  key={`${turn.from}-${turn.dir}-${turn.mode}`}
+                  key={`${turn.from}-${turn.dir}`}
                   className={`reader-turn driven ${turn.dir}`}
-                  data-settling={turn.settle > 0 || undefined}
-                  style={
-                    {
-                      transform: `rotateY(${turnAngle(turn.progress, turn.dir)}deg)`,
-                      transition: turn.settle
-                        ? `transform ${turn.settle}ms ${turn.easing}`
-                        : 'none',
-                      '--turn-progress': String(turn.progress),
-                      '--turn-curl': String(pageCurl(turn.progress)),
-                      '--turn-curl-y': String(turn.curlY),
-                      '--turn-settle-duration': turn.settle ? `${turn.settle}ms` : undefined,
-                    } as CSSProperties
-                  }
-                  onTransitionEnd={(event) => {
-                    if (event.target === event.currentTarget && turn.mode === 'settle' && turn.progress === 1) {
-                      setSpread(turn.dir === 'next' ? turn.from + 1 : turn.from - 1);
-                      setTurn(null);
-                    }
-                  }}
+                  style={{ '--turn-progress': String(turn.progress) } as CSSProperties}
                 >
-                  <div className="reader-turn-face front">{renderSheet(turnFront ?? null)}</div>
-                  <div className="reader-turn-face back">{renderSheet(turnBack ?? null)}</div>
+                  <div className="reader-turn-surface">{renderTurnStrips()}</div>
                 </div>
               ) : null}
             </div>

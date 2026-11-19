@@ -45,7 +45,7 @@ describe('影集翻页：纯白哑光纸与轻书脊', () => {
   });
 
   it('阅读器仍然保留 3D 翻页结构，没有退化成平面淡入', () => {
-    expect(css).toContain('@keyframes page-flip-next');
+    expect(css).toContain('.reader-turn-strip');
     expect(block('.reader-book')).toMatch(/perspective:\s*2600px/);
     expect(reader).toContain('reader-turn');
   });

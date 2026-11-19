@@ -125,18 +125,20 @@ describe('翻页手势接到阅读器与纸张音', () => {
     expect(reader).toContain('bodyPress.current = { x: event.clientX, y: event.clientY };');
     expect(reader).toContain('Math.hypot(event.clientX - press.x, event.clientY - press.y) > 3');
     expect(reader).toContain('dragVerticalCurl(event.clientY - drag.startY, drag.height)');
+    expect(reader).toContain('originCurl: ((event.clientY - rect.top) / rect.height - 0.5) * 0.8');
     expect(reader).toContain('dragProgress(event.clientX - drag.startX, drag.width, drag.dir, drag.velocity)');
-    expect(reader).toContain("'--turn-curl-y': String(turn.curlY)");
+    expect(reader).toContain('curlStripAngles(turn.progress, turn.dir, TURN_STRIP_COUNT)');
     expect(BOUNCE_DURATION).toBe(300);
     expect(BOUNCE_EASING).toContain('1.56');
   });
 
-  it('跟手的书页由拖拽进度控制，CSS 不再叠加关键帧', () => {
-    expect(reader).toContain('rotateY(${turnAngle(turn.progress, turn.dir)}deg)');
+  it('跟手的书页由拖拽进度切成柔曲面条带，不再叠加整页关键帧', () => {
+    expect(reader).toContain('rotateY(${angle}deg) rotateX(${curlTiltY(turnTilt, t)}deg)');
     expect(reader).toContain("'--turn-progress': String(turn.progress)");
-    expect(css).toContain('.reader-turn.driven,');
-    expect(css).toContain('animation: none;');
-    expect(css).toContain('calc(var(--turn-progress, 0) * 0.85)');
+    expect(css).toContain('.reader-turn.next .reader-turn-strip');
+    expect(css).toContain('.reader-turn.prev .reader-turn-strip');
+    expect(css).not.toContain('@keyframes page-flip-next');
+    expect(css).not.toContain('@keyframes page-curl-face-next');
   });
 
   it('纸张摩擦声用 WebAudio 合成，不依赖外部音频文件', () => {

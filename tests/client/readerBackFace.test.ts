@@ -21,7 +21,8 @@ describe('翻页背面：镜像目标页与透墨灰度', () => {
     expect(reader).toContain(
       "const turnBack = turn?.dir === 'next' ? turnTarget?.left : turnTarget?.right;",
     );
-    expect(reader).toContain('<div className="reader-turn-face back">{renderSheet(turnBack ?? null)}</div>');
+    expect(reader).toContain('renderSheet(turnBack ?? null)');
+    expect(reader).toContain('<div className="reader-turn-face back">');
     // 底层左页只取锁定摊面，不与背面共用同一份内容
     expect(reader).toContain('{base.left && renderSheet(base.left)}');
   });

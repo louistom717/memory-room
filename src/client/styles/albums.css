@@ -1784,7 +1784,7 @@
 }
 
 
-/* 翻页纸页只覆盖半页，绕书脊翻走；正反两面分别是两页内容 */
+/* 翻页纸页只覆盖半页，绕书脊翻走；横向切成多条柔曲面条带拼出卷曲 */
 .reader-turn {
   position: absolute;
   top: 0;
@@ -1798,23 +1798,38 @@
 
 .reader-turn.next {
   left: 50%;
-  transform-origin: left center;
-  animation: page-flip-next 800ms cubic-bezier(0.2, 0.72, 0.24, 1.02) forwards;
 }
 
 .reader-turn.prev {
   left: 0;
+}
+
+.reader-turn-surface,
+.reader-turn-strip {
+  position: absolute;
+  top: 0;
+  height: 100%;
+  transform-style: preserve-3d;
+}
+
+.reader-turn-surface {
+  inset: 0;
+}
+
+/* 每条带绕自己的书脊侧边缘旋转，首条贴在书脊上，后续条带接在自由边一侧 */
+.reader-turn-strip {
+  will-change: transform;
+}
+
+.reader-turn.next .reader-turn-strip {
+  transform-origin: left center;
+}
+
+.reader-turn.prev .reader-turn-strip {
   transform-origin: right center;
-  animation: page-flip-prev 800ms cubic-bezier(0.2, 0.72, 0.24, 1.02) forwards;
 }
 
-/* 拖动 / 滚轮翻页由 JS 直接给 transform，不再叠加关键帧动画 */
-.reader-turn.driven,
-.reader-turn.driven.next,
-.reader-turn.driven.prev {
-  animation: none;
-}
-
+/* 条带里的正反面各自裁剪整页内容，注意不能裁剪掉下一段条带 */
 .reader-turn-face {
   position: absolute;
   inset: 0;
@@ -1826,7 +1841,6 @@
 
 .reader-turn-face.front {
   z-index: 2;
-  box-shadow: -16px 22px 52px -22px rgba(30, 30, 28, 0.4);
 }
 
 .reader-turn-face.back {
@@ -1844,54 +1858,11 @@
   background: rgba(64, 60, 54, 0.12);
 }
 
-/* 纸页从自由边向书脊连续卷曲，翻到中段时卷曲最大；纵向拖动带轻微卷曲 */
-.reader-turn.next .reader-turn-face.front {
-  transform-origin: left center;
-  transform: rotateY(calc(var(--turn-curl, 0) * -8deg)) rotateX(calc(var(--turn-curl-y, 0) * 4deg));
-}
-
-.reader-turn.prev .reader-turn-face.front {
-  transform-origin: right center;
-  transform: rotateY(calc(var(--turn-curl, 0) * 8deg)) rotateX(calc(var(--turn-curl-y, 0) * 4deg));
-}
-
-/* 释放后补完的卷曲：中段最大，落页时回到平直，形成极轻回弹 */
-.reader-turn[data-settling].next .reader-turn-face.front {
-  animation: page-curl-face-next var(--turn-settle-duration, 800ms) cubic-bezier(0.2, 0.72, 0.24, 1.02) forwards;
-}
-
-.reader-turn[data-settling].prev .reader-turn-face.front {
-  animation: page-curl-face-prev var(--turn-settle-duration, 800ms) cubic-bezier(0.2, 0.72, 0.24, 1.02) forwards;
-}
-
-@keyframes page-curl-face-next {
-  0% {
-    transform: rotateY(0deg);
-  }
-  46% {
-    transform: rotateY(-9deg);
-  }
-  82% {
-    transform: rotateY(5deg);
-  }
-  100% {
-    transform: rotateY(0deg);
-  }
-}
-
-@keyframes page-curl-face-prev {
-  0% {
-    transform: rotateY(0deg);
-  }
-  46% {
-    transform: rotateY(9deg);
-  }
-  82% {
-    transform: rotateY(-5deg);
-  }
-  100% {
-    transform: rotateY(0deg);
-  }
+/* 每段条带显示整页的横向切片：页宽是条带的若干倍，靠负偏移对齐 */
+.reader-turn-page {
+  position: absolute;
+  top: 0;
+  height: 100%;
 }
 
 .reader-turn .reader-page {
@@ -1901,165 +1872,18 @@
   border-radius: 0;
 }
 
-/* 翻起书页自由边的卷曲高光与厚度，跟随 3D 旋转一起出现 */
-.reader-turn::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  z-index: 4;
-  pointer-events: none;
-  opacity: 0;
-}
-
-.reader-turn.next::before {
-  right: 0;
-  width: 26%;
-  border-radius: 0 12px 12px 0;
-  background: linear-gradient(
-    to left,
-    rgba(255, 255, 255, 0.5),
-    rgba(88, 70, 50, 0.14) 22%,
-    rgba(255, 255, 255, 0.06) 48%,
-    transparent 72%
-  );
-  animation: page-curl-next 800ms cubic-bezier(0.2, 0.72, 0.24, 1.02) forwards;
-}
-
-/* 跟手时卷曲高光与弧度都由翻页进度驱动，卷曲在中段最大 */
-.reader-turn.driven::before {
-  animation: none;
-  opacity: calc(var(--turn-progress, 0) * 0.85);
-  transform: scaleX(calc(0.62 + var(--turn-curl, 0) * 0.38));
-}
-
-.reader-turn.prev::before {
-  left: 0;
-  width: 26%;
-  border-radius: 12px 0 0 12px;
-  background: linear-gradient(
-    to right,
-    rgba(255, 255, 255, 0.5),
-    rgba(88, 70, 50, 0.14) 22%,
-    rgba(255, 255, 255, 0.06) 48%,
-    transparent 72%
-  );
-  animation: page-curl-prev 800ms cubic-bezier(0.2, 0.72, 0.24, 1.02) forwards;
-}
-
-.reader-turn.driven.next::before {
-  animation: none;
-  opacity: calc(var(--turn-progress, 0) * 0.85);
-  transform: translateX(calc(var(--turn-curl, 0) * -7%)) scaleX(calc(0.62 + var(--turn-curl, 0) * 0.38));
-}
-
-.reader-turn.driven.prev::before {
-  animation: none;
-  opacity: calc(var(--turn-progress, 0) * 0.85);
-  transform: translateX(calc(var(--turn-curl, 0) * 7%)) scaleX(calc(0.62 + var(--turn-curl, 0) * 0.38));
-}
-
-/* 释放后补完的剩余卷曲，中段最亮，落页时收住 */
-.reader-turn[data-settling]::before {
-  animation: page-curl-glow var(--turn-settle-duration, 800ms) ease-out forwards;
-}
-
-@keyframes page-curl-glow {
-  0% {
-    opacity: 0;
-  }
-  46% {
-    opacity: 0.85;
-  }
-  100% {
-    opacity: 0.16;
-  }
-}
-
-@keyframes page-curl-next {
-  0% {
-    opacity: 0;
-    transform: translateX(14%) scaleX(0.6);
-  }
-  46% {
-    opacity: 0.9;
-    transform: translateX(4%) scaleX(1);
-  }
-  100% {
-    opacity: 0.2;
-    transform: translateX(0) scaleX(1.05);
-  }
-}
-
-@keyframes page-curl-prev {
-  0% {
-    opacity: 0;
-    transform: translateX(-14%) scaleX(0.6);
-  }
-  46% {
-    opacity: 0.9;
-    transform: translateX(-4%) scaleX(1);
-  }
-  100% {
-    opacity: 0.2;
-    transform: translateX(0) scaleX(1.05);
-  }
-}
-
-.reader-turn::after {
-  content: '';
+/* 卷曲明暗：靠近自由边的条带转得更多，也更暗，拼出连续的柔和弧面 */
+.reader-turn-shade {
   position: absolute;
   inset: 0;
   pointer-events: none;
+  background: #000000;
   opacity: 0;
 }
 
-.reader-turn.next::after {
-  background: linear-gradient(to right, rgba(0, 0, 0, 0.3), rgba(0, 0, 0, 0) 34%);
-  animation: page-shade 680ms ease-out;
-}
-
-.reader-turn.prev::after {
-  background: linear-gradient(to left, rgba(0, 0, 0, 0.3), rgba(0, 0, 0, 0) 34%);
-  animation: page-shade 680ms ease-out;
-}
-
-@keyframes page-flip-next {
-  0% {
-    transform: rotateY(0deg);
-  }
-  100% {
-    transform: rotateY(-168deg);
-  }
-}
-
-@keyframes page-flip-prev {
-  0% {
-    transform: rotateY(0deg);
-  }
-  100% {
-    transform: rotateY(168deg);
-  }
-}
-
-@keyframes page-shade {
-  0% {
-    opacity: 0;
-  }
-  38% {
-    opacity: 0.9;
-  }
-  100% {
-    opacity: 0.2;
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .reader-turn.next,
-  .reader-turn.prev,
-  .reader-turn::after,
-  .reader-turn::before {
-    animation-duration: 1ms;
+  .reader-turn-strip {
+    transition-duration: 1ms !important;
   }
 }
 
