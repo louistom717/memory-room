@@ -90,7 +90,7 @@ const albumLayoutElementSchema = z
     role: z.enum(['title', 'body']).optional(),
     color: z.string().optional(),
     fontSize: z.number().optional(),
-    fontFamily: z.enum(['serif', 'sans']).optional(),
+    fontFamily: z.string().max(64).optional(),
   })
   .passthrough();
 
@@ -106,7 +106,7 @@ const albumSpineTextSchema = z
     id: z.string(),
     slot: z.enum(['author', 'issue', 'publisher', 'custom']),
     text: z.string(),
-    fontFamily: z.enum(['serif', 'sans']).optional(),
+    fontFamily: z.string().max(64).optional(),
   })
   .passthrough();
 

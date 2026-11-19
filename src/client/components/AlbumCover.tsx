@@ -1,5 +1,6 @@
 import { COVER_PRESETS, coverTexts } from '../../shared/coverPresets.ts';
 import { textFontSize, type AlbumTextBlock } from '../../shared/albumLayout.ts';
+import { fontStack } from '../../shared/fonts.ts';
 import type { CoverPreset } from '../../shared/types.ts';
 
 export default function AlbumCover({
@@ -50,8 +51,7 @@ export default function AlbumCover({
               width: `${block.w * 100}%`,
               height: `${block.h * 100}%`,
               color: block.color,
-              fontFamily:
-                (block.fontFamily ?? 'serif') === 'sans' ? 'var(--sans)' : 'var(--serif)',
+              fontFamily: fontStack(block.fontFamily ?? 'serif'),
               fontSize: `${textFontSize(block)}cqw`,
             }}
           >

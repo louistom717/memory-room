@@ -926,3 +926,98 @@ select {
     width: calc(100% - 36px);
   }
 }
+
+/* 全局字体选择：下拉只列出字体名，本机缺失的条目在标签里标注 */
+.font-select {
+  width: 100%;
+  min-height: 34px;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--ink);
+  font-size: 13px;
+}
+
+/* 全局选色盘：色相滑杆 + 饱和度/明度区域 + 十六进制输入 */
+.color-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+}
+
+.color-picker-field {
+  position: relative;
+  height: 112px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  overflow: hidden;
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.color-picker-saturation,
+.color-picker-value {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.color-picker-saturation {
+  background: linear-gradient(90deg, #fff, rgba(255, 255, 255, 0));
+}
+
+.color-picker-value {
+  background: linear-gradient(0deg, #000, rgba(0, 0, 0, 0));
+}
+
+.color-picker-cursor {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid #fff;
+  transform: translate(-50%, -50%);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35);
+  pointer-events: none;
+}
+
+.color-picker-hue {
+  width: 100%;
+  height: 10px;
+  appearance: none;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00);
+  outline: none;
+}
+
+.color-picker-hue::-webkit-slider-thumb {
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #fff;
+  border: 1px solid rgba(0, 0, 0, 0.25);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+}
+
+.color-picker-hex {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.color-picker-preview {
+  width: 28px;
+  height: 28px;
+  flex: 0 0 auto;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+}
+
+.color-picker-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  text-transform: lowercase;
+}

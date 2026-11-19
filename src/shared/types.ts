@@ -77,8 +77,8 @@ export interface AlbumLayoutElement {
   color?: string;
   /** 文字字号，单位是页面宽度的百分比（cqw）；缺省时按角色使用默认字号 */
   fontSize?: number;
-  /** 文字字体；缺省时跟随影集标题字体 */
-  fontFamily?: TitleFont;
+  /** 文字字体：serif / sans 或内置字体 id；缺省时跟随影集标题字体 */
+  fontFamily?: string;
 }
 
 /** 内页模板：整页大图 / 上图下文 / 双图并列 / 纯文字页，或自由排版。 */
@@ -101,7 +101,7 @@ export interface AlbumSpineText {
   id: string;
   slot: SpineTextSlot;
   text: string;
-  fontFamily?: TitleFont;
+  fontFamily?: string;
 }
 
 /** 内页纸张配色；缺省时跟随封面预设，设置后单独覆盖。 */

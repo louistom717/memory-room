@@ -10,10 +10,10 @@ import type {
   CoverPreset,
   Note,
   Photo,
-  TitleFont,
 } from './types.ts';
 import { defaultCoverBlocks } from './coverLayout.ts';
 import { normalizePageTemplate, templatePhotoBoxes } from './albumTemplates.ts';
+import { normalizeFontFamily } from './fonts.ts';
 
 export interface AlbumBlock {
   photoId: string;
@@ -34,7 +34,7 @@ export interface AlbumTextBlock {
   role: 'title' | 'body';
   color?: string;
   fontSize?: number;
-  fontFamily?: TitleFont;
+  fontFamily?: string;
 }
 
 const COLOR_PATTERN = /^#[0-9a-f]{6}$/i;
@@ -58,8 +58,8 @@ export function normalizeTextFontSize(value: unknown): number | undefined {
   return Math.round(Math.min(TEXT_FONT_SIZE_MAX, Math.max(TEXT_FONT_SIZE_MIN, n)) * 100) / 100;
 }
 
-export function normalizeTextFontFamily(value: unknown): TitleFont | undefined {
-  return value === 'serif' || value === 'sans' ? value : undefined;
+export function normalizeTextFontFamily(value: unknown): string | undefined {
+  return normalizeFontFamily(value);
 }
 
 export function textFontSize(block: Pick<AlbumTextBlock, 'role' | 'fontSize'>): number {

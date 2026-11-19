@@ -5,6 +5,7 @@ import { api, ApiError } from '../api.ts';
 import { useApp } from '../state.ts';
 import { normalizePageRatio, pageRatioCss, textFontSize } from '../../shared/albumLayout.ts';
 import { COVER_BACKGROUND, normalizeCoverPreset } from '../../shared/coverPresets.ts';
+import { fontStack } from '../../shared/fonts.ts';
 import { resolveAlbumPaper } from '../../shared/albumModel.ts';
 import AlbumCover from '../components/AlbumCover.tsx';
 import type { AlbumPage } from '../../shared/albumLayout.ts';
@@ -36,8 +37,7 @@ function PageSheet({
         top: `${block.y * 100}%`,
         width: `${block.w * 100}%`,
         height: `${block.h * 100}%`,
-        fontFamily:
-          (block.fontFamily ?? album.typography.titleFont) === 'serif' ? 'var(--serif)' : 'var(--sans)',
+        fontFamily: fontStack(block.fontFamily ?? album.typography.titleFont),
         // 与编辑器同一套字号换算，未显式设置时也用版式默认值。
         fontSize: `${textFontSize(block)}cqw`,
         color: block.color ?? paper.ink,
@@ -97,7 +97,7 @@ function PageSheet({
                   album.typography.bodyPosition === 'top'
                     ? '2.5%'
                     : `${Math.min(0.92, page.captionY) * 100}%`,
-                fontFamily: album.typography.titleFont === 'serif' ? 'var(--serif)' : 'var(--sans)',
+                fontFamily: fontStack(album.typography.titleFont),
               }}
             >
               {page.blocks

@@ -5,6 +5,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError, photoThumbUrlById, thumbUrl } from '../api.ts';
 import type { WallPayload } from '../api.ts';
 import { useApp } from '../state.ts';
+import ColorPicker from '../components/ColorPicker.tsx';
 import {
   PAPER_COLORS,
   WALLPAPERS,
@@ -998,6 +999,13 @@ export default function WallPage() {
                           ＋
                         </button>
                       </div>
+                      <ColorPicker
+                        label="自定义纸色"
+                        value={selected.paperColor}
+                        onChange={(paperColor) =>
+                          updateSelected({ paperColor, paperImage: null } as Partial<WallItem>)
+                        }
+                      />
                     </div>
                     <label className="wall-check">
                       <input

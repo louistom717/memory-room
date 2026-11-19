@@ -17,6 +17,8 @@ import { COVER_BACKGROUND, normalizeCoverPreset } from '../../shared/coverPreset
 import { resolveAlbumPaper } from '../../shared/albumModel.ts';
 import type { Album, Note, Photo } from '../../shared/types.ts';
 import { containRect } from '../../shared/fit.ts';
+import { fontFallback } from '../../shared/fonts.ts';
+import { createFontResolver } from './systemFonts.ts';
 import { StoreError } from '../store/store.ts';
 
 const MM = 2.834645669;
@@ -126,8 +128,6 @@ export async function renderAlbumPdf(input: RenderInput): Promise<Uint8Array> {
   }
   const serifFont = await doc.embedFont(serifBuffer, { subset: false });
   const sansFont = serifBuffer === sansBuffer ? serifFont : await doc.embedFont(sansBuffer, { subset: false });
-  const fontFor = (family: unknown): PDFFont =>
-    family === 'sans' ? sansFont : family === 'serif' ? serifFont : serifFont;
 
   // 纸张尺寸：方形版式固定 210×210；A4 按影集页面比例决定横竖，
   // 让 PDF 画幅与阅读器一致（横版 297×210，方形 210×210）。
@@ -149,6 +149,34 @@ export async function renderAlbumPdf(input: RenderInput): Promise<Uint8Array> {
   const pages = buildAlbumPages({ album, photos, notes, includeNotes });
   const photoById = new Map(photos.map((p) => [p.id, p]));
   const imageCache = new Map<string, PDFImage>();
+
+  // 本机装了用户选的字体就嵌入该字体文件；缺失时按衬线/无衬线回退，
+  // 保证 PDF 里不会出现空白字或方框。
+  const resolveSystemFont = createFontResolver();
+  const familyFonts = new Map<string, PDFFont>();
+  const usedFamilies = new Set<string>();
+  for (const page of pages) {
+    for (const block of page.textBlocks ?? []) {
+      if (block.fontFamily) usedFamilies.add(block.fontFamily);
+    }
+  }
+  for (const family of usedFamilies) {
+    if (family === 'serif' || family === 'sans') continue;
+    const file = resolveSystemFont(family);
+    if (!file) continue;
+    try {
+      familyFonts.set(family, await doc.embedFont(await readFile(file), { subset: false }));
+    } catch {
+      // 字体文件损坏或格式不受支持时保持回退。
+    }
+  }
+  const fontFor = (family: unknown): PDFFont => {
+    if (typeof family === 'string') {
+      const embedded = familyFonts.get(family);
+      if (embedded) return embedded;
+    }
+    return fontFallback(family) === 'sans' ? sansFont : serifFont;
+  };
 
   const loadImage = async (photoId: string): Promise<PDFImage | null> => {
     const cached = imageCache.get(photoId);

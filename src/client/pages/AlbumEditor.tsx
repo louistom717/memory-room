@@ -4,6 +4,9 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError, thumbUrl } from '../api.ts';
 import { useApp } from '../state.ts';
 import AlbumCover from '../components/AlbumCover.tsx';
+import FontPicker from '../components/FontPicker.tsx';
+import ColorPicker from '../components/ColorPicker.tsx';
+import { fontStack } from '../../shared/fonts.ts';
 import { COVER_PAPER, COVER_PRESETS, COVER_PRESET_IDS, normalizeCoverPreset } from '../../shared/coverPresets.ts';
 import {
   DEFAULT_BODY_FONT_SIZE,
@@ -945,8 +948,7 @@ export default function AlbumEditor() {
                               className={`layout-text ${element.role === 'title' ? 'title' : 'body'}`}
                               style={{
                                 color: element.color,
-                                fontFamily:
-                                  (element.fontFamily ?? typo.titleFont) === 'sans' ? 'var(--sans)' : 'var(--serif)',
+                                fontFamily: fontStack(element.fontFamily ?? typo.titleFont),
                                 fontSize: `${textFontSize({
                                   role: element.role ?? 'body',
                                   fontSize: element.fontSize,
@@ -1016,6 +1018,12 @@ export default function AlbumEditor() {
                                   无衬线
                                 </button>
                               </div>
+                              <FontPicker
+                                value={selectedElement.fontFamily ?? typo.titleFont}
+                                onChange={(fontFamily) =>
+                                  updateElement(selectedElement.id, { fontFamily: fontFamily })
+                                }
+                              />
                             </div>
                             <div className="field layout-inspect-style">
                               <span>
@@ -1061,6 +1069,11 @@ export default function AlbumEditor() {
                                   onChange={(event) => updateElement(selectedElement.id, { color: event.target.value })}
                                 />
                               </div>
+                              <ColorPicker
+                                label="文字颜色"
+                                value={selectedElement.color ?? resolvedPaper.ink}
+                                onChange={(color) => updateElement(selectedElement.id, { color })}
+                              />
                             </div>
                           </>
                         ) : (
