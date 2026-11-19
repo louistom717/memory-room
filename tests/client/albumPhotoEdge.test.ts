@@ -81,8 +81,8 @@ describe('照片贴住页边：块就是画面本身', () => {
     expect(left.w / left.h).toBeCloseTo(1600 / 900, 6);
   });
 
-  it('渲染时照片铺满自身框，不再用 contain 留白', () => {
-    expect(css).toMatch(/\.reader-photo img \{[^}]*object-fit: cover/);
+  it('渲染时照片完整放入自身框，绝不裁切', () => {
+    expect(css).toMatch(/\.reader-photo img \{[^}]*object-fit: contain/);
     expect(css).toMatch(/\.layout-el img \{[^}]*object-fit: cover/);
     expect(css).toMatch(/\.reader-photo \{[^}]*padding: 0[^}]*border: 0/);
   });
