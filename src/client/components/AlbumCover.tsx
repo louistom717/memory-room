@@ -18,8 +18,8 @@ export default function AlbumCover({
   className?: string;
   /** 封面页上的文字框；传入时全部按用户编辑后的内容与位置渲染 */
   textBlocks?: AlbumTextBlock[];
-  /** 书架缩略图用 640 即可，阅读与编辑用 1600 保证清晰 */
-  photoSize?: '640' | '1600';
+  /** 书架缩略图用 640 即可；阅读、排版与 PDF 一律用 original 原图，不裁切不重编码 */
+  photoSize?: '640' | '1600' | 'original';
 }) {
   const meta = COVER_PRESETS[preset];
   const text = coverTexts(preset, title, photoCount);
@@ -28,7 +28,11 @@ export default function AlbumCover({
   return (
     <div className={`album-cover-art cover-${preset} ${className}`.trim()} data-cover-preset={preset}>
       {photoId ? (
-        <img className="cover-subject" src={`/media/thumb/${photoId}/${photoSize}`} alt="" />
+        <img
+          className="cover-subject"
+          src={photoSize === 'original' ? `/media/original/${photoId}` : `/media/thumb/${photoId}/${photoSize}`}
+          alt=""
+        />
       ) : (
         <div className="cover-placeholder" aria-label={meta.placeholder}>
           <span>{meta.placeholder}</span>

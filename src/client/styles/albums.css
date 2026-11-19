@@ -22,20 +22,33 @@
   font-size: 13px;
 }
 
+/* 书架是一整块面板：底板与卡片背后的矩形同色系，隔板只是其中一条边 */
 .shelf {
   position: relative;
   --shelf-board-1: #c9b193;
   --shelf-board-2: #a8875f;
   --shelf-board-3: #8e6f4b;
   --shelf-shadow: rgba(36, 33, 29, 0.55);
+  --shelf-panel-1: #f0e8db;
+  --shelf-panel-2: #e6dac7;
+  --shelf-panel-edge: rgba(120, 96, 68, 0.2);
+  padding: 30px 22px 0;
+  background: linear-gradient(180deg, var(--shelf-panel-1), var(--shelf-panel-2));
+  border: 1px solid var(--shelf-panel-edge);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.55),
+    0 34px 70px -56px rgba(36, 33, 29, 0.7);
 }
 
-/* 书架配色：只调整隔板与投影的冷暖，保持纸张与卡片的克制质感 */
+/* 书架配色：隔板与面板同步冷暖，保持纸张与卡片的克制质感 */
 .shelf.theme-slate {
   --shelf-board-1: #b7c0c7;
   --shelf-board-2: #8e9ba5;
   --shelf-board-3: #71808c;
   --shelf-shadow: rgba(38, 48, 58, 0.5);
+  --shelf-panel-1: #e9edf0;
+  --shelf-panel-2: #dbe2e8;
+  --shelf-panel-edge: rgba(72, 90, 104, 0.2);
 }
 
 .shelf.theme-olive {
@@ -43,6 +56,9 @@
   --shelf-board-2: #939578;
   --shelf-board-3: #767a5e;
   --shelf-shadow: rgba(45, 48, 36, 0.5);
+  --shelf-panel-1: #eeeade;
+  --shelf-panel-2: #e2ddce;
+  --shelf-panel-edge: rgba(92, 94, 68, 0.2);
 }
 
 .shelf.theme-walnut {
@@ -50,6 +66,9 @@
   --shelf-board-2: #7e6049;
   --shelf-board-3: #5f4634;
   --shelf-shadow: rgba(30, 24, 20, 0.6);
+  --shelf-panel-1: #ece2d6;
+  --shelf-panel-2: #ddcebd;
+  --shelf-panel-edge: rgba(94, 70, 52, 0.24);
 }
 
 .shelf.theme-linen {
@@ -57,6 +76,9 @@
   --shelf-board-2: #a8875f;
   --shelf-board-3: #8e6f4b;
   --shelf-shadow: rgba(36, 33, 29, 0.55);
+  --shelf-panel-1: #f0e8db;
+  --shelf-panel-2: #e6dac7;
+  --shelf-panel-edge: rgba(120, 96, 68, 0.2);
 }
 
 .shelf-themes {
@@ -433,19 +455,27 @@
   grid-template-columns: 240px minmax(0, 1fr);
   gap: 28px;
   margin-top: 18px;
-  align-items: start;
+  align-items: stretch;
 }
 
+/* 左栏上下两段：页缩略图固定高度，照片库吃掉剩余空间，二者与右侧预览同高 */
 .layout-side {
   display: flex;
   flex-direction: column;
   gap: 12px;
+  height: 100%;
+  min-height: 0;
 }
 
+/* 缩略图区一次只露出前六页，其余在区域内用滚轮查看 */
 .layout-pages {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
+  max-height: 186px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-right: 2px;
 }
 
 .layout-page-tab {
@@ -486,11 +516,21 @@
   cursor: default;
 }
 
+/* 照片库占满左栏剩余高度，缩略图多了在库内滚动 */
+.layout-photo-field {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 160px;
+}
+
 .layout-photo-picker {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-content: start;
   gap: 6px;
-  max-height: 188px;
+  flex: 1 1 auto;
+  min-height: 0;
   overflow-y: auto;
   padding: 2px;
 }
@@ -526,11 +566,34 @@
   border-top: 1px dashed var(--line);
 }
 
+/* 文字内容 / 字体 / 字号与颜色：在预览图下方从左到右一字排开 */
+.layout-inspector-inline {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 0.8fr) minmax(0, 1.2fr);
+  gap: 18px;
+  width: 100%;
+  align-items: start;
+}
+
+.layout-inspector-inline .layout-inspect-text .textarea {
+  min-height: 84px;
+}
+
+.layout-inspector-inline > .btn {
+  grid-column: 1 / -1;
+  justify-self: start;
+}
+
+.layout-inspector-inline > p {
+  grid-column: 1 / -1;
+}
+
 .layout-canvas-wrap {
   display: flex;
   flex-direction: column;
   gap: 10px;
   align-items: flex-start;
+  width: 100%;
 }
 
 .layout-canvas {
@@ -583,10 +646,9 @@
   display: block;
 }
 
+/* 四个角各有一个把手：照片等比缩放，文字框自由改宽高 */
 .layout-resize {
   position: absolute;
-  right: 3px;
-  bottom: 3px;
   width: 12px;
   height: 12px;
   border: 1px solid #fff;
@@ -595,6 +657,29 @@
   cursor: nwse-resize;
   touch-action: none;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+  z-index: 3;
+}
+
+.layout-resize[data-corner='nw'] {
+  left: 3px;
+  top: 3px;
+}
+
+.layout-resize[data-corner='ne'] {
+  right: 3px;
+  top: 3px;
+  cursor: nesw-resize;
+}
+
+.layout-resize[data-corner='sw'] {
+  left: 3px;
+  bottom: 3px;
+  cursor: nesw-resize;
+}
+
+.layout-resize[data-corner='se'] {
+  right: 3px;
+  bottom: 3px;
 }
 
 .layout-colors {
@@ -632,6 +717,8 @@
   height: 100%;
   overflow: hidden;
   white-space: pre-wrap;
+  word-break: break-word;
+  overflow-wrap: anywhere;
   line-height: 1.6;
 }
 
@@ -900,6 +987,7 @@
 .album-cover-art .cover-subject {
   position: absolute;
   inset: 0;
+  z-index: 0;
   width: 100%;
   height: 100%;
   /* 照片按导入时的原比例完整放进封面，不裁切、不拉伸；余下交给版式底色 */
@@ -973,6 +1061,8 @@
   display: block;
   line-height: 1.18;
   white-space: pre-wrap;
+  word-break: break-word;
+  overflow-wrap: anywhere;
   overflow: hidden;
   text-wrap: balance;
 }
@@ -1663,7 +1753,15 @@
   }
 }
 
-.reader-page-blank {
+/* 一页纸里的内容层：绝对铺满，百分比与 cqw 都相对这一页计算 */
+.reader-sheet {
+  position: absolute;
+  inset: 0;
+  display: block;
+  overflow: hidden;
+}
+
+.reader-sheet-blank {
   background: #ffffff;
 }
 
@@ -1694,6 +1792,8 @@
   position: absolute;
   overflow: hidden;
   white-space: pre-wrap;
+  word-break: break-word;
+  overflow-wrap: anywhere;
   line-height: 1.6;
   z-index: 2;
 }

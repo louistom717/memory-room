@@ -250,6 +250,62 @@ export function scalePhotoBox(
   return { x: box.x, y: box.y, w, h: w / aspect };
 }
 
+export type ResizeCorner = 'nw' | 'ne' | 'sw' | 'se';
+
+/**
+ * 以对角为锚点等比缩放照片框：拖四个角都能改变大小，
+ * 但宽高比始终等于照片原图比例，且缩放后的框不超出页面。
+ */
+export function resizePhotoBoxAnchored(
+  box: LayoutBox,
+  aspect: number,
+  corner: ResizeCorner,
+  deltaW: number,
+  deltaH: number,
+  min = 0.05,
+): LayoutBox {
+  if (!Number.isFinite(aspect) || aspect <= 0) return { ...box };
+  const right = corner === 'ne' || corner === 'se';
+  const bottom = corner === 'se' || corner === 'sw';
+  const byWidth = right ? box.w + deltaW : box.w - deltaW;
+  const byHeight = bottom ? (box.h + deltaH) * aspect : (box.h - deltaH) * aspect;
+  const targetW = Math.abs(deltaW) >= Math.abs(deltaH * aspect) ? byWidth : byHeight;
+  const maxW = right ? 1 - box.x : box.x + box.w;
+  const maxH = bottom ? 1 - box.y : box.y + box.h;
+  const limit = Math.min(maxW, maxH * aspect);
+  const w = Math.min(Math.max(targetW, min), Math.max(min, limit));
+  const h = w / aspect;
+  return {
+    x: right ? box.x : box.x + box.w - w,
+    y: bottom ? box.y : box.y + box.h - h,
+    w,
+    h,
+  };
+}
+
+/** 文字框自由缩放：宽高各自变化，锚定对角，不超出页面。 */
+export function resizeTextBox(
+  box: LayoutBox,
+  corner: ResizeCorner,
+  deltaW: number,
+  deltaH: number,
+  minW = 0.04,
+  minH = 0.03,
+): LayoutBox {
+  const right = corner === 'ne' || corner === 'se';
+  const bottom = corner === 'se' || corner === 'sw';
+  const maxW = right ? 1 - box.x : box.x + box.w;
+  const maxH = bottom ? 1 - box.y : box.y + box.h;
+  const w = Math.min(Math.max(right ? box.w + deltaW : box.w - deltaW, minW), Math.max(minW, maxW));
+  const h = Math.min(Math.max(bottom ? box.h + deltaH : box.h - deltaH, minH), Math.max(minH, maxH));
+  return {
+    x: right ? box.x : box.x + box.w - w,
+    y: bottom ? box.y : box.y + box.h - h,
+    w,
+    h,
+  };
+}
+
 export function clampPosition(x: number, y: number, w: number, h: number): { x: number; y: number } {
   const width = Math.min(Math.max(w, 0.02), 1);
   const height = Math.min(Math.max(h, 0.02), 1);

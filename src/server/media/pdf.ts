@@ -155,13 +155,15 @@ export async function renderAlbumPdf(input: RenderInput): Promise<Uint8Array> {
     if (cached) return cached;
     const photo = photoById.get(photoId);
     if (!photo) return null;
-    const source = path.join(photosDir, ...photo.thumbs['1600'].split('/'));
+    // 用导入时原样保存的原图，不用缩略图；只按 EXIF 摆正方向，不缩放、不裁切。
+    const source = path.join(photosDir, ...photo.originalPath.split('/'));
     try {
       // 先读成 Buffer 再交给 sharp：直接传文件路径会让 libvips 一直占用文件句柄，
       // 在 Windows 上会导致删照片/删数据目录时报 EBUSY。
       const input = await readFile(source);
-      const jpeg = await sharp(input).jpeg({ quality: 82 }).toBuffer();
-      const image = await doc.embedJpg(jpeg);
+      // PNG 是无损编码，照片比例与像素尺寸都保持导入时的样子。
+      const png = await sharp(input).rotate().png().toBuffer();
+      const image = await doc.embedPng(png);
       imageCache.set(photoId, image);
       return image;
     } catch {
@@ -230,8 +232,10 @@ export async function renderAlbumPdf(input: RenderInput): Promise<Uint8Array> {
       const lines = wrapText(tb.text, font, size, tb.w * W);
       const textInk = tb.color ? hexToRgb(tb.color) : faceInk;
       let ty = H - tb.y * H - size * 1.1;
+      // 与阅读页一样以文本框下边缘为界，框外的文字不画出来。
+      const boxBottom = H - (tb.y + tb.h) * H;
       for (const line of lines) {
-        if (ty < 0) break;
+        if (ty < boxBottom) break;
         page.drawText(line, {
           x: originX + tb.x * W,
           y: ty,

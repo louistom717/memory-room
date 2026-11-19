@@ -23,7 +23,7 @@ function PageSheet({
   onOpenPhoto: (photoId: string) => void;
 }) {
   if (!page) {
-    return <div className="reader-page reader-page-blank" />;
+    return <div className="reader-sheet reader-sheet-blank" />;
   }
 
   const paper = resolveAlbumPaper(album);
@@ -49,7 +49,7 @@ function PageSheet({
 
   return (
     <div
-      className={`reader-page ${page.kind === 'cover' ? 'reader-page-cover' : ''}`.trim()}
+      className={`reader-sheet ${page.kind === 'cover' ? 'reader-sheet-cover' : ''}`.trim()}
       style={{
         // 内页默认跟随封面预设的纸张；封面用预设底色承接版式留白。
         background:
@@ -66,6 +66,7 @@ function PageSheet({
           photoId={album.coverPhotoId ?? album.photoIds[0]}
           photoCount={album.photoIds.length}
           textBlocks={page.textBlocks}
+          photoSize="original"
         />
       ) : (
         <>
@@ -84,7 +85,8 @@ function PageSheet({
                 onOpenPhoto(block.photoId);
               }}
             >
-              <img src={`/media/thumb/${block.photoId}/1600`} alt="" />
+              {/* 阅读页直接用原图：不裁切、不改比例、不经过缩略图重编码 */}
+              <img src={`/media/original/${block.photoId}`} alt="" />
             </button>
           ))}
           {page.blocks.some((b) => b.noteText) && (
@@ -254,7 +256,7 @@ export default function AlbumReader() {
           <div className="modal" role="dialog" aria-label="导出 PDF">
             <h3>导出 PDF</h3>
             <p className="muted small" style={{ marginTop: 8 }}>
-              版式与阅读器一致。导出前会把照片压到长边 2000px，保证文件不至于过大。
+              版式与阅读器一致，照片直接使用原图，不裁切、不改比例、不缩放。
             </p>
             <div className="field" style={{ marginTop: 18 }}>
               <span>版式</span>

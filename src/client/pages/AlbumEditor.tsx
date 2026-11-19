@@ -17,8 +17,11 @@ import {
   fitPhotoBoxAnchored,
   normalizePageRatio,
   pageRatioCss,
+  resizePhotoBoxAnchored,
+  resizeTextBox,
   scalePhotoBox,
   textFontSize,
+  type ResizeCorner,
 } from '../../shared/albumLayout.ts';
 import {
   DEFAULT_ALBUM_TYPOGRAPHY,
@@ -107,6 +110,8 @@ export default function AlbumEditor() {
   } | null>(null);
   const resizeRef = useRef<{
     id: string;
+    kind: 'photo' | 'text';
+    corner: ResizeCorner;
     startX: number;
     startY: number;
     box: { x: number; y: number; w: number; h: number };
@@ -274,20 +279,25 @@ export default function AlbumEditor() {
     dragRef.current = null;
   };
 
+  /** 照片拖四角等比缩放；文字拖四角自由改宽高。 */
   const startResize = (event: React.PointerEvent<HTMLSpanElement>, element: AlbumLayoutElement) => {
     if (activeTemplate !== 'free') return;
-    const photo = element.photoId ? knownPhotos[element.photoId] : undefined;
+    const corner = (event.currentTarget.dataset.corner as ResizeCorner | undefined) ?? 'se';
+    const photo = element.kind === 'photo' && element.photoId ? knownPhotos[element.photoId] : undefined;
     const canvas = (event.currentTarget.closest('.layout-canvas') as HTMLElement | null)?.getBoundingClientRect();
-    if (!photo || photo.width <= 0 || photo.height <= 0 || !canvas) return;
+    if (!canvas) return;
+    if (element.kind === 'photo' && (!photo || photo.width <= 0 || photo.height <= 0)) return;
     event.preventDefault();
     event.stopPropagation();
     const box = boxOf(element);
     resizeRef.current = {
       id: element.id,
+      kind: element.kind,
+      corner,
       startX: event.clientX,
       startY: event.clientY,
       box: { x: box.x, y: box.y, w: box.w, h: box.h },
-      aspect: photo.width / photo.height,
+      aspect: photo && photo.height > 0 ? photo.width / photo.height : 1,
       canvasW: canvas.width,
       canvasH: canvas.height,
     };
@@ -300,8 +310,22 @@ export default function AlbumEditor() {
     if (!resize || resize.id !== element.id) return;
     const deltaW = (event.clientX - resize.startX) / resize.canvasW;
     const deltaH = (event.clientY - resize.startY) / resize.canvasH;
-    updateElement(element.id, scalePhotoBox(resize.box, resize.aspect, deltaW, deltaH));
+    if (resize.kind === 'text') {
+      updateElement(element.id, resizeTextBox(resize.box, resize.corner, deltaW, deltaH));
+      return;
+    }
+    // 右下角沿用原来的左上锚点缩放，其余三个角按对角锚点等比缩放。
+    if (resize.corner === 'se') {
+      updateElement(element.id, scalePhotoBox(resize.box, resize.aspect, deltaW, deltaH));
+      return;
+    }
+    updateElement(
+      element.id,
+      resizePhotoBoxAnchored(resize.box, resize.aspect, resize.corner, deltaW, deltaH),
+    );
   };
+
+  const resizeHandles: ResizeCorner[] = ['nw', 'ne', 'sw', 'se'];
 
   const endResize = () => {
     resizeRef.current = null;
@@ -687,6 +711,7 @@ export default function AlbumEditor() {
                   title={title}
                   photoId={coverId}
                   photoCount={ids.length}
+                  photoSize="original"
                   className="cover-preview-art"
                 />
                 <div className="cover-choices">
@@ -853,7 +878,7 @@ export default function AlbumEditor() {
                         </p>
                       </div>
                     )}
-                    <div className="field">
+                    <div className="field layout-photo-field">
                       <span>往本页加照片</span>
                       {orderedPhotos.length === 0 ? (
                         <p className="muted small">还没有照片，先回到第 1 步挑几张。</p>
@@ -876,110 +901,6 @@ export default function AlbumEditor() {
                     <button className="btn ghost small" onClick={addTextToPage}>
                       ＋ 文字
                     </button>
-                    {selectedElement ? (
-                      <div className="layout-inspector">
-                        {selectedElement.kind === 'text' ? (
-                          <>
-                            <div className="field">
-                              <span>文字内容</span>
-                              <textarea
-                                className="textarea"
-                                value={selectedElement.text ?? ''}
-                                onChange={(e) => updateElement(selectedElement.id, { text: e.target.value })}
-                              />
-                            </div>
-                            <div className="chips">
-                              <button
-                                className={`chip ${selectedElement.role !== 'title' ? 'active' : ''}`}
-                                onClick={() => updateElement(selectedElement.id, { role: 'body' })}
-                              >
-                                正文
-                              </button>
-                              <button
-                                className={`chip ${selectedElement.role === 'title' ? 'active' : ''}`}
-                                onClick={() => updateElement(selectedElement.id, { role: 'title' })}
-                              >
-                                标题
-                              </button>
-                            </div>
-                            <div className="field">
-                              <span>字体</span>
-                              <div className="chips">
-                                <button
-                                  className={`chip ${(selectedElement.fontFamily ?? typo.titleFont) === 'serif' ? 'active' : ''}`}
-                                  onClick={() => updateElement(selectedElement.id, { fontFamily: 'serif' })}
-                                >
-                                  衬线
-                                </button>
-                                <button
-                                  className={`chip ${(selectedElement.fontFamily ?? typo.titleFont) === 'sans' ? 'active' : ''}`}
-                                  onClick={() => updateElement(selectedElement.id, { fontFamily: 'sans' })}
-                                >
-                                  无衬线
-                                </button>
-                              </div>
-                            </div>
-                            <div className="field">
-                              <span>
-                                字号 ·{' '}
-                                {selectedElement.fontSize ??
-                                  (selectedElement.role === 'title'
-                                    ? DEFAULT_TITLE_FONT_SIZE
-                                    : DEFAULT_BODY_FONT_SIZE)}
-                                %
-                              </span>
-                              <input
-                                type="range"
-                                className="layout-font-slider"
-                                aria-label="文字字号"
-                                min={TEXT_FONT_SIZE_MIN}
-                                max={TEXT_FONT_SIZE_MAX}
-                                step={0.1}
-                                value={
-                                  selectedElement.fontSize ??
-                                  (selectedElement.role === 'title'
-                                    ? DEFAULT_TITLE_FONT_SIZE
-                                    : DEFAULT_BODY_FONT_SIZE)
-                                }
-                                onChange={(event) =>
-                                  updateElement(selectedElement.id, { fontSize: Number(event.target.value) })
-                                }
-                              />
-                            </div>
-                            <div className="field">
-                              <span>文字颜色</span>
-                              <div className="layout-colors">
-                                {TEXT_COLORS.map((color) => (
-                                  <button
-                                    key={color}
-                                    className={`layout-color ${selectedElement.color === color ? 'active' : ''}`}
-                                    style={{ background: color }}
-                                    aria-label={`文字颜色 ${color}`}
-                                    onClick={() => updateElement(selectedElement.id, { color })}
-                                  />
-                                ))}
-                                <input
-                                  type="color"
-                                  className="layout-color-input"
-                                  aria-label="自定义文字颜色"
-                                  value={selectedElement.color ?? resolvedPaper.ink}
-                                  onChange={(event) => updateElement(selectedElement.id, { color: event.target.value })}
-                                />
-                              </div>
-                            </div>
-                          </>
-                        ) : (
-                          <p className="muted small">
-                            拖动照片调整位置；点选后拖右下角的小方块可以改变大小，也可以继续往这一页加照片。
-                          </p>
-                        )}
-                        <button className="btn text small" onClick={() => removeElement(selectedElement.id)}>
-                          删除这个元素
-                        </button>
-                      </div>
-                    ) : (
-                      <p className="muted small">点一下页面里的照片或文字，就能在这里修改。</p>
-                    )}
                   </aside>
 
                   <div className="layout-canvas-wrap">
@@ -1017,7 +938,8 @@ export default function AlbumEditor() {
                           }}
                         >
                           {element.kind === 'photo' && element.photoId ? (
-                            <img src={`/media/thumb/${element.photoId}/640`} alt="" draggable={false} />
+                            // 排版的画面就是导出时的画面：直接用原图，不裁切不压比例
+                            <img src={`/media/original/${element.photoId}`} alt="" draggable={false} />
                           ) : (
                             <span
                               className={`layout-text ${element.role === 'title' ? 'title' : 'body'}`}
@@ -1034,15 +956,25 @@ export default function AlbumEditor() {
                               {element.text || '（空文字）'}
                             </span>
                           )}
-                          {element.kind === 'photo' && selectedElementId === element.id && activeTemplate === 'free' ? (
-                            <span
-                              className="layout-resize"
-                              aria-label="拖动调整照片大小"
-                              onPointerDown={(event) => startResize(event, element)}
-                              onPointerMove={(event) => onResizeMove(event, element)}
-                              onPointerUp={endResize}
-                              onPointerCancel={endResize}
-                            />
+                          {activeTemplate === 'free' ? (
+                            selectedElementId === element.id ? (
+                              resizeHandles.map((corner) => (
+                                <span
+                                  key={corner}
+                                  className="layout-resize"
+                                  data-corner={corner}
+                                  aria-label={
+                                    element.kind === 'text'
+                                      ? `拖动调整文字框 ${corner}`
+                                      : `拖动调整照片大小 ${corner}`
+                                  }
+                                  onPointerDown={(event) => startResize(event, element)}
+                                  onPointerMove={(event) => onResizeMove(event, element)}
+                                  onPointerUp={endResize}
+                                  onPointerCancel={endResize}
+                                />
+                              ))
+                            ) : null
                           ) : null}
                         </div>
                         );
@@ -1055,6 +987,94 @@ export default function AlbumEditor() {
                       {layoutPageIndex === 0 ? '封面' : `第 ${layoutPageIndex + 1} 页`} ·{' '}
                       {currentPage.elements.length} 个元素 · 位置会随影集一起保存
                     </p>
+
+                    {selectedElement ? (
+                      <div className="layout-inspector layout-inspector-inline">
+                        {selectedElement.kind === 'text' ? (
+                          <>
+                            <div className="field layout-inspect-text">
+                              <span>文字内容</span>
+                              <textarea
+                                className="textarea"
+                                value={selectedElement.text ?? ''}
+                                onChange={(e) => updateElement(selectedElement.id, { text: e.target.value })}
+                              />
+                            </div>
+                            <div className="field layout-inspect-font">
+                              <span>字体</span>
+                              <div className="chips">
+                                <button
+                                  className={`chip ${(selectedElement.fontFamily ?? typo.titleFont) === 'serif' ? 'active' : ''}`}
+                                  onClick={() => updateElement(selectedElement.id, { fontFamily: 'serif' })}
+                                >
+                                  衬线
+                                </button>
+                                <button
+                                  className={`chip ${(selectedElement.fontFamily ?? typo.titleFont) === 'sans' ? 'active' : ''}`}
+                                  onClick={() => updateElement(selectedElement.id, { fontFamily: 'sans' })}
+                                >
+                                  无衬线
+                                </button>
+                              </div>
+                            </div>
+                            <div className="field layout-inspect-style">
+                              <span>
+                                字号 ·{' '}
+                                {selectedElement.fontSize ??
+                                  (selectedElement.role === 'title'
+                                    ? DEFAULT_TITLE_FONT_SIZE
+                                    : DEFAULT_BODY_FONT_SIZE)}
+                                %
+                              </span>
+                              <input
+                                type="range"
+                                className="layout-font-slider"
+                                aria-label="文字字号"
+                                min={TEXT_FONT_SIZE_MIN}
+                                max={TEXT_FONT_SIZE_MAX}
+                                step={0.1}
+                                value={
+                                  selectedElement.fontSize ??
+                                  (selectedElement.role === 'title'
+                                    ? DEFAULT_TITLE_FONT_SIZE
+                                    : DEFAULT_BODY_FONT_SIZE)
+                                }
+                                onChange={(event) =>
+                                  updateElement(selectedElement.id, { fontSize: Number(event.target.value) })
+                                }
+                              />
+                              <div className="layout-colors">
+                                {TEXT_COLORS.map((color) => (
+                                  <button
+                                    key={color}
+                                    className={`layout-color ${selectedElement.color === color ? 'active' : ''}`}
+                                    style={{ background: color }}
+                                    aria-label={`文字颜色 ${color}`}
+                                    onClick={() => updateElement(selectedElement.id, { color })}
+                                  />
+                                ))}
+                                <input
+                                  type="color"
+                                  className="layout-color-input"
+                                  aria-label="自定义文字颜色"
+                                  value={selectedElement.color ?? resolvedPaper.ink}
+                                  onChange={(event) => updateElement(selectedElement.id, { color: event.target.value })}
+                                />
+                              </div>
+                            </div>
+                          </>
+                        ) : (
+                          <p className="muted small">
+                            拖动照片调整位置；拖四个角可以等比例改变大小，照片不会被拉伸。
+                          </p>
+                        )}
+                        <button className="btn text small" onClick={() => removeElement(selectedElement.id)}>
+                          删除这个元素
+                        </button>
+                      </div>
+                    ) : (
+                      <p className="muted small">点一下页面里的照片或文字，就能在这里修改。</p>
+                    )}
                   </div>
                 </div>
               )}
@@ -1114,6 +1134,7 @@ export default function AlbumEditor() {
                   title={title}
                   photoId={coverId}
                   photoCount={ids.length}
+                  photoSize="original"
                   className="cover-preview-art small"
                 />
               </div>
