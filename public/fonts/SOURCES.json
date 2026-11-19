@@ -1,0 +1,71 @@
+{
+  "note": "随应用打包的六款 OFL 英文字体。开发期一次性下载并提交进仓库，运行期从 /fonts/ofl 本地自托管，不引用任何在线字体服务；字体选择列表与 PDF 导出共用这里的同一份文件。变量字体用 fontTools varLib.instancer 固定为 wght=400 的静态实例（Source Sans 3 使用 Adobe 官方静态 Regular，未修改）。",
+  "fonts": [
+    {
+      "file": "public/fonts/ofl/Inter.ttf",
+      "title": "Inter Regular（替代 Helvetica）",
+      "source": "Google Fonts 仓库 ofl/inter/Inter[opsz,wght].ttf",
+      "url": "https://github.com/google/fonts/tree/main/ofl/inter",
+      "version": "Inter 4.001",
+      "license": "SIL Open Font License 1.1",
+      "licenseUrl": "https://openfontlicense.org",
+      "licenseFile": "public/fonts/ofl/LICENSE-Inter.txt",
+      "modifications": "fontTools varLib.instancer 固定 opsz=14、wght=400，并更新 name 表为 Regular；字形未改动。"
+    },
+    {
+      "file": "public/fonts/ofl/Jost.ttf",
+      "title": "Jost Regular（替代 Futura）",
+      "source": "Google Fonts 仓库 ofl/jost/Jost[wght].ttf",
+      "url": "https://github.com/google/fonts/tree/main/ofl/jost",
+      "version": "Jost 3.710",
+      "license": "SIL Open Font License 1.1",
+      "licenseUrl": "https://openfontlicense.org",
+      "licenseFile": "public/fonts/ofl/LICENSE-Jost.txt",
+      "modifications": "fontTools varLib.instancer 固定 wght=400，并更新 name 表为 Regular；字形未改动。"
+    },
+    {
+      "file": "public/fonts/ofl/EBGaramond.ttf",
+      "title": "EB Garamond Regular（替代 Garamond）",
+      "source": "Google Fonts 仓库 ofl/ebgaramond/EBGaramond[wght].ttf",
+      "url": "https://github.com/google/fonts/tree/main/ofl/ebgaramond",
+      "version": "EB Garamond 1.003",
+      "license": "SIL Open Font License 1.1",
+      "licenseUrl": "https://openfontlicense.org",
+      "licenseFile": "public/fonts/ofl/LICENSE-EBGaramond.txt",
+      "modifications": "fontTools varLib.instancer 固定 wght=400，并更新 name 表为 Regular；字形未改动。"
+    },
+    {
+      "file": "public/fonts/ofl/LibreCaslonText.ttf",
+      "title": "Libre Caslon Text Regular（替代 Caslon）",
+      "source": "Google Fonts 仓库 ofl/librecaslontext/LibreCaslonText[wght].ttf",
+      "url": "https://github.com/google/fonts/tree/main/ofl/librecaslontext",
+      "version": "Libre Caslon Text 2.000",
+      "license": "SIL Open Font License 1.1",
+      "licenseUrl": "https://openfontlicense.org",
+      "licenseFile": "public/fonts/ofl/LICENSE-LibreCaslonText.txt",
+      "modifications": "fontTools varLib.instancer 固定 wght=400，并更新 name 表为 Regular；字形未改动。"
+    },
+    {
+      "file": "public/fonts/ofl/Archivo.ttf",
+      "title": "Archivo Regular（替代 Akzidenz Grotesk / Grotesk）",
+      "source": "Google Fonts 仓库 ofl/archivo/Archivo[wdth,wght].ttf",
+      "url": "https://github.com/google/fonts/tree/main/ofl/archivo",
+      "version": "Archivo 2.001",
+      "license": "SIL Open Font License 1.1",
+      "licenseUrl": "https://openfontlicense.org",
+      "licenseFile": "public/fonts/ofl/LICENSE-Archivo.txt",
+      "modifications": "fontTools varLib.instancer 固定 wght=400，保留 wdth 轴（默认 100，即正常字宽），并更新 name 表为 Regular；字形未改动。"
+    },
+    {
+      "file": "public/fonts/ofl/SourceSans3.ttf",
+      "title": "Source Sans 3 Regular（替代 Frutiger / Gill Sans）",
+      "source": "Adobe 官方 source-sans 仓库 release 分支 TTF/SourceSans3-Regular.ttf",
+      "url": "https://github.com/adobe-fonts/source-sans",
+      "version": "Source Sans 3 3.052",
+      "license": "SIL Open Font License 1.1（保留字体名 Source）",
+      "licenseUrl": "https://openfontlicense.org",
+      "licenseFile": "public/fonts/ofl/LICENSE-SourceSans3.txt",
+      "modifications": "未修改，直接使用官方静态 Regular 文件。"
+    }
+  ]
+}

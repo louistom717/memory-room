@@ -18,7 +18,7 @@ import { COVER_BACKGROUND, normalizeCoverPreset } from '../../shared/coverPreset
 import { resolveAlbumPaper } from '../../shared/albumModel.ts';
 import type { Album, Note, Photo } from '../../shared/types.ts';
 import { containRect } from '../../shared/fit.ts';
-import { fontFallback } from '../../shared/fonts.ts';
+import { fontFallback, bundledFontFile } from '../../shared/fonts.ts';
 import { createFontResolver } from './systemFonts.ts';
 import { StoreError } from '../store/store.ts';
 
@@ -161,7 +161,8 @@ export async function renderAlbumPdf(input: RenderInput): Promise<Uint8Array> {
   const photoById = new Map(photos.map((p) => [p.id, p]));
   const imageCache = new Map<string, PDFImage>();
 
-  // 本机装了用户选的字体就嵌入该字体文件；缺失时按衬线/无衬线回退，
+  // 打包字体直接嵌入 public/fonts 下的本地文件，与界面用同一份字形；
+  // 其余商业字体只有本机装了才嵌入，缺失时按衬线/无衬线回退，
   // 保证 PDF 里不会出现空白字或方框。
   const resolveSystemFont = createFontResolver();
   const familyFonts = new Map<string, PDFFont>();
@@ -173,7 +174,8 @@ export async function renderAlbumPdf(input: RenderInput): Promise<Uint8Array> {
   }
   for (const family of usedFamilies) {
     if (family === 'serif' || family === 'sans') continue;
-    const file = resolveSystemFont(family);
+    const bundled = bundledFontFile(family);
+    const file = bundled ? path.join(FONT_DIR, ...bundled.split('/')) : resolveSystemFont(family);
     if (!file) continue;
     try {
       familyFonts.set(family, await doc.embedFont(await readFile(file), { subset: false }));

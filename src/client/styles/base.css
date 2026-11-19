@@ -12,6 +12,50 @@
   font-display: swap;
 }
 
+/* 六款随应用打包的 OFL 英文字体：本地自托管，运行期不访问任何在线字体服务。
+   与 PDF 导出使用 public/fonts/ofl 下的同一份文件。 */
+@font-face {
+  font-family: 'Inter';
+  src: url('/fonts/ofl/Inter.ttf') format('truetype');
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Jost';
+  src: url('/fonts/ofl/Jost.ttf') format('truetype');
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'EB Garamond';
+  src: url('/fonts/ofl/EBGaramond.ttf') format('truetype');
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Libre Caslon Text';
+  src: url('/fonts/ofl/LibreCaslonText.ttf') format('truetype');
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Archivo';
+  src: url('/fonts/ofl/Archivo.ttf') format('truetype');
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Source Sans 3';
+  src: url('/fonts/ofl/SourceSans3.ttf') format('truetype');
+  font-weight: 400;
+  font-display: swap;
+}
+
 :root {
   --paper: #f7f4ee;
   --paper-deep: #efe9df;

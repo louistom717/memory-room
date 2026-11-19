@@ -1,6 +1,7 @@
 /**
- * 全局字体目录：只记录字体族名与回退顺序，不打包任何字体文件。
- * 客户端按本机安装情况渲染，缺失时回退到相近字体；
+ * 全局字体目录：记录字体族名与回退顺序。
+ * 英文侧有六款随应用打包的 OFL 字体（见 bundledFile），前台与 PDF 共用同一份本地文件；
+ * 其余商业字体不打包，客户端按本机安装情况渲染，缺失时回退到相近字体，
  * 服务端导出 PDF 时从系统字体目录查找同名文件，找不到就用衬线/无衬线回退。
  */
 export type FontLang = 'zh' | 'en';
@@ -15,6 +16,12 @@ export interface FontOption {
   fallback: FontFallback;
   /** Windows / Office 常见的字体文件名，供 PDF 导出查找；.ttc 集合不参与嵌入 */
   files: string[];
+  /** 随应用打包的 OFL 字体文件（相对 public/fonts），存在时不依赖本机安装 */
+  bundledFile?: string;
+  /** 打包字体随附的许可文件（相对 public/fonts） */
+  bundledLicense?: string;
+  /** 该开源字体替代的商业字体 id */
+  replaces?: string;
 }
 
 export const ZH_FONTS: FontOption[] = [
@@ -165,6 +172,74 @@ export const ZH_FONTS: FontOption[] = [
 ];
 
 export const EN_FONTS: FontOption[] = [
+  // 六款 OFL 开源字体随应用打包：文件、许可与来源清单都在 public/fonts，
+  // 运行期完全离线，列表里始终可选，PDF 直接嵌入同一份文件。
+  {
+    id: 'inter',
+    label: 'Inter',
+    lang: 'en',
+    stack: ['Inter', 'Helvetica Neue', 'Helvetica', 'Arial', 'sans-serif'],
+    fallback: 'sans',
+    files: ['Inter.ttf'],
+    bundledFile: 'ofl/Inter.ttf',
+    bundledLicense: 'ofl/LICENSE-Inter.txt',
+    replaces: 'helvetica',
+  },
+  {
+    id: 'jost',
+    label: 'Jost',
+    lang: 'en',
+    stack: ['Jost', 'Century Gothic', 'Futura', 'sans-serif'],
+    fallback: 'sans',
+    files: ['Jost.ttf'],
+    bundledFile: 'ofl/Jost.ttf',
+    bundledLicense: 'ofl/LICENSE-Jost.txt',
+    replaces: 'futura',
+  },
+  {
+    id: 'eb-garamond',
+    label: 'EB Garamond',
+    lang: 'en',
+    stack: ['EB Garamond', 'Garamond', 'Georgia', 'serif'],
+    fallback: 'serif',
+    files: ['EBGaramond.ttf'],
+    bundledFile: 'ofl/EBGaramond.ttf',
+    bundledLicense: 'ofl/LICENSE-EBGaramond.txt',
+    replaces: 'garamond',
+  },
+  {
+    id: 'libre-caslon',
+    label: 'Libre Caslon Text',
+    lang: 'en',
+    stack: ['Libre Caslon Text', 'Adobe Caslon Pro', 'Caslon', 'Georgia', 'serif'],
+    fallback: 'serif',
+    files: ['LibreCaslonText.ttf'],
+    bundledFile: 'ofl/LibreCaslonText.ttf',
+    bundledLicense: 'ofl/LICENSE-LibreCaslonText.txt',
+    replaces: 'caslon',
+  },
+  {
+    id: 'archivo',
+    label: 'Archivo',
+    lang: 'en',
+    stack: ['Archivo', 'Akzidenz-Grotesk', 'Helvetica Neue', 'sans-serif'],
+    fallback: 'sans',
+    files: ['Archivo.ttf'],
+    bundledFile: 'ofl/Archivo.ttf',
+    bundledLicense: 'ofl/LICENSE-Archivo.txt',
+    replaces: 'akzidenz',
+  },
+  {
+    id: 'source-sans',
+    label: 'Source Sans 3',
+    lang: 'en',
+    stack: ['Source Sans 3', 'Frutiger', 'Gill Sans', 'sans-serif'],
+    fallback: 'sans',
+    files: ['SourceSans3.ttf'],
+    bundledFile: 'ofl/SourceSans3.ttf',
+    bundledLicense: 'ofl/LICENSE-SourceSans3.txt',
+    replaces: 'frutiger',
+  },
   {
     id: 'helvetica',
     label: 'Helvetica',
@@ -293,6 +368,7 @@ export function fontLabel(family: unknown): string {
 /**
  * 用 canvas 实测本机是否装了这个字体：同一段文字，指定字体与通用字体的宽度
  * 完全一致时说明落到了回退字体，即本机未安装。传入 measure 便于测试。
+ * 随应用打包的字体始终可用，不依赖本机安装。
  */
 export function isFontInstalled(
   family: string,
@@ -301,10 +377,43 @@ export function isFontInstalled(
 ): boolean {
   const option = fontOption(family);
   if (!option) return false;
+  if (option.bundledFile) return true;
   for (const generic of ['monospace', 'serif', 'sans-serif']) {
     const base = measure(generic, probe);
     const withFamily = measure(`"${option.stack[0]}", ${generic}`, probe);
     if (Math.abs(base - withFamily) > 0.5) return true;
   }
   return false;
+}
+
+/** 打包字体文件（相对 public/fonts）；不是打包字体时返回 undefined。 */
+export function bundledFontFile(family: unknown): string | undefined {
+  return fontOption(family)?.bundledFile;
+}
+
+export interface FontPickerItem {
+  id: string;
+  label: string;
+  disabled: boolean;
+}
+
+/**
+ * 字体下拉的一行：打包字体常亮可选并标「内置」；
+ * 商业字体只有在系统已安装时才可选，未安装的标注并禁用。
+ */
+export function fontPickerItems(
+  fonts: FontOption[],
+  installed: ReadonlySet<string>,
+): FontPickerItem[] {
+  return fonts.map((font) => {
+    if (font.bundledFile) {
+      return { id: font.id, label: `${font.label}（内置）`, disabled: false };
+    }
+    const has = installed.has(font.id);
+    return {
+      id: font.id,
+      label: has ? font.label : `${font.label}（本机未安装）`,
+      disabled: !has,
+    };
+  });
 }

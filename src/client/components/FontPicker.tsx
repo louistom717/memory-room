@@ -1,9 +1,15 @@
 import { useMemo } from 'react';
-import { EN_FONTS, ZH_FONTS, isFontInstalled, type FontOption } from '../../shared/fonts.ts';
+import {
+  EN_FONTS,
+  ZH_FONTS,
+  fontPickerItems,
+  isFontInstalled,
+  type FontOption,
+} from '../../shared/fonts.ts';
 
 let installedCache: Set<string> | null = null;
 
-/** 用 canvas 实测本机字体：不打包字体文件，只探测是否已安装。 */
+/** 用 canvas 实测本机字体：打包字体固定可用，其余探测本机是否安装。 */
 function detectInstalled(): Set<string> {
   if (installedCache) return installedCache;
   const result = new Set<string>();
@@ -26,15 +32,13 @@ function detectInstalled(): Set<string> {
 }
 
 function optionsFor(fonts: FontOption[], installed: Set<string>) {
-  return fonts.map((font) => ({
-    id: font.id,
-    label: installed.has(font.id) ? font.label : `${font.label}（本机未安装）`,
-  }));
+  return fontPickerItems(fonts, installed);
 }
 
 /**
- * 字体下拉：中文 / 英文分组，本机未安装的条目会标注并自动回退到相近字体，
- * 不会让文字变成空白或方框。
+ * 字体下拉：中文 / 英文分组。
+ * 打包的 OFL 字体标「内置」并始终可选；商业字体未安装时标注并禁用，
+ * 已安装的才可选，不会让文字变成空白或方框。
  */
 export default function FontPicker({
   value,
@@ -57,14 +61,14 @@ export default function FontPicker({
       <option value="sans">无衬线（默认）</option>
       <optgroup label="中文字体">
         {zh.map((font) => (
-          <option key={font.id} value={font.id}>
+          <option key={font.id} value={font.id} disabled={font.disabled}>
             {font.label}
           </option>
         ))}
       </optgroup>
       <optgroup label="英文字体">
         {en.map((font) => (
-          <option key={font.id} value={font.id}>
+          <option key={font.id} value={font.id} disabled={font.disabled}>
             {font.label}
           </option>
         ))}

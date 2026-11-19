@@ -3,7 +3,9 @@ import {
   EN_FONTS,
   TEXT_FONTS,
   ZH_FONTS,
+  bundledFontFile,
   fontFallback,
+  fontPickerItems,
   fontStack,
   isFontInstalled,
   normalizeFontFamily,
@@ -32,6 +34,12 @@ describe('全局字体目录', () => {
       '微软雅黑',
     ]);
     expect(EN_FONTS.map((font) => font.label)).toEqual([
+      'Inter',
+      'Jost',
+      'EB Garamond',
+      'Libre Caslon Text',
+      'Archivo',
+      'Source Sans 3',
       'Helvetica',
       'Futura',
       'Garamond',
@@ -81,10 +89,72 @@ describe('全局字体目录', () => {
     expect(isFontInstalled('fangsong', missing)).toBe(false);
   });
 
-  it('不打包字体文件：目录里只有族名与文件名提示', () => {
+  it('打包字体不依赖本机安装，也不参与 canvas 探测', () => {
+    let called = 0;
+    const measure = () => {
+      called += 1;
+      return 80;
+    };
+    expect(isFontInstalled('inter', measure)).toBe(true);
+    expect(isFontInstalled('source-sans', measure)).toBe(true);
+    expect(called).toBe(0);
+  });
+
+  it('打包字体带本地文件与许可，商业字体仍只给文件名提示', () => {
     for (const font of TEXT_FONTS) {
       expect(font.stack.length).toBeGreaterThan(1);
       expect(font.files.every((file) => /\.(ttf|otf|ttc)$/i.test(file))).toBe(true);
+      if (font.bundledFile) {
+        expect(font.bundledFile.endsWith('.ttf')).toBe(true);
+        expect(font.bundledLicense?.endsWith('.txt')).toBe(true);
+      }
     }
+    expect(EN_FONTS.filter((font) => font.bundledFile).map((font) => font.id)).toEqual([
+      'inter',
+      'jost',
+      'eb-garamond',
+      'libre-caslon',
+      'archivo',
+      'source-sans',
+    ]);
+    expect(ZH_FONTS.every((font) => !font.bundledFile)).toBe(true);
+  });
+
+  it('六款打包字体各自替代一款商业字体', () => {
+    const bundled = EN_FONTS.filter((font) => font.bundledFile);
+    expect(bundled.map((font) => font.replaces)).toEqual([
+      'helvetica',
+      'futura',
+      'garamond',
+      'caslon',
+      'akzidenz',
+      'frutiger',
+    ]);
+    for (const font of bundled) {
+      expect(EN_FONTS.some((entry) => entry.id === font.replaces)).toBe(true);
+    }
+  });
+
+  it('字体下拉：内置字体始终可选，商业字体仅在本机安装时可选', () => {
+    const items = fontPickerItems(EN_FONTS, new Set(['helvetica']));
+    const byId = new Map(items.map((item) => [item.id, item]));
+
+    expect(byId.get('inter')).toEqual({ id: 'inter', label: 'Inter（内置）', disabled: false });
+    expect(byId.get('source-sans')?.disabled).toBe(false);
+    // 本机已装的商业字体保持原样，未装的标注并禁用
+    expect(byId.get('helvetica')).toEqual({ id: 'helvetica', label: 'Helvetica', disabled: false });
+    expect(byId.get('futura')).toEqual({
+      id: 'futura',
+      label: 'Futura（本机未安装）',
+      disabled: true,
+    });
+    expect(byId.get('bodoni')?.disabled).toBe(true);
+  });
+
+  it('打包字体 id 能映射到本地文件路径', () => {
+    expect(bundledFontFile('inter')).toBe('ofl/Inter.ttf');
+    expect(bundledFontFile('source-sans')).toBe('ofl/SourceSans3.ttf');
+    expect(bundledFontFile('helvetica')).toBeUndefined();
+    expect(bundledFontFile('serif')).toBeUndefined();
   });
 });
