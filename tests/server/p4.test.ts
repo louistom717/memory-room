@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { PDFArray, PDFDict, PDFDocument, PDFName, PDFRawStream, PDFStream } from 'pdf-lib';
+import { SPINE_GAP_MM } from '../../src/shared/albumLayout.ts';
 import { cleanupDir, importOne, startServer, tempDir, type TestServer } from './helpers.ts';
 
 const MM = 2.834645669;
@@ -133,7 +134,7 @@ describe('P4 影集 PDF 导出', () => {
     expect(cover.getSize().width).toBeCloseTo(210 * MM, 1);
     expect(cover.getSize().height).toBeCloseTo(297 * MM, 1);
     for (const page of [spread1, spread2]) {
-      expect(page.getSize().width).toBeCloseTo(420 * MM, 1);
+      expect(page.getSize().width).toBeCloseTo((420 + SPINE_GAP_MM) * MM, 1);
       expect(page.getSize().height).toBeCloseTo(297 * MM, 1);
       expect(pageImageCount(page)).toBeGreaterThanOrEqual(1);
     }
@@ -159,7 +160,7 @@ describe('P4 影集 PDF 导出', () => {
     expect(cover.getSize().height).toBeCloseTo(210 * MM, 1);
     for (const page of spreads) {
       const { width, height } = page.getSize();
-      expect(width).toBeCloseTo(420 * MM, 1);
+      expect(width).toBeCloseTo((420 + SPINE_GAP_MM) * MM, 1);
       expect(height).toBeCloseTo(210 * MM, 1);
     }
   });

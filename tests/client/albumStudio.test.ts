@@ -137,7 +137,7 @@ describe('影集排版：照片可以调大小', () => {
     expect(editor).toContain('className="layout-resize"');
     expect(editor).toContain('onPointerDown={(event) => startResize(event, element)}');
     expect(editor).toContain('onPointerMove={(event) => onResizeMove(event, element)}');
-    expect(editor).toContain('scalePhotoBox(resize.box, resize.aspect, deltaW, deltaH)');
+    expect(editor).toContain('scalePhotoBox(resize.box, resize.aspect, deltaW, deltaH, undefined, resize.pageRatio)');
   });
 
   it('把手有明确的缩放光标和尺寸，不抢拖拽事件', () => {

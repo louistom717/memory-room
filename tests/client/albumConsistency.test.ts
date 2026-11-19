@@ -7,12 +7,12 @@ const pdf = readFileSync(new URL('../../src/server/media/pdf.ts', import.meta.ur
 const css = readFileSync(new URL('../../src/client/styles/albums.css', import.meta.url), 'utf8');
 
 describe('排版即成品：编辑器、阅读器与 PDF 使用同一套几何与字号', () => {
-  it('照片收框统一用贴边锚定的 fitPhotoBoxAnchored', () => {
-    expect(editor).toContain('fitPhotoBoxAnchored(element, photo.width / photo.height)');
-    // 构建阅读页的共享函数也必须是 anchored 版本
+  it('照片收框统一用贴边锚定的 fitPhotoBoxAnchored，并带上同一份页面比例', () => {
+    expect(editor).toContain('fitPhotoBoxAnchored(element, photo.width / photo.height, pageRatioValue)');
+    // 构建阅读页的共享函数也必须是 anchored 版本，且同样带页面比例
     const layout = readFileSync(new URL('../../src/shared/albumLayout.ts', import.meta.url), 'utf8');
     expect(layout).toContain('export function fitPhotoBoxAnchored');
-    expect(layout).toContain('return { ...block, ...fitPhotoBoxAnchored(block, photo.width / photo.height) };');
+    expect(layout).toContain('fitPhotoBoxAnchored(block, photo.width / photo.height, pageRatio)');
     expect(layout).toContain('blocks.push(fitBlock({ photoId: el.photoId');
   });
 

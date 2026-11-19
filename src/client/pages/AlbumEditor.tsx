@@ -12,6 +12,7 @@ import {
   DEFAULT_BODY_FONT_SIZE,
   DEFAULT_TITLE_FONT_SIZE,
   PAGE_RATIOS,
+  PAGE_RATIO_VALUES,
   STYLE_PRESETS,
   TEXT_FONT_SIZE_MAX,
   TEXT_FONT_SIZE_MIN,
@@ -119,6 +120,7 @@ export default function AlbumEditor() {
     startY: number;
     box: { x: number; y: number; w: number; h: number };
     aspect: number;
+    pageRatio: number;
     canvasW: number;
     canvasH: number;
   } | null>(null);
@@ -239,11 +241,13 @@ export default function AlbumEditor() {
   };
 
   /** 照片元素按原图比例收框，元素边界就是画面边界；文字元素用自身框。 */
+  const pageRatioValue = PAGE_RATIO_VALUES[pageRatio];
   const boxOf = (element: AlbumLayoutElement) => {
     const photo = element.kind === 'photo' && element.photoId ? knownPhotos[element.photoId] : undefined;
     if (!photo || photo.width <= 0 || photo.height <= 0) return element;
-    // 与阅读器、PDF 共用同一套贴边收框规则，保证排版即成品。
-    return fitPhotoBoxAnchored(element, photo.width / photo.height);
+    // 与阅读器、PDF 共用同一套贴边收框规则，并把页面宽高比一起带进去，
+    // 否则竖版 / 横版页面上的照片比例会和成品不一致。
+    return fitPhotoBoxAnchored(element, photo.width / photo.height, pageRatioValue);
   };
 
   const startDrag = (event: React.PointerEvent<HTMLDivElement>, element: AlbumLayoutElement) => {
@@ -301,6 +305,7 @@ export default function AlbumEditor() {
       startY: event.clientY,
       box: { x: box.x, y: box.y, w: box.w, h: box.h },
       aspect: photo && photo.height > 0 ? photo.width / photo.height : 1,
+      pageRatio: pageRatioValue,
       canvasW: canvas.width,
       canvasH: canvas.height,
     };
@@ -319,12 +324,23 @@ export default function AlbumEditor() {
     }
     // 右下角沿用原来的左上锚点缩放，其余三个角按对角锚点等比缩放。
     if (resize.corner === 'se') {
-      updateElement(element.id, scalePhotoBox(resize.box, resize.aspect, deltaW, deltaH));
+      updateElement(
+        element.id,
+        scalePhotoBox(resize.box, resize.aspect, deltaW, deltaH, undefined, resize.pageRatio),
+      );
       return;
     }
     updateElement(
       element.id,
-      resizePhotoBoxAnchored(resize.box, resize.aspect, resize.corner, deltaW, deltaH),
+      resizePhotoBoxAnchored(
+        resize.box,
+        resize.aspect,
+        resize.corner,
+        deltaW,
+        deltaH,
+        undefined,
+        resize.pageRatio,
+      ),
     );
   };
 

@@ -140,6 +140,12 @@ export const PAGE_RATIO_VALUES: Record<AlbumPageRatio, number> = {
   landscape: 297 / 210,
 };
 
+/**
+ * PDF 双页跨页在书脊处留出的间隙（毫米）。
+ * 只加在左右两页之间，单页画幅与内容比例保持不变；A4、方形与横版共用同一个值。
+ */
+export const SPINE_GAP_MM = 3;
+
 export function normalizePageRatio(value: unknown): AlbumPageRatio {
   return typeof value === 'string' && value in PAGE_RATIOS ? (value as AlbumPageRatio) : 'portrait';
 }
@@ -208,11 +214,17 @@ export interface LayoutBox {
 /**
  * 把照片元素框收成照片真实比例，居中且不超出原框。
  * 这样可拖动边界就是画面本身，不会因为 object-fit 留白而点不到页面边缘。
+ *
+ * 坐标是页面归一化值：w 相对页宽、h 相对页高，所以画面上真正的宽高比是
+ * (w / h) * pageRatio。要让画面比例等于 aspect，归一化宽高比必须是
+ * aspect / pageRatio；忽略 pageRatio 会在竖版 / 横版页面上把照片裁掉一截。
  */
-export function fitPhotoBox(box: LayoutBox, aspect: number): LayoutBox {
+export function fitPhotoBox(box: LayoutBox, aspect: number, pageRatio = 1): LayoutBox {
   if (!Number.isFinite(aspect) || aspect <= 0) return { ...box };
-  const w = Math.min(box.w, box.h * aspect);
-  const h = w / aspect;
+  const ratio = Number.isFinite(pageRatio) && pageRatio > 0 ? pageRatio : 1;
+  const normalizedAspect = aspect / ratio;
+  const w = Math.min(box.w, box.h * normalizedAspect);
+  const h = w / normalizedAspect;
   return { x: box.x + (box.w - w) / 2, y: box.y + (box.h - h) / 2, w, h };
 }
 
@@ -220,8 +232,8 @@ export function fitPhotoBox(box: LayoutBox, aspect: number): LayoutBox {
  * 收框时保留贴边锚点：原本贴着上/左/右/下的照片，收紧后仍贴在同一边；
  * 只有悬在页面中间的照片才居中收缩。用于渲染时统一照片块与画面边界。
  */
-export function fitPhotoBoxAnchored(box: LayoutBox, aspect: number): LayoutBox {
-  const fitted = fitPhotoBox(box, aspect);
+export function fitPhotoBoxAnchored(box: LayoutBox, aspect: number, pageRatio = 1): LayoutBox {
+  const fitted = fitPhotoBox(box, aspect, pageRatio);
   const edge = 1e-6;
   if (Math.abs(box.x) < edge) fitted.x = 0;
   else if (Math.abs(box.x + box.w - 1) < edge) fitted.x = 1 - fitted.w;
@@ -240,14 +252,17 @@ export function scalePhotoBox(
   deltaW: number,
   deltaH: number,
   min = 0.05,
+  pageRatio = 1,
 ): LayoutBox {
   if (!Number.isFinite(aspect) || aspect <= 0) return { ...box };
+  const ratio = Number.isFinite(pageRatio) && pageRatio > 0 ? pageRatio : 1;
+  const normalizedAspect = aspect / ratio;
   const byWidth = box.w + deltaW;
-  const byHeight = box.w + deltaH * aspect;
-  const targetW = Math.abs(deltaW) >= Math.abs(deltaH * aspect) ? byWidth : byHeight;
-  const maxW = Math.min(1 - box.x, (1 - box.y) * aspect);
+  const byHeight = box.w + deltaH * normalizedAspect;
+  const targetW = Math.abs(deltaW) >= Math.abs(deltaH * normalizedAspect) ? byWidth : byHeight;
+  const maxW = Math.min(1 - box.x, (1 - box.y) * normalizedAspect);
   const w = Math.min(Math.max(targetW, min), Math.max(min, maxW));
-  return { x: box.x, y: box.y, w, h: w / aspect };
+  return { x: box.x, y: box.y, w, h: w / normalizedAspect };
 }
 
 export type ResizeCorner = 'nw' | 'ne' | 'sw' | 'se';
@@ -263,18 +278,23 @@ export function resizePhotoBoxAnchored(
   deltaW: number,
   deltaH: number,
   min = 0.05,
+  pageRatio = 1,
 ): LayoutBox {
   if (!Number.isFinite(aspect) || aspect <= 0) return { ...box };
+  const ratio = Number.isFinite(pageRatio) && pageRatio > 0 ? pageRatio : 1;
+  const normalizedAspect = aspect / ratio;
   const right = corner === 'ne' || corner === 'se';
   const bottom = corner === 'se' || corner === 'sw';
   const byWidth = right ? box.w + deltaW : box.w - deltaW;
-  const byHeight = bottom ? (box.h + deltaH) * aspect : (box.h - deltaH) * aspect;
-  const targetW = Math.abs(deltaW) >= Math.abs(deltaH * aspect) ? byWidth : byHeight;
+  const byHeight = bottom
+    ? (box.h + deltaH) * normalizedAspect
+    : (box.h - deltaH) * normalizedAspect;
+  const targetW = Math.abs(deltaW) >= Math.abs(deltaH * normalizedAspect) ? byWidth : byHeight;
   const maxW = right ? 1 - box.x : box.x + box.w;
   const maxH = bottom ? 1 - box.y : box.y + box.h;
-  const limit = Math.min(maxW, maxH * aspect);
+  const limit = Math.min(maxW, maxH * normalizedAspect);
   const w = Math.min(Math.max(targetW, min), Math.max(min, limit));
-  const h = w / aspect;
+  const h = w / normalizedAspect;
   return {
     x: right ? box.x : box.x + box.w - w,
     y: bottom ? box.y : box.y + box.h - h,
@@ -416,7 +436,7 @@ export function defaultLayoutFor(params: {
 }
 
 export function buildAlbumPages(params: {
-  album: Pick<Album, 'title' | 'stylePreset' | 'typography' | 'photoIds' | 'coverPhotoId'> & {
+  album: Pick<Album, 'title' | 'stylePreset' | 'typography' | 'photoIds' | 'coverPhotoId' | 'pageRatio'> & {
     layout?: AlbumLayoutPage[] | null;
   };
   photos: Photo[];
@@ -425,6 +445,7 @@ export function buildAlbumPages(params: {
 }): AlbumPage[] {
   const { album, photos, notes, includeNotes = true } = params;
   const preset = STYLE_PRESETS[album.stylePreset];
+  const pageRatio = PAGE_RATIO_VALUES[normalizePageRatio(album.pageRatio)];
   const byId = new Map(photos.map((p) => [p.id, p]));
   const noteText = noteTextByPhoto(notes);
   const pages: AlbumPage[] = [];
@@ -436,7 +457,7 @@ export function buildAlbumPages(params: {
   const fitBlock = (block: AlbumBlock): AlbumBlock => {
     const photo = byId.get(block.photoId);
     if (!photo || photo.width <= 0 || photo.height <= 0) return block;
-    return { ...block, ...fitPhotoBoxAnchored(block, photo.width / photo.height) };
+    return { ...block, ...fitPhotoBoxAnchored(block, photo.width / photo.height, pageRatio) };
   };
 
   if (album.layout && album.layout.length > 0) {

@@ -8,6 +8,7 @@ import {
   captionFontCqw,
   PAGE_PRESETS,
   PAGE_RATIO_VALUES,
+  SPINE_GAP_MM,
   normalizePageRatio,
   textFontSize,
   type AlbumPage,
@@ -84,20 +85,30 @@ interface PdfSheet {
   height: number;
   /** 一张纸上的书页：封面只有一页，内页为左右两页（右侧可为空） */
   faces: (AlbumPage | null)[];
+  /** 每一面在纸张上的横向起点；右页在书脊间隙之后，不贴住左页 */
+  offsets: number[];
 }
 
 /**
  * 按阅读时的双页版面重排：封面单独一张竖版纸，
- * 之后的书页两两并排，纸张宽度是单页的两倍。
+ * 之后的书页两两并排，纸张宽度是两页加书脊间隙；
+ * 间隙只加在两张单页之间，单页画幅与内容比例不变。
  */
-export function buildPdfSheets(pages: AlbumPage[], pageW: number, pageH: number): PdfSheet[] {
+export function buildPdfSheets(
+  pages: AlbumPage[],
+  pageW: number,
+  pageH: number,
+  spineGap = 0,
+): PdfSheet[] {
   if (pages.length === 0) return [];
-  const sheets: PdfSheet[] = [{ width: pageW, height: pageH, faces: [pages[0]] }];
+  const gap = Number.isFinite(spineGap) && spineGap > 0 ? spineGap : 0;
+  const sheets: PdfSheet[] = [{ width: pageW, height: pageH, faces: [pages[0]], offsets: [0] }];
   for (let index = 1; index < pages.length; index += 2) {
     sheets.push({
-      width: pageW * 2,
+      width: pageW * 2 + gap,
       height: pageH,
       faces: [pages[index], pages[index + 1] ?? null],
+      offsets: [0, pageW + gap],
     });
   }
   return sheets;
@@ -204,9 +215,9 @@ export async function renderAlbumPdf(input: RenderInput): Promise<Uint8Array> {
   const paperBg = hexToRgb(paper.background);
   const coverBg = hexToRgb(COVER_BACKGROUND[normalizeCoverPreset(album.coverPreset)]);
   const captionSize = (captionFontCqw(album.typography.bodySize) / 100) * W;
-  const sheets = buildPdfSheets(pages, W, H);
+  const sheets = buildPdfSheets(pages, W, H, SPINE_GAP_MM * MM);
 
-  /** 把一页书页画进版面的某半边；左页从 0 起，右页从单页宽度起。 */
+  /** 把一页书页画进版面的某半边；左页从 0 起，右页从书脊间隙之后起。 */
   const drawFace = async (page: PDFPage, spec: AlbumPage | null, originX: number): Promise<void> => {
     const isCover = spec?.kind === 'cover';
     const faceBg = isCover ? coverBg : paperBg;
@@ -315,7 +326,7 @@ export async function renderAlbumPdf(input: RenderInput): Promise<Uint8Array> {
   for (const sheet of sheets) {
     const page = doc.addPage([sheet.width, sheet.height]);
     for (let side = 0; side < sheet.faces.length; side += 1) {
-      await drawFace(page, sheet.faces[side], side * W);
+      await drawFace(page, sheet.faces[side], sheet.offsets[side] ?? 0);
     }
   }
 

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError } from '../api.ts';
@@ -127,6 +127,13 @@ export default function AlbumReader() {
   const [preset, setPreset] = useState<'a4' | 'square'>('a4');
   const [includeNotes, setIncludeNotes] = useState(true);
   const [exporting, setExporting] = useState(false);
+  const [exportResult, setExportResult] = useState<{
+    downloadUrl: string;
+    fileName: string;
+    preset: string;
+  } | null>(null);
+  const [exportError, setExportError] = useState<string | null>(null);
+  const exportLock = useRef(false);
 
   const album = detailQuery.data?.album;
   const pages = detailQuery.data?.pages ?? [];
@@ -151,33 +158,48 @@ export default function AlbumReader() {
       if (event.key === 'ArrowRight') go(index + 1);
       if (event.key === 'ArrowLeft') go(index - 1);
       if (event.key === 'Escape') {
-        if (exportOpen) setExportOpen(false);
+        if (exportError) setExportError(null);
+        else if (exportResult) setExportResult(null);
+        else if (exportOpen) setExportOpen(false);
         else navigate('/albums');
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [go, navigate, exportOpen, index]);
+  }, [go, navigate, exportOpen, exportResult, exportError, index]);
 
   const runExport = async () => {
-    if (!id) return;
+    // 同步锁防止连点：状态更新是异步的，仅靠 exporting 可能重复触发导出。
+    if (!id || exportLock.current) return;
+    exportLock.current = true;
+    // 立即收起配置弹窗，导出在后台进行，阅读界面不被遮挡。
+    setExportOpen(false);
+    setExportResult(null);
+    setExportError(null);
     setExporting(true);
     try {
       const result = await api.exportAlbum(id, preset, includeNotes);
-      const link = document.createElement('a');
-      link.href = result.downloadUrl;
-      link.download = result.fileName;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
       await queryClient.invalidateQueries();
-      setExportOpen(false);
-      toast(`PDF 已生成 · ${result.preset}`);
+      // 完成后单独弹提示，由用户在提示里点击下载，避免异步自动下载被浏览器拦截。
+      setExportResult({ downloadUrl: result.downloadUrl, fileName: result.fileName, preset: result.preset });
     } catch (err) {
-      toast((err as ApiError).message, 'error');
+      setExportError((err as ApiError).message);
     } finally {
+      exportLock.current = false;
       setExporting(false);
     }
+  };
+
+  const downloadExport = () => {
+    if (!exportResult) return;
+    const link = document.createElement('a');
+    link.href = exportResult.downloadUrl;
+    link.download = exportResult.fileName;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    toast(`PDF 已下载 · ${exportResult.preset}`);
+    setExportResult(null);
   };
 
   if (detailQuery.isLoading) {
@@ -213,8 +235,9 @@ export default function AlbumReader() {
           <span className="reader-title">{album.title}</span>
         </div>
         <div className="reader-bar-right">
-          <button className="btn text small" onClick={() => setExportOpen(true)}>
-            导出 PDF
+          {exporting && <span className="muted small">后台生成 PDF…</span>}
+          <button className="btn text small" disabled={exporting} onClick={() => setExportOpen(true)}>
+            {exporting ? '正在生成…' : '导出 PDF'}
           </button>
           <Link to={`/albums/${album.id}/edit`} className="btn ghost small">
             编辑
@@ -283,7 +306,47 @@ export default function AlbumReader() {
                 取消
               </button>
               <button className="btn small" disabled={exporting} onClick={() => void runExport()}>
-                {exporting ? '正在生成…' : '生成并下载'}
+                生成并下载
+              </button>
+            </div>
+          </div>
+        </>
+      )}
+
+      {exportResult && (
+        <>
+          <div className="scrim" onClick={() => setExportResult(null)} />
+          <div className="modal" role="dialog" aria-label="PDF 已生成">
+            <h3>PDF 已生成</h3>
+            <p className="muted small" style={{ marginTop: 8 }}>
+              {exportResult.fileName} 已准备好，点击下载保存到本机。
+            </p>
+            <div className="modal-actions">
+              <button className="btn ghost small" onClick={() => setExportResult(null)}>
+                关闭
+              </button>
+              <button className="btn small" onClick={downloadExport}>
+                下载 PDF
+              </button>
+            </div>
+          </div>
+        </>
+      )}
+
+      {exportError && (
+        <>
+          <div className="scrim" onClick={() => setExportError(null)} />
+          <div className="modal" role="dialog" aria-label="导出失败">
+            <h3>导出失败</h3>
+            <p className="muted small" style={{ marginTop: 8 }}>
+              {exportError}
+            </p>
+            <div className="modal-actions">
+              <button className="btn ghost small" onClick={() => setExportError(null)}>
+                关闭
+              </button>
+              <button className="btn small" onClick={() => void runExport()}>
+                重试
               </button>
             </div>
           </div>

@@ -641,7 +641,8 @@
 .layout-el img {
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  /* 与阅读页、PDF 一致：只收框不裁切，照片始终按导入时的原比例完整显示 */
+  object-fit: contain;
   pointer-events: none;
   display: block;
 }

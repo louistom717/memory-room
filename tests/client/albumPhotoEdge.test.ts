@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { buildAlbumPages } from '../../src/shared/albumLayout.ts';
+import { PAGE_RATIO_VALUES, buildAlbumPages } from '../../src/shared/albumLayout.ts';
 import type { Photo } from '../../src/shared/types.ts';
 
 const css = readFileSync(new URL('../../src/client/styles/albums.css', import.meta.url), 'utf8');
@@ -47,7 +47,8 @@ describe('照片贴住页边：块就是画面本身', () => {
       notes: [],
     });
     const block = pages[0].blocks[0];
-    expect(block.w / block.h).toBeCloseTo(1600 / 900, 6);
+    // 旧数据没有 pageRatio，默认竖版；画面比例要把页面比例乘回去
+    expect((block.w * PAGE_RATIO_VALUES.portrait) / block.h).toBeCloseTo(1600 / 900, 6);
     expect(block.x).toBeCloseTo(0, 6);
     expect(block.x + block.w).toBeCloseTo(1, 6);
     expect(block.y).toBeCloseTo(0, 6);
@@ -77,13 +78,14 @@ describe('照片贴住页边：块就是画面本身', () => {
     expect(bottom.y + bottom.h).toBeCloseTo(1, 6);
     expect(left.x).toBeCloseTo(0, 6);
     expect(right.x + right.w).toBeCloseTo(1, 6);
-    expect(top.w / top.h).toBeCloseTo(900 / 1600, 6);
-    expect(left.w / left.h).toBeCloseTo(1600 / 900, 6);
+    expect((top.w * PAGE_RATIO_VALUES.portrait) / top.h).toBeCloseTo(900 / 1600, 6);
+    expect((left.w * PAGE_RATIO_VALUES.portrait) / left.h).toBeCloseTo(1600 / 900, 6);
   });
 
   it('渲染时照片完整放入自身框，绝不裁切', () => {
     expect(css).toMatch(/\.reader-photo img \{[^}]*object-fit: contain/);
-    expect(css).toMatch(/\.layout-el img \{[^}]*object-fit: cover/);
+    expect(css).toMatch(/\.layout-el img \{[^}]*object-fit: contain/);
+    expect(css).not.toMatch(/\.layout-el img \{[^}]*object-fit: cover/);
     expect(css).toMatch(/\.reader-photo \{[^}]*padding: 0[^}]*border: 0/);
   });
 });

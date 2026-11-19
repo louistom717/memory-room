@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { PAGE_RATIOS, buildAlbumPages, pageRatioCss } from '../../src/shared/albumLayout.ts';
+import { PAGE_RATIOS, PAGE_RATIO_VALUES, buildAlbumPages, pageRatioCss } from '../../src/shared/albumLayout.ts';
 import type { AlbumPageRatio, Photo } from '../../src/shared/types.ts';
 
 const css = readFileSync(new URL('../../src/client/styles/albums.css', import.meta.url), 'utf8');
@@ -53,23 +53,29 @@ function pagesFor(ratio: AlbumPageRatio) {
 }
 
 describe('照片保持导入比例：各种版式都不裁不拉', () => {
-  it('页面比例改变页面形状，但照片块的宽高比始终等于原图', () => {
+  it('页面比例改变页面形状，但照片画面宽高比始终等于原图', () => {
     for (const ratio of Object.keys(PAGE_RATIOS) as AlbumPageRatio[]) {
       const block = pagesFor(ratio)[0].blocks[0];
-      expect(block.w / block.h).toBeCloseTo(1600 / 1200, 6);
+      // 归一化框的宽高比要乘回页面比例，才是画面上真实的照片比例
+      expect((block.w * PAGE_RATIO_VALUES[ratio]) / block.h).toBeCloseTo(1600 / 1200, 6);
       // 只是形状不同：三种页面比例各自算出的版心尺寸不同
       expect(pageRatioCss(ratio)).not.toBe('');
     }
     expect(new Set((Object.keys(PAGE_RATIOS) as AlbumPageRatio[]).map((key) => pageRatioCss(key))).size).toBe(3);
   });
 
-  it('三种页面比例下照片块的位置与大小完全一致，比例不会反过来挤压照片', () => {
-    const boxes = (['portrait', 'square', 'landscape'] as AlbumPageRatio[]).map((ratio) => {
-      const block = pagesFor(ratio)[0].blocks[0];
-      return [block.x, block.y, block.w, block.h].map((value) => value.toFixed(6));
-    });
-    expect(boxes[1]).toEqual(boxes[0]);
-    expect(boxes[2]).toEqual(boxes[0]);
+  it('同一元素框按各自页形收框：方形页等于原图比例，竖版 / 横版按页面比例换算', () => {
+    const [portrait, square, landscape] = (['portrait', 'square', 'landscape'] as AlbumPageRatio[]).map(
+      (ratio) => pagesFor(ratio)[0].blocks[0],
+    );
+    expect(square.w / square.h).toBeCloseTo(1600 / 1200, 6);
+    expect(portrait.w / portrait.h).toBeCloseTo((1600 / 1200) / PAGE_RATIO_VALUES.portrait, 6);
+    expect(landscape.w / landscape.h).toBeCloseTo((1600 / 1200) / PAGE_RATIO_VALUES.landscape, 6);
+    // 回归保护：同样的原始框在竖版 / 横版下收出的高度不同，不能再当成同一个正方形
+    expect([portrait.w, portrait.h]).not.toEqual([square.w, square.h]);
+    expect([landscape.w, landscape.h]).not.toEqual([square.w, square.h]);
+    expect(portrait.h).not.toBeCloseTo(square.h, 6);
+    expect(landscape.h).not.toBeCloseTo(square.h, 6);
   });
 
   it('单页阅读器按页面比例铺页，不改变内页照片', () => {
@@ -81,9 +87,9 @@ describe('照片保持导入比例：各种版式都不裁不拉', () => {
   });
 
   it('编辑器里的照片元素也按原图比例收框，拖拽不会把照片拉变形', () => {
-    expect(editor).toContain('fitPhotoBoxAnchored(element, photo.width / photo.height)');
+    expect(editor).toContain('fitPhotoBoxAnchored(element, photo.width / photo.height, pageRatioValue)');
     expect(editor).toContain('const box = boxOf(element);');
-    expect(editor).toContain('scalePhotoBox(resize.box, resize.aspect, deltaW, deltaH)');
+    expect(editor).toContain('scalePhotoBox(resize.box, resize.aspect, deltaW, deltaH, undefined, resize.pageRatio)');
   });
 
   it('PDF 用等比放入而不是裁切', () => {
@@ -104,7 +110,8 @@ describe('封面主体照片不裁切', () => {
     expect(ruleBody('.reader-photo img')).toMatch(/object-fit:\s*contain/);
     expect(ruleBody('.reader-photo img')).toMatch(/object-position:\s*center/);
     expect(ruleBody('.reader-photo img')).not.toMatch(/object-fit:\s*cover/);
-    // 编辑画布内的照片框已按原比例收紧，可以铺满自身框
-    expect(ruleBody('.layout-el img')).toMatch(/object-fit:\s*cover/);
+    // 编辑画布与阅读页、PDF 一致：框已按原比例收紧，照片完整放入不裁切
+    expect(ruleBody('.layout-el img')).toMatch(/object-fit:\s*contain/);
+    expect(ruleBody('.layout-el img')).not.toMatch(/object-fit:\s*cover/);
   });
 });

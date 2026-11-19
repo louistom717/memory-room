@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { PDFDocument } from 'pdf-lib';
+import { SPINE_GAP_MM } from '../../src/shared/albumLayout.ts';
 import { cleanupDir, importOne, startServer, tempDir, type TestServer } from './helpers.ts';
 
 describe('影集自由排版接口', () => {
@@ -114,7 +115,7 @@ describe('影集自由排版接口', () => {
     expect(doc.getPageCount()).toBe(2);
     const [cover, spread] = doc.getPages();
     expect(cover.getSize().width).toBeCloseTo(210 * 2.834645669, 1);
-    expect(spread.getSize().width).toBeCloseTo(420 * 2.834645669, 1);
+    expect(spread.getSize().width).toBeCloseTo((420 + SPINE_GAP_MM) * 2.834645669, 1);
     expect(spread.getSize().height).toBeCloseTo(297 * 2.834645669, 1);
   });
 
