@@ -106,10 +106,99 @@
   background: #f4ecdd;
 }
 
+.wall-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.wall-tab {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid #d8c9b2;
+  border-radius: 2px;
+  background: #fbf7ef;
+  transition: background 160ms var(--ease), border-color 160ms var(--ease), color 160ms var(--ease);
+}
+
+.wall-tab.is-active {
+  background: #3a322a;
+  border-color: #3a322a;
+  color: #f7f2e8;
+}
+
+.wall-tab-name {
+  padding: 6px 10px;
+  font-size: 13px;
+  letter-spacing: 0.04em;
+}
+
+.wall-tab-close {
+  padding: 4px 8px;
+  font-size: 14px;
+  line-height: 1;
+  opacity: 0.55;
+}
+
+.wall-tab-close:hover:not(:disabled) {
+  opacity: 1;
+}
+
+.wall-tab-close:disabled {
+  opacity: 0.18;
+  cursor: not-allowed;
+}
+
+.wall-tab-add {
+  padding: 7px 12px;
+  font-size: 13px;
+  border: 1px dashed #c9b89f;
+  border-radius: 2px;
+  color: #7a6a54;
+  background: transparent;
+}
+
+.wall-tab-add:hover {
+  border-color: #8f7a5e;
+  color: #3a322a;
+}
+
 .wall-wallpapers {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   gap: 8px;
   margin-bottom: 16px;
+}
+
+.wall-paper-custom {
+  position: relative;
+  display: inline-flex;
+}
+
+.wall-paper-remove {
+  position: absolute;
+  top: -7px;
+  right: -7px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #3a322a;
+  color: #f7f2e8;
+  font-size: 12px;
+  line-height: 18px;
+  text-align: center;
+  box-shadow: 0 2px 6px -2px rgba(0, 0, 0, 0.4);
+}
+
+.wall-paper-remove:hover {
+  background: #a24d3c;
+}
+
+.wall-paper-add {
+  border-style: dashed;
 }
 
 .wall-paper-chip {

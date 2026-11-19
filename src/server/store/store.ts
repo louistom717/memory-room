@@ -16,6 +16,7 @@ import type { AppConfig, DataState } from '../../shared/types.ts';
 import { nowIso } from '../../shared/dates.ts';
 import { normalizeExhibition } from '../../shared/exhibition.ts';
 import { normalizeAlbumRecord } from '../../shared/albumModel.ts';
+import { createWall, normalizeWallState } from '../../shared/wall.ts';
 import { readJsonFile, writeJsonAtomic } from './atomic.ts';
 import { dataPaths, ensureDirs, type DataPaths } from './paths.ts';
 
@@ -63,7 +64,7 @@ export function defaultState(): DataState {
         walls: [{ id: 'main-wall-1', name: '墙面 1', items: [] }],
       },
     ],
-    wall: { wallId: 'main', wallpaper: 'cork', items: [] },
+    wall: { walls: [createWall('main')], currentWallId: 'main' },
     calendar: { hidden: [] },
   };
 }
@@ -83,7 +84,7 @@ function serialize(key: StoreKey, state: DataState): unknown {
     case 'exhibitions':
       return { version: SCHEMA_VERSION, exhibitions: state.exhibitions };
     case 'wall':
-      return { version: SCHEMA_VERSION, wall: state.wall };
+      return { version: SCHEMA_VERSION, walls: state.wall.walls, currentWallId: state.wall.currentWallId };
     case 'calendar':
       return { version: SCHEMA_VERSION, hidden: state.calendar.hidden };
   }
@@ -220,8 +221,15 @@ export class Store {
 
     const wall = await readJsonFile(this.paths.wall, wallFileSchema);
     this.collectRecovery(wall);
-    if (wall.data) this.state.wall = wall.data.wall as unknown as DataState['wall'];
-    else if (wall.error) await this.failSafe(wall.error);
+    if (wall.data) {
+      const rawWall = wall.data as { wall?: unknown; walls?: unknown; currentWallId?: unknown };
+      const migrated = normalizeWallState(rawWall);
+      this.state.wall = migrated as unknown as DataState['wall'];
+      // 旧单墙格式在读取时迁移为 walls 数组并落盘，便签原样保留。
+      if (!this.readOnly && rawWall.wall !== undefined) {
+        await this.writeKey('wall');
+      }
+    } else if (wall.error) await this.failSafe(wall.error);
 
     const calendar = await readJsonFile(this.paths.calendar, calendarFileSchema);
     this.collectRecovery(calendar);

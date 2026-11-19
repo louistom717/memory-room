@@ -13,16 +13,19 @@ export function collectPhotoRefs(state: DataState, photoId: string): PhotoRef[] 
       refs.push({ module: 'exhibition', entityId: exhibition.id, label: `展厅 · ${exhibition.name}` });
     }
   }
-  const wallUsesPhoto =
-    state.wall.backgroundImage === photoId ||
-    (state.wall.customPapers ?? []).includes(photoId) ||
-    state.wall.items.some(
-      (item) =>
-        (item.type === 'polaroid' && item.photoId === photoId) ||
-        (item.type === 'note' && item.paperImage === photoId),
-    );
-  if (wallUsesPhoto) {
-    refs.push({ module: 'wall', entityId: state.wall.wallId, label: '随心贴' });
+  for (const wall of state.wall.walls) {
+    const wallUsesPhoto =
+      wall.backgroundImage === photoId ||
+      (wall.customPapers ?? []).includes(photoId) ||
+      (wall.customWallpapers ?? []).includes(photoId) ||
+      wall.items.some(
+        (item) =>
+          (item.type === 'polaroid' && item.photoId === photoId) ||
+          (item.type === 'note' && item.paperImage === photoId),
+      );
+    if (wallUsesPhoto) {
+      refs.push({ module: 'wall', entityId: wall.wallId, label: '随心贴' });
+    }
   }
   for (const location of state.locations) {
     if (location.photoIds.includes(photoId)) {
@@ -63,24 +66,31 @@ export function removePhotoReferences(state: DataState, photoId: string): string
       modules.add('展厅');
     }
   }
-  const wallBefore = state.wall.items.length;
-  state.wall.items = state.wall.items.filter(
-    (item) => !(item.type === 'polaroid' && item.photoId === photoId),
-  );
-  let wallChanged = state.wall.items.length !== wallBefore;
-  for (const item of state.wall.items) {
-    if (item.type === 'note' && item.paperImage === photoId) {
-      item.paperImage = null;
+  let wallChanged = false;
+  for (const wall of state.wall.walls) {
+    const before = wall.items.length;
+    wall.items = wall.items.filter(
+      (item) => !(item.type === 'polaroid' && item.photoId === photoId),
+    );
+    if (wall.items.length !== before) wallChanged = true;
+    for (const item of wall.items) {
+      if (item.type === 'note' && item.paperImage === photoId) {
+        item.paperImage = null;
+        wallChanged = true;
+      }
+    }
+    if (wall.backgroundImage === photoId) {
+      wall.backgroundImage = null;
       wallChanged = true;
     }
-  }
-  if (state.wall.backgroundImage === photoId) {
-    state.wall.backgroundImage = null;
-    wallChanged = true;
-  }
-  if (state.wall.customPapers?.includes(photoId)) {
-    state.wall.customPapers = state.wall.customPapers.filter((id) => id !== photoId);
-    wallChanged = true;
+    if (wall.customPapers?.includes(photoId)) {
+      wall.customPapers = wall.customPapers.filter((id) => id !== photoId);
+      wallChanged = true;
+    }
+    if (wall.customWallpapers?.includes(photoId)) {
+      wall.customWallpapers = wall.customWallpapers.filter((id) => id !== photoId);
+      wallChanged = true;
+    }
   }
   if (wallChanged) modules.add('随心贴');
 

@@ -118,6 +118,8 @@ export interface AlbumDetail {
 
 export interface WallPayload {
   wall: Wall;
+  walls: Wall[];
+  currentWallId: string;
   notes: Note[];
 }
 
@@ -212,12 +214,18 @@ export const api = {
     request<Exhibition>(`/api/exhibitions/${hallId}/walls/order`, jsonInit('PUT', { wallIds })),
 
   wall: () => request<WallPayload>('/api/wall'),
-  saveWall: (input: {
+  saveWall: (wallId: string, input: {
     wallpaper?: string;
     items: WallItem[];
     backgroundImage?: string | null;
     customPapers?: string[];
-  }) => request<Wall>('/api/wall', jsonInit('PUT', input)),
+    customWallpapers?: string[];
+  }) => request<WallPayload>(`/api/walls/${wallId}`, jsonInit('PUT', input)),
+  createWall: () => request<WallPayload>('/api/walls', { method: 'POST' }),
+  deleteWall: (wallId: string) =>
+    request<WallPayload>(`/api/walls/${wallId}`, { method: 'DELETE' }),
+  selectWall: (wallId: string) =>
+    request<WallPayload>('/api/walls/current', jsonInit('PUT', { wallId })),
 
   calendarMonth: (month: string) => request<CalendarMonth>(`/api/calendar?month=${month}`),
   calendarYear: (year: number) => request<CalendarYear>(`/api/calendar?year=${year}`),

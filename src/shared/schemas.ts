@@ -211,17 +211,24 @@ export const wallItemSchema = z.discriminatedUnion('type', [
 export const wallSchema = z
   .object({
     wallId: z.string(),
+    name: z.string().optional(),
     wallpaper: z.string(),
     items: z.array(wallItemSchema),
     backgroundImage: z.string().nullable().optional(),
     customPapers: z.array(z.string()).optional(),
+    customWallpapers: z.array(z.string()).optional(),
   })
   .passthrough();
 
-export const wallFileSchema = z.object({
-  version: z.number(),
-  wall: wallSchema,
-});
+/** 兼容旧版单墙 { wall } 与新版多墙 { walls, currentWallId } 两种落盘格式。 */
+export const wallFileSchema = z
+  .object({
+    version: z.number(),
+    wall: wallSchema.optional(),
+    walls: z.array(wallSchema).optional(),
+    currentWallId: z.string().optional(),
+  })
+  .passthrough();
 
 export const calendarSchema = z
   .object({

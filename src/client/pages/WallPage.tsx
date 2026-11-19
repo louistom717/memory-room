@@ -26,12 +26,13 @@ import {
   resizeWallShape,
   upsertWallNote,
   wallBackdropVars,
+  wallDisplayName,
   zBottom,
   zTop,
   zoomWallView,
 } from '../../shared/wall.ts';
 import type { WallNotePatch, WallView } from '../../shared/wall.ts';
-import type { Note, Photo, WallItem } from '../../shared/types.ts';
+import type { Note, Photo, Wall, WallItem } from '../../shared/types.ts';
 import '../styles/wall.css';
 
 function todayMonthDay(): { month: number; day: number } {
@@ -40,10 +41,12 @@ function todayMonthDay(): { month: number; day: number } {
 }
 
 interface WallSaveDraft {
+  wallId: string;
   items: WallItem[];
   wallpaper: string;
   backgroundImage: string | null;
   customPapers: string[];
+  customWallpapers: string[];
 }
 
 export default function WallPage() {
@@ -51,11 +54,14 @@ export default function WallPage() {
   const queryClient = useQueryClient();
   const wallQuery = useQuery({ queryKey: ['wall'], queryFn: api.wall });
 
+  const [walls, setWalls] = useState<Wall[]>([]);
+  const [currentWallId, setCurrentWallId] = useState('');
   const [items, setItems] = useState<WallItem[]>([]);
   const [notes, setNotes] = useState<Note[]>([]);
   const [wallpaper, setWallpaper] = useState<string>('cork');
   const [backgroundImage, setBackgroundImage] = useState<string | null>(null);
   const [customPapers, setCustomPapers] = useState<string[]>([]);
+  const [customWallpapers, setCustomWallpapers] = useState<string[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [composerOpen, setComposerOpen] = useState(false);
@@ -78,6 +84,9 @@ export default function WallPage() {
   const wallpaperRef = useRef<string>(wallpaper);
   const backgroundRef = useRef<string | null>(null);
   const customPapersRef = useRef<string[]>([]);
+  const customWallpapersRef = useRef<string[]>([]);
+  const wallsRef = useRef<Wall[]>([]);
+  const currentWallIdRef = useRef('');
   const pendingRef = useRef<WallSaveDraft | null>(null);
   const saveTimer = useRef<number | null>(null);
   const savingRef = useRef(false);
@@ -108,16 +117,30 @@ export default function WallPage() {
     return () => canvas.removeEventListener('wheel', onWheel);
   }, []);
 
+  const loadWall = useCallback((wall: Wall) => {
+    setItems(wall.items);
+    itemsRef.current = wall.items;
+    setWallpaper(normalizeWallpaper(wall.wallpaper));
+    wallpaperRef.current = normalizeWallpaper(wall.wallpaper);
+    setBackgroundImage(wall.backgroundImage ?? null);
+    backgroundRef.current = wall.backgroundImage ?? null;
+    setCustomPapers(normalizeCustomPapers(wall.customPapers));
+    customPapersRef.current = normalizeCustomPapers(wall.customPapers);
+    setCustomWallpapers(wall.customWallpapers ?? []);
+    customWallpapersRef.current = wall.customWallpapers ?? [];
+    setSelectedId(null);
+  }, []);
+
   useEffect(() => {
     if (!wallQuery.data) return;
     // 有未落盘的改动时不回灌服务端数据，避免把正在拖动的结果冲掉
     if (saveTimer.current || savingRef.current) return;
-    setItems(wallQuery.data.wall.items);
-    setWallpaper(normalizeWallpaper(wallQuery.data.wall.wallpaper));
-    setBackgroundImage(wallQuery.data.wall.backgroundImage ?? null);
-    setCustomPapers(normalizeCustomPapers(wallQuery.data.wall.customPapers));
-    itemsRef.current = wallQuery.data.wall.items;
-  }, [wallQuery.data]);
+    setWalls(wallQuery.data.walls);
+    wallsRef.current = wallQuery.data.walls;
+    setCurrentWallId(wallQuery.data.currentWallId);
+    currentWallIdRef.current = wallQuery.data.currentWallId;
+    loadWall(wallQuery.data.wall);
+  }, [wallQuery.data, loadWall]);
 
   // 随笔只在首次进入时从服务端回填；之后由新建/编辑直接维护，
   // 避免拖动保存刷新 wall 数据时把刚写好的便签冲成“随笔被删掉了”。
@@ -157,10 +180,16 @@ export default function WallPage() {
     savingRef.current = true;
     setSaving(true);
     try {
-      const saved = await api.saveWall(next);
-      queryClient.setQueryData<WallPayload>(['wall'], (old) =>
-        old ? { ...old, wall: saved } : old,
-      );
+      const saved = await api.saveWall(next.wallId, {
+        items: next.items,
+        wallpaper: next.wallpaper,
+        backgroundImage: next.backgroundImage,
+        customPapers: next.customPapers,
+        customWallpapers: next.customWallpapers,
+      });
+      setWalls(saved.walls);
+      wallsRef.current = saved.walls;
+      queryClient.setQueryData<WallPayload>(['wall'], saved);
       setSavedAt(new Date().toLocaleTimeString('zh-CN', { hour12: false }));
     } catch (err) {
       pendingRef.current = next;
@@ -173,11 +202,14 @@ export default function WallPage() {
 
   const queueSave = useCallback(
     (patch: Partial<WallSaveDraft> = {}) => {
+      if (!currentWallIdRef.current) return;
       pendingRef.current = {
+        wallId: currentWallIdRef.current,
         items: patch.items ?? itemsRef.current,
         wallpaper: patch.wallpaper ?? wallpaperRef.current,
         backgroundImage: patch.backgroundImage !== undefined ? patch.backgroundImage : backgroundRef.current,
         customPapers: patch.customPapers ?? customPapersRef.current,
+        customWallpapers: patch.customWallpapers ?? customWallpapersRef.current,
       };
       if (saveTimer.current) window.clearTimeout(saveTimer.current);
       saveTimer.current = window.setTimeout(() => {
@@ -199,14 +231,35 @@ export default function WallPage() {
     customPapersRef.current = customPapers;
   }, [customPapers]);
 
+  useEffect(() => {
+    customWallpapersRef.current = customWallpapers;
+  }, [customWallpapers]);
+
+  useEffect(() => {
+    currentWallIdRef.current = currentWallId;
+  }, [currentWallId]);
+
+  useEffect(() => {
+    wallsRef.current = walls;
+  }, [walls]);
+
   useEffect(
     () => () => {
       if (saveTimer.current) {
         window.clearTimeout(saveTimer.current);
         saveTimer.current = null;
       }
-      if (pendingRef.current) {
-        void api.saveWall(pendingRef.current).catch(() => undefined);
+      const pending = pendingRef.current;
+      if (pending) {
+        void api
+          .saveWall(pending.wallId, {
+            items: pending.items,
+            wallpaper: pending.wallpaper,
+            backgroundImage: pending.backgroundImage,
+            customPapers: pending.customPapers,
+            customWallpapers: pending.customWallpapers,
+          })
+          .catch(() => undefined);
         pendingRef.current = null;
       }
     },
@@ -485,11 +538,61 @@ export default function WallPage() {
     updateSelected({ zIndex: zBottom(itemsRef.current) - 1 });
   };
 
-  const changeWallpaper = (key: string) => {
-    setWallpaper(key);
-    setBackgroundImage(null);
-    // 选内置墙纸即收起自定义背景板
-    queueSave({ wallpaper: key, backgroundImage: null });
+  const switchWall = async (wallId: string) => {
+    if (wallId === currentWallIdRef.current) return;
+    await flush();
+    const target = wallsRef.current.find((wall) => wall.wallId === wallId);
+    if (!target) return;
+    setCurrentWallId(wallId);
+    currentWallIdRef.current = wallId;
+    loadWall(target);
+    try {
+      const saved = await api.selectWall(wallId);
+      setWalls(saved.walls);
+      wallsRef.current = saved.walls;
+      queryClient.setQueryData<WallPayload>(['wall'], saved);
+    } catch (err) {
+      toast((err as ApiError).message, 'error');
+    }
+  };
+
+  const addWall = async () => {
+    await flush();
+    try {
+      const saved = await api.createWall();
+      setWalls(saved.walls);
+      wallsRef.current = saved.walls;
+      setCurrentWallId(saved.currentWallId);
+      currentWallIdRef.current = saved.currentWallId;
+      loadWall(saved.wall);
+      queryClient.setQueryData<WallPayload>(['wall'], saved);
+      toast('新墙面空出来了，随便贴');
+    } catch (err) {
+      toast((err as ApiError).message, 'error');
+    }
+  };
+
+  const removeWall = async (wallId: string) => {
+    if (wallsRef.current.length <= 1) {
+      toast('最后一面墙不能删除', 'error');
+      return;
+    }
+    const wall = wallsRef.current.find((entry) => entry.wallId === wallId);
+    const index = wallsRef.current.findIndex((entry) => entry.wallId === wallId);
+    if (!wall || !window.confirm(`删除${wallDisplayName(wall, index)}？墙上的便签会一起移除，随笔还在。`)) return;
+    await flush();
+    try {
+      const saved = await api.deleteWall(wallId);
+      setWalls(saved.walls);
+      wallsRef.current = saved.walls;
+      setCurrentWallId(saved.currentWallId);
+      currentWallIdRef.current = saved.currentWallId;
+      loadWall(saved.wall);
+      queryClient.setQueryData<WallPayload>(['wall'], saved);
+      toast('墙面已删除');
+    } catch (err) {
+      toast((err as ApiError).message, 'error');
+    }
   };
 
   const chooseBackground = () => {
@@ -501,11 +604,41 @@ export default function WallPage() {
       onConfirm: (photos) => {
         const photo = photos[0];
         if (!photo) return;
+        const next = Array.from(new Set([...customWallpapersRef.current, photo.id]));
+        setCustomWallpapers(next);
+        customWallpapersRef.current = next;
         setBackgroundImage(photo.id);
-        queueSave({ backgroundImage: photo.id });
-        toast('背景板换好了，内置墙纸先收起来');
+        backgroundRef.current = photo.id;
+        queueSave({ customWallpapers: next, backgroundImage: photo.id });
+        toast('墙纸已加入这面墙');
       },
     });
+  };
+
+  const useCustomWallpaper = (photoId: string) => {
+    setBackgroundImage(photoId);
+    backgroundRef.current = photoId;
+    queueSave({ backgroundImage: photoId });
+  };
+
+  const removeCustomWallpaper = (photoId: string) => {
+    const next = customWallpapersRef.current.filter((entry) => entry !== photoId);
+    setCustomWallpapers(next);
+    customWallpapersRef.current = next;
+    if (backgroundImage === photoId) {
+      setBackgroundImage(null);
+      backgroundRef.current = null;
+      queueSave({ customWallpapers: next, backgroundImage: null });
+    } else {
+      queueSave({ customWallpapers: next });
+    }
+  };
+
+  const changeWallpaper = (key: string) => {
+    setWallpaper(key);
+    setBackgroundImage(null);
+    // 选内置墙纸即收起自定义背景板
+    queueSave({ wallpaper: key, backgroundImage: null });
   };
 
   const clearBackground = () => {
@@ -617,6 +750,33 @@ export default function WallPage() {
           </div>
         </header>
 
+        <div className="wall-tabs" role="tablist" aria-label="墙面">
+          {walls.map((entry, index) => (
+            <div className={`wall-tab ${entry.wallId === currentWallId ? 'is-active' : ''}`} key={entry.wallId}>
+              <button
+                className="wall-tab-name"
+                role="tab"
+                aria-selected={entry.wallId === currentWallId}
+                onClick={() => void switchWall(entry.wallId)}
+              >
+                {wallDisplayName(entry, index)}
+              </button>
+              <button
+                className="wall-tab-close"
+                aria-label={`删除${wallDisplayName(entry, index)}`}
+                title={walls.length <= 1 ? '最后一面墙不能删除' : '删除这面墙'}
+                disabled={walls.length <= 1}
+                onClick={() => void removeWall(entry.wallId)}
+              >
+                ×
+              </button>
+            </div>
+          ))}
+          <button className="wall-tab-add" onClick={() => void addWall()}>
+            ＋ 新墙面
+          </button>
+        </div>
+
         <div className="wall-wallpapers">
           {WALLPAPER_KEYS.map((key) => (
             <button
@@ -629,20 +789,35 @@ export default function WallPage() {
               {WALLPAPERS[key].label}
             </button>
           ))}
+          {customWallpapers.map((photoId) => (
+            <span className="wall-paper-custom" key={photoId}>
+              <button
+                className={`wall-paper-chip ${backgroundImage === photoId ? 'is-active' : ''}`}
+                title="使用这张自定义墙纸"
+                onClick={() => useCustomWallpaper(photoId)}
+              >
+                <span
+                  className="wall-paper-dot swatch-custom"
+                  style={{ backgroundImage: `url("${photoThumbUrlById(photoId, '240')}")` }}
+                />
+                自定义墙纸
+              </button>
+              <button
+                className="wall-paper-remove"
+                aria-label="删除这张自定义墙纸"
+                title="从这面墙移除"
+                onClick={() => removeCustomWallpaper(photoId)}
+              >
+                ×
+              </button>
+            </span>
+          ))}
           <button
-            className={`wall-paper-chip ${backgroundImage ? 'is-active' : ''}`}
+            className="wall-paper-chip wall-paper-add"
             title="从照片库选一张图片做整面背景板，也可以先导入"
             onClick={chooseBackground}
           >
-            <span
-              className="wall-paper-dot swatch-custom"
-              style={
-                backgroundImage
-                  ? { backgroundImage: `url("${photoThumbUrlById(backgroundImage, '240')}")` }
-                  : undefined
-              }
-            />
-            {backgroundImage ? '自定义背景' : '自定义背景…'}
+            ＋ 墙纸
           </button>
           {backgroundImage ? (
             <button className="wall-paper-chip is-reset" onClick={clearBackground}>

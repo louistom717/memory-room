@@ -1,4 +1,4 @@
-import type { Note, WallItem } from './types.ts';
+import type { Note, Wall, WallItem, WallState } from './types.ts';
 
 /** 三套墙纸（PRD 5.4：墙纸与材质可更换，换后已贴物品位置不变） */
 export const WALLPAPERS = {
@@ -229,3 +229,89 @@ export function inkForPaper(paperColor: string): string {
   const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
   return luminance < 0.55 ? '#f7f2e8' : '#3a322a';
 }
+
+export const DEFAULT_WALL_ID = 'wall-main';
+export const WALL_NAME_MAX = 24;
+
+export function wallDisplayName(wall: Pick<Wall, 'name'>, index: number): string {
+  const name = (wall.name ?? '').trim();
+  return name || `墙面 ${index + 1}`;
+}
+
+export function nextWallName(walls: Pick<Wall, 'name'>[]): string {
+  return `墙面 ${walls.length + 1}`;
+}
+
+/** 新墙面：默认墙纸、空白便签区，进入即可贴东西。 */
+export function createWall(wallId: string, name?: string): Wall {
+  return {
+    wallId,
+    name: (name ?? '').trim().slice(0, WALL_NAME_MAX) || undefined,
+    wallpaper: normalizeWallpaper(undefined),
+    items: [],
+    backgroundImage: null,
+    customPapers: [],
+    customWallpapers: [],
+  };
+}
+
+/** 归一化一面墙：保留便签坐标不做夹取，只修墙纸/图片库等字段。 */
+export function normalizeWall(input: Partial<Wall> | null | undefined, index = 0): Wall {
+  const source = input ?? {};
+  const customPapers = normalizeCustomPapers(source.customPapers);
+  const customWallpapers = Array.from(new Set(
+    (Array.isArray(source.customWallpapers) ? source.customWallpapers : []).filter(
+      (id): id is string => typeof id === 'string' && id.trim() !== '',
+    ),
+  ));
+  const backgroundImage = typeof source.backgroundImage === 'string' && source.backgroundImage.trim() !== ''
+    ? source.backgroundImage
+    : null;
+  if (backgroundImage && !customWallpapers.includes(backgroundImage)) {
+    customWallpapers.unshift(backgroundImage);
+  }
+  return {
+    wallId: typeof source.wallId === 'string' && source.wallId.trim() !== '' ? source.wallId : `wall-${index + 1}`,
+    name: (source.name ?? '').trim().slice(0, WALL_NAME_MAX) || undefined,
+    wallpaper: normalizeWallpaper(source.wallpaper),
+    items: Array.isArray(source.items) ? source.items : [],
+    backgroundImage,
+    customPapers,
+    customWallpapers,
+  };
+}
+
+/**
+ * 多面墙数据迁移：现有单墙 { wall } 自动变成 walls 的第一面，
+ * 一张便签都不丢；currentWallId 失效时回落到第一面墙。
+ */
+export function normalizeWallState(input: unknown): WallState {
+  const source = (input ?? {}) as {
+    walls?: unknown;
+    currentWallId?: unknown;
+    wall?: unknown;
+  };
+  const rawWalls = Array.isArray(source.walls)
+    ? source.walls
+    : source.wall && typeof source.wall === 'object'
+      ? [source.wall]
+      : [];
+  const walls = rawWalls.length > 0
+    ? rawWalls.map((entry, index) => normalizeWall(entry as Partial<Wall>, index))
+    : [createWall(DEFAULT_WALL_ID)];
+  const seen = new Set<string>();
+  const unique = walls.map((wall, index) => {
+    let id = wall.wallId;
+    if (seen.has(id)) id = `${id}-${index + 1}`;
+    seen.add(id);
+    return id === wall.wallId ? wall : { ...wall, wallId: id };
+  });
+  const requested = typeof source.currentWallId === 'string' ? source.currentWallId : '';
+  const currentWallId = unique.some((wall) => wall.wallId === requested) ? requested : unique[0].wallId;
+  return { walls: unique, currentWallId };
+}
+
+export function activeWall(state: WallState): Wall {
+  return state.walls.find((wall) => wall.wallId === state.currentWallId) ?? state.walls[0];
+}
+

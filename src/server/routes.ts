@@ -28,6 +28,7 @@ import type {
   Note,
   Photo,
   SourceModule,
+  Wall,
   WallItem,
 } from '../shared/types.ts';
 import { buildAlbumPages, normalizeAlbumLayout, normalizePageRatio, PAGE_PRESETS } from '../shared/albumLayout.ts';
@@ -48,12 +49,16 @@ import {
   normalizeFrame,
 } from '../shared/exhibition.ts';
 import {
+  activeWall,
   clampTilt,
   clampWallScale,
   clampWallShape,
+  createWall,
+  nextWallName,
   normalizeCustomPapers,
   normalizePaperColor,
   normalizePaperImage,
+  normalizeWall,
   normalizeWallpaper,
   normalizeWallPoint,
   WALL_MAX_ITEMS,
@@ -478,9 +483,11 @@ export async function registerRoutes(app: FastifyInstance, ctx: RouteContext): P
     }
     await store.update(['notes', 'wall', 'locations'], (draft) => {
       draft.notes = draft.notes.filter((n) => n.id !== id);
-      draft.wall.items = draft.wall.items.filter((item) => item.noteId !== id);
-      for (const item of draft.wall.items) {
-        if (item.type === 'polaroid' && item.noteId === id) item.noteId = null;
+      for (const wall of draft.wall.walls) {
+        wall.items = wall.items.filter((item) => item.noteId !== id);
+        for (const item of wall.items) {
+          if (item.type === 'polaroid' && item.noteId === id) item.noteId = null;
+        }
       }
       for (const location of draft.locations) {
         location.noteIds = location.noteIds.filter((nid) => nid !== id);
@@ -794,13 +801,18 @@ export async function registerRoutes(app: FastifyInstance, ctx: RouteContext): P
   });
 
   // ---------------- 随心贴 ----------------
-  app.get('/api/wall', async () => ({
-    wall: store.state.wall,
-    notes: store.state.notes,
-  }));
+  const wallCollection = () => {
+    const active = activeWall(store.state.wall);
+    return {
+      ...active,
+      wall: active,
+      walls: store.state.wall.walls,
+      currentWallId: store.state.wall.currentWallId,
+      notes: store.state.notes,
+    };
+  };
 
-  app.put('/api/wall', async (req) => {
-    const body = (req.body ?? {}) as Record<string, unknown>;
+  const normalizeWallBody = (body: Record<string, unknown>, target: Wall) => {
     const items = Array.isArray(body.items) ? (body.items as Record<string, unknown>[]) : null;
     if (!items) bad('items 必须是数组');
     if (items.length > WALL_MAX_ITEMS) bad(`一面墙最多贴 ${WALL_MAX_ITEMS} 件东西`);
@@ -828,14 +840,93 @@ export async function registerRoutes(app: FastifyInstance, ctx: RouteContext): P
         : null;
     const hasCustomPapers = Array.isArray(body.customPapers);
     const customPapers = normalizeCustomPapers(body.customPapers).filter((id) => photoIds.has(id));
+    const customWallpapers = Array.isArray(body.customWallpapers)
+      ? Array.from(
+          new Set(
+            body.customWallpapers
+              .filter((id): id is string => typeof id === 'string')
+              .filter((id) => photoIds.has(id)),
+          ),
+        )
+      : target.customWallpapers ?? [];
 
+    return {
+      wallpaper: normalizeWallpaper(body.wallpaper ?? target.wallpaper),
+      items: normalized,
+      hasBackground,
+      backgroundImage,
+      hasCustomPapers,
+      customPapers,
+      customWallpapers: backgroundImage && !customWallpapers.includes(backgroundImage)
+        ? [backgroundImage, ...customWallpapers]
+        : customWallpapers,
+    };
+  };
+
+  const findWall = (wallId: string) => {
+    const wall = store.state.wall.walls.find((entry) => entry.wallId === wallId);
+    if (!wall) bad('墙面不存在');
+    return wall;
+  };
+
+  const persistWall = async (wallId: string, body: Record<string, unknown>) => {
+    const target = findWall(wallId);
+    const next = normalizeWallBody(body, target);
     await store.update(['wall'], (draft) => {
-      draft.wall.wallpaper = normalizeWallpaper(body.wallpaper ?? draft.wall.wallpaper);
-      draft.wall.items = normalized;
-      if (hasBackground) draft.wall.backgroundImage = backgroundImage;
-      if (hasCustomPapers) draft.wall.customPapers = customPapers;
+      const wall = draft.wall.walls.find((entry) => entry.wallId === wallId);
+      if (!wall) return;
+      wall.wallpaper = next.wallpaper;
+      wall.items = next.items;
+      if (next.hasBackground) wall.backgroundImage = next.backgroundImage;
+      if (next.hasCustomPapers) wall.customPapers = next.customPapers;
+      wall.customWallpapers = next.customWallpapers;
     });
-    return store.state.wall;
+    return wallCollection();
+  };
+
+  app.get('/api/wall', async () => wallCollection());
+
+  // 兼容旧客户端：默认写当前墙面，带 wallId 时写指定墙面
+  app.put('/api/wall', async (req) => {
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const wallId = typeof body.wallId === 'string' ? body.wallId : store.state.wall.currentWallId;
+    return persistWall(wallId, body);
+  });
+
+  app.put('/api/walls/current', async (req) => {
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    if (typeof body.wallId !== 'string') bad('wallId 必须是字符串');
+    const wall = findWall(body.wallId);
+    await store.update(['wall'], (draft) => {
+      draft.wall.currentWallId = wall.wallId;
+    });
+    return wallCollection();
+  });
+
+  app.put('/api/walls/:wallId', async (req) => {
+    const { wallId } = req.params as { wallId: string };
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    return persistWall(wallId, body);
+  });
+
+  app.post('/api/walls', async () => {
+    const wallId = `wall-${randomUUID()}`;
+    await store.update(['wall'], (draft) => {
+      draft.wall.walls.push(createWall(wallId, nextWallName(draft.wall.walls)));
+      draft.wall.currentWallId = wallId;
+    });
+    return wallCollection();
+  });
+
+  app.delete('/api/walls/:wallId', async (req) => {
+    const { wallId } = req.params as { wallId: string };
+    findWall(wallId);
+    if (store.state.wall.walls.length <= 1) bad('最后一面墙不能删除');
+    await store.update(['wall'], (draft) => {
+      draft.wall.walls = draft.wall.walls.filter((entry) => entry.wallId !== wallId);
+      if (draft.wall.currentWallId === wallId) draft.wall.currentWallId = draft.wall.walls[0].wallId;
+    });
+    return wallCollection();
   });
 
   // ---------------- 日历 ----------------

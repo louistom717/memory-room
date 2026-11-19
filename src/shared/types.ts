@@ -209,12 +209,22 @@ export type WallItem = WallNoteItem | WallPolaroidItem;
 
 export interface Wall {
   wallId: string;
+  /** 墙面名称，只在墙面选择栏展示 */
+  name?: string;
   wallpaper: string;
   items: WallItem[];
   /** 自定义背景板图片（照片 id）；null 或缺省时用内置墙纸 */
   backgroundImage?: string | null;
   /** 导入过的便签纸图片库（照片 id），与内置纸色并列选择 */
   customPapers?: string[];
+  /** 这面墙自己的自定义墙纸图片库（照片 id） */
+  customWallpapers?: string[];
+}
+
+/** 随心贴的多面墙数据：每面墙各自保存墙纸与便签。 */
+export interface WallState {
+  walls: Wall[];
+  currentWallId: string;
 }
 
 export interface CalendarHidden {
@@ -246,7 +256,7 @@ export interface DataState {
   locations: Location[];
   albums: Album[];
   exhibitions: Exhibition[];
-  wall: Wall;
+  wall: WallState;
   calendar: CalendarState;
 }
 

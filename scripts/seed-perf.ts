@@ -185,8 +185,8 @@ async function main(): Promise<void> {
     },
   ];
   await store.update(['wall'], (draft) => {
-    draft.wall.wallpaper = 'linen';
-    draft.wall.items = wallItems;
+    draft.wall.walls[0].wallpaper = 'linen';
+    draft.wall.walls[0].items = wallItems;
   });
 
   const locations: Location[] = [

@@ -13,7 +13,7 @@ function rule(selector: string): string {
 
 describe('随心贴「自定义」：导入图片做背景板与便签纸', () => {
   it('自定义背景与内置墙纸并列，选照片后铺到画布并随缩放平移', () => {
-    expect(wallPage).toMatch(/自定义背景…?/);
+    expect(wallPage).toMatch(/自定义墙纸/);
     expect(wallPage).toMatch(/title="从照片库选一张图片做整面背景板，也可以先导入"/);
     expect(wallPage).toMatch(/chooseBackground/);
     expect(wallPage).toMatch(/has-custom-bg/);
@@ -52,7 +52,7 @@ describe('随心贴「自定义」：导入图片做背景板与便签纸', () =
 
   it('保存与回灌都带上自定义字段，照片地址可以由 id 直接拼出', () => {
     expect(wallPage).toMatch(/backgroundImage: string \| null;\s*customPapers: string\[\];/);
-    expect(wallPage).toMatch(/setCustomPapers\(normalizeCustomPapers\(wallQuery\.data\.wall\.customPapers\)\)/);
+    expect(wallPage).toMatch(/setCustomPapers\(normalizeCustomPapers\(wall\.customPapers\)\)/);
     expect(api).toMatch(/backgroundImage\?: string \| null;\s*customPapers\?: string\[\];/);
     expect(api).toMatch(/export function photoThumbUrlById/);
   });
