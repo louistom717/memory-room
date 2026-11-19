@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError } from '../api.ts';
 import { useApp } from '../state.ts';
 import { formatShortDate } from '../lib/format.ts';
-import { STYLE_PRESETS, type AlbumTextBlock } from '../../shared/albumLayout.ts';
+import { STYLE_PRESETS, normalizePageRatio, type AlbumTextBlock } from '../../shared/albumLayout.ts';
 import { normalizeCoverPreset } from '../../shared/coverPresets.ts';
 import AlbumCover from '../components/AlbumCover.tsx';
 import type { Album } from '../../shared/types.ts';
@@ -133,7 +133,7 @@ export default function AlbumsPage() {
               {albums.map((album) => (
                 <div className="album-slot" key={album.id}>
                   <button
-                    className={`album-cover style-${album.stylePreset}`}
+                    className={`album-cover style-${album.stylePreset} ratio-${normalizePageRatio(album.pageRatio)}`}
                     onClick={() => navigate(`/albums/${album.id}`)}
                     title={album.title}
                   >

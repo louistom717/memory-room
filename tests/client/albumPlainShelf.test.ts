@@ -6,7 +6,9 @@ const css = readFileSync(new URL('../../src/client/styles/albums.css', import.me
 
 describe('书架回到 v1.1 朴素卡片列表', () => {
   it('每本影集展示封面版式渲染、书名、张数、风格与更新时间', () => {
-    expect(page).toContain('className={`album-cover style-${album.stylePreset}`}');
+    expect(page).toContain(
+      'className={`album-cover style-${album.stylePreset} ratio-${normalizePageRatio(album.pageRatio)}`}',
+    );
     expect(page).toContain('<AlbumCover');
     expect(page).toContain('preset={normalizeCoverPreset(album.coverPreset)}');
     expect(page).toContain('textBlocks={coverTextBlocks(album)}');

@@ -175,3 +175,25 @@ describe('影集：书名与版面文字', () => {
     expect(editor).toContain('spineTexts,');
   });
 });
+
+describe('影集排版：照片库限高两行并可滚轮浏览', () => {
+  it('照片库只占两行高度，不再把左栏撑到整页', () => {
+    const picker = rule('.layout-photo-picker');
+    // 三列两行：列宽由容器宽度算出，再留出上下内边距
+    expect(picker).toMatch(/container-type:\s*inline-size/);
+    expect(picker).toMatch(/max-height:\s*calc\(2 \* \(\(100cqw - 12px\) \/ 3\) \+ 10px\)/);
+    expect(picker).toMatch(/flex:\s*0 1 auto/);
+    const field = rule('.layout-photo-field');
+    expect(field).toMatch(/flex:\s*0 1 auto/);
+    expect(field).not.toMatch(/flex:\s*1 1 auto/);
+  });
+
+  it('多出来的照片在区域内滚动，不带动整页或其他面板', () => {
+    const picker = rule('.layout-photo-picker');
+    expect(picker).toMatch(/overflow-y:\s*auto/);
+    expect(picker).toMatch(/overscroll-behavior:\s*contain/);
+    expect(picker).toMatch(/min-height:\s*0/);
+    // 页面缩略图区也保留自己的滚动，不被照片库抢走高度
+    expect(rule('.layout-pages')).toMatch(/overflow-y:\s*auto/);
+  });
+});

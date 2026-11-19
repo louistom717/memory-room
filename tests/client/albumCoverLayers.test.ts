@@ -12,7 +12,7 @@ function layer(selector: string): number {
 describe('封面预设层次：照片不会盖住渐变与装饰', () => {
   it('照片在最底层，渐变与其上的装饰始终可见', () => {
     expect(layer('.album-cover-art .cover-subject')).toBe(0);
-    expect(layer('.album-cover-art .cover-wash')).toBe(1);
+    expect(layer('.cover-wash')).toBe(1);
     expect(layer('.cover-travel::after')).toBe(2);
     expect(layer('.cover-lifestyle::before')).toBe(2);
     expect(layer('.album-cover-art .cover-text')).toBe(3);

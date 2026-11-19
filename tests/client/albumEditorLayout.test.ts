@@ -11,10 +11,16 @@ describe('影集编辑器布局：按参考图重排', () => {
     expect(css).toMatch(/\.layout-pages\s*\{[^}]*overscroll-behavior:\s*contain/s);
   });
 
-  it('照片库占满左栏剩余高度，与右侧预览等高', () => {
+  it('照片库只占两行高度，其余在库内滚动，不把左栏撑高', () => {
     expect(css).toMatch(/\.layout-studio\s*\{[^}]*align-items:\s*stretch/s);
-    expect(css).toMatch(/\.layout-photo-field\s*\{[^}]*flex:\s*1 1 auto/s);
+    // 限高后不再用 flex:1 吃掉整栏高度，改由两行缩略图决定
+    expect(css).toMatch(/\.layout-photo-field\s*\{[^}]*flex:\s*0 1 auto/s);
+    expect(css).toMatch(/\.layout-photo-field\s*\{[^}]*min-height:\s*0/s);
+    expect(css).toMatch(
+      /\.layout-photo-picker\s*\{[^}]*max-height:\s*calc\(2 \* \(\(100cqw - 12px\) \/ 3\) \+ 10px\)/s,
+    );
     expect(css).toMatch(/\.layout-photo-picker\s*\{[^}]*overflow-y:\s*auto/s);
+    expect(css).toMatch(/\.layout-photo-picker\s*\{[^}]*overscroll-behavior:\s*contain/s);
   });
 
   it('文字内容、字体、字号与颜色移到右侧预览下方，按 3 → 5 → 6 排列', () => {

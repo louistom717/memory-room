@@ -9,6 +9,7 @@ import {
 import { cleanupDir, startServer, tempDir, type TestServer } from '../server/helpers.ts';
 
 const component = readFileSync(new URL('../../src/client/components/AlbumCover.tsx', import.meta.url), 'utf8');
+const wash = readFileSync(new URL('../../src/client/components/CoverWash.tsx', import.meta.url), 'utf8');
 const editor = readFileSync(new URL('../../src/client/pages/AlbumEditor.tsx', import.meta.url), 'utf8');
 const reader = readFileSync(new URL('../../src/client/pages/AlbumReader.tsx', import.meta.url), 'utf8');
 const css = readFileSync(new URL('../../src/client/styles/albums.css', import.meta.url), 'utf8');
@@ -93,6 +94,37 @@ describe('封面版式：五套杂志预设', () => {
     expect(css).toMatch(/\.cover-travel \.cover-masthead \{[^}]*font-size: 11\.4cqw/s);
     expect(css).toMatch(/\.cover-academic \.cover-wash \{[^}]*#2c3444 50%/s);
     expect(css).toMatch(/\.cover-bw::after \{[^}]*repeating-linear-gradient/s);
+  });
+});
+
+describe('封面版式：编辑器与成品共用同一套效果图层', () => {
+  it('渐变叠加层只定义一个组件，编辑画布与成品封面都引用它', () => {
+    expect(wash).toContain('className="cover-wash"');
+    expect(component).toContain("import CoverWash from './CoverWash.tsx'");
+    expect(component).toContain('<CoverWash />');
+    expect(component).not.toContain('<span className="cover-wash"');
+    expect(editor).toContain("import CoverWash from '../components/CoverWash.tsx'");
+    expect(editor).toContain('{layoutPageIndex === 0 && <CoverWash />}');
+  });
+
+  it('效果数值只在 CSS 里写一次，编辑画布不依赖封面容器也能命中', () => {
+    // 基础渐变不再限定 .album-cover-art 祖先，封面页画布同样生效
+    expect(css).toMatch(/\.cover-wash \{/);
+    expect(css).not.toMatch(/\.album-cover-art \.cover-wash \{/);
+    for (const id of COVER_PRESET_IDS) {
+      expect(css).toContain(`.cover-${id} .cover-wash`);
+    }
+  });
+
+  it('编辑画布封面页使用与阅读页相同的底色和图层顺序', () => {
+    expect(editor).toContain('cover-page cover-${normalizeCoverPreset(coverPreset)}');
+    expect(editor).toContain('COVER_BACKGROUND[normalizeCoverPreset(coverPreset)]');
+    expect(editor).toContain("import { COVER_BACKGROUND");
+    expect(css).toMatch(/\.album-cover-art \{[\s\S]*?container-type: inline-size/);
+    // 照片 0 < 渐变 1 < 纹理 2 < 文字 3，与 AlbumCover 的层级一致
+    expect(css).toMatch(/\.cover-wash \{[\s\S]*?z-index: 1/);
+    expect(css).toMatch(/\.layout-canvas\.cover-page \.layout-el\.photo \{[^}]*z-index: 0/);
+    expect(css).toMatch(/\.layout-canvas\.cover-page \.layout-el\.text \{[^}]*z-index: 3/);
   });
 });
 

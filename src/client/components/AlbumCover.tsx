@@ -1,7 +1,8 @@
 import { COVER_PRESETS, coverTexts } from '../../shared/coverPresets.ts';
-import { textFontSize, type AlbumTextBlock } from '../../shared/albumLayout.ts';
+import { pageRatioCss, textFontSize, type AlbumTextBlock } from '../../shared/albumLayout.ts';
 import { fontStack } from '../../shared/fonts.ts';
-import type { CoverPreset } from '../../shared/types.ts';
+import CoverWash from './CoverWash.tsx';
+import type { AlbumPageRatio, CoverPreset } from '../../shared/types.ts';
 
 export default function AlbumCover({
   preset,
@@ -11,6 +12,7 @@ export default function AlbumCover({
   className = '',
   textBlocks,
   photoSize = '1600',
+  pageRatio,
 }: {
   preset: CoverPreset;
   title: string;
@@ -21,13 +23,19 @@ export default function AlbumCover({
   textBlocks?: AlbumTextBlock[];
   /** 书架缩略图用 640 即可；阅读、排版与 PDF 一律用 original 原图，不裁切不重编码 */
   photoSize?: '640' | '1600' | 'original';
+  /** 预览画幅：与影集页面比例一致；不传时沿用 2:3 默认（阅读页由容器拉伸，不需要传）。 */
+  pageRatio?: AlbumPageRatio;
 }) {
   const meta = COVER_PRESETS[preset];
   const text = coverTexts(preset, title, photoCount);
   const hasBlocks = Boolean(textBlocks && textBlocks.length > 0);
 
   return (
-    <div className={`album-cover-art cover-${preset} ${className}`.trim()} data-cover-preset={preset}>
+    <div
+      className={`album-cover-art cover-${preset} ${className}`.trim()}
+      data-cover-preset={preset}
+      style={pageRatio ? { aspectRatio: pageRatioCss(pageRatio) } : undefined}
+    >
       {photoId ? (
         <img
           className="cover-subject"
@@ -39,7 +47,7 @@ export default function AlbumCover({
           <span>{meta.placeholder}</span>
         </div>
       )}
-      <span className="cover-wash" aria-hidden="true" />
+      <CoverWash />
       {hasBlocks ? (
         textBlocks!.map((block) => (
           <span

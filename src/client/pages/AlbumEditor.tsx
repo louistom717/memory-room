@@ -4,10 +4,11 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError, thumbUrl } from '../api.ts';
 import { useApp } from '../state.ts';
 import AlbumCover from '../components/AlbumCover.tsx';
+import CoverWash from '../components/CoverWash.tsx';
 import FontPicker from '../components/FontPicker.tsx';
 import ColorPicker from '../components/ColorPicker.tsx';
 import { fontStack } from '../../shared/fonts.ts';
-import { COVER_PAPER, COVER_PRESETS, COVER_PRESET_IDS, normalizeCoverPreset } from '../../shared/coverPresets.ts';
+import { COVER_BACKGROUND, COVER_PAPER, COVER_PRESETS, COVER_PRESET_IDS, normalizeCoverPreset } from '../../shared/coverPresets.ts';
 import {
   DEFAULT_BODY_FONT_SIZE,
   DEFAULT_TITLE_FONT_SIZE,
@@ -681,7 +682,15 @@ export default function AlbumEditor() {
                       className={`style-card ${style === key ? 'selected' : ''}`}
                       onClick={() => setStyle(key)}
                     >
-                      <div className="style-preview" style={{ background: preset.background, color: preset.ink }}>
+                      <div
+                        className="style-preview"
+                        style={{
+                          background: preset.background,
+                          color: preset.ink,
+                          // 预览画幅跟随所选页面比例，选了横版 / 方形就不再显示竖版
+                          aspectRatio: pageRatioCss(pageRatio),
+                        }}
+                      >
                         {orderedPhotos[0] ? (
                           <img src={thumbUrl(orderedPhotos[0], '640')} alt="" />
                         ) : (
@@ -731,6 +740,7 @@ export default function AlbumEditor() {
                   photoId={coverId}
                   photoCount={ids.length}
                   photoSize="original"
+                  pageRatio={pageRatio}
                   className="cover-preview-art"
                 />
                 <div className="cover-choices">
@@ -760,6 +770,7 @@ export default function AlbumEditor() {
                         title={title}
                         photoId={coverId}
                         photoCount={ids.length}
+                        pageRatio={pageRatio}
                         className="cover-preset-thumb"
                       />
                       <span>{COVER_PRESETS[presetId].label}</span>
@@ -924,15 +935,22 @@ export default function AlbumEditor() {
 
                   <div className="layout-canvas-wrap">
                     <div
-                      className={`layout-canvas ratio-${pageRatio} template-${activeTemplate}`}
+                      className={`layout-canvas ratio-${pageRatio} template-${activeTemplate} ${
+                        layoutPageIndex === 0 ? `cover-page cover-${normalizeCoverPreset(coverPreset)}` : ''
+                      }`.trim()}
                       data-template={activeTemplate}
                       style={{
-                        background: resolvedPaper.background,
+                        // 封面页与阅读页共用预设底色；内页仍用纸张色。
+                        background:
+                          layoutPageIndex === 0
+                            ? COVER_BACKGROUND[normalizeCoverPreset(coverPreset)]
+                            : resolvedPaper.background,
                         color: resolvedPaper.ink,
                         aspectRatio: pageRatioCss(pageRatio),
                       }}
                       onClick={() => setSelectedElementId(null)}
                     >
+                      {layoutPageIndex === 0 && <CoverWash />}
                       {currentPage.elements.map((element) => {
                         const box = boxOf(element);
                         return (
@@ -1164,6 +1182,7 @@ export default function AlbumEditor() {
                   photoId={coverId}
                   photoCount={ids.length}
                   photoSize="original"
+                  pageRatio={pageRatio}
                   className="cover-preview-art small"
                 />
               </div>
