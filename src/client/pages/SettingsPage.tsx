@@ -3,6 +3,14 @@ import { Link } from 'react-router-dom';
 import { api, ApiError } from '../api.ts';
 import { useApp } from '../state.ts';
 import { formatBytes } from '../lib/format.ts';
+import {
+  DEFAULT_HOME_BACKGROUND,
+  HOME_BACKGROUND_KEY,
+  HOME_BACKGROUND_PRESETS,
+  parseHomeBackground,
+  serializeHomeBackground,
+  type HomeBackground,
+} from '../../shared/homeBackground.ts';
 import '../styles/settings.css';
 
 export default function SettingsPage() {
@@ -15,6 +23,42 @@ export default function SettingsPage() {
   );
   const [restoreError, setRestoreError] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const wallpaperRef = useRef<HTMLInputElement>(null);
+  const [wallpaperBusy, setWallpaperBusy] = useState(false);
+  const [homeBackground, setHomeBackground] = useState<HomeBackground>(() => {
+    try {
+      return parseHomeBackground(window.localStorage.getItem(HOME_BACKGROUND_KEY));
+    } catch {
+      return parseHomeBackground(null);
+    }
+  });
+
+  const chooseHomeBackground = (background: HomeBackground) => {
+    try {
+      window.localStorage.setItem(HOME_BACKGROUND_KEY, serializeHomeBackground(background));
+    } catch {
+      toast('浏览器禁止了本地存储，首页背景只在本次打开时生效', 'error');
+    }
+    setHomeBackground(background);
+    toast('首页背景已更新');
+  };
+
+  const importWallpaper = async (file: File) => {
+    setWallpaperBusy(true);
+    try {
+      await api.importPhotos([file]);
+      const home = await api.home();
+      const photo = home.recentPhotos[0];
+      if (!photo) throw new Error('导入完成但没找到照片');
+      chooseHomeBackground({ kind: 'photo', photoId: photo.id });
+      refresh();
+    } catch (err) {
+      toast((err as ApiError).message, 'error');
+    } finally {
+      setWallpaperBusy(false);
+      if (wallpaperRef.current) wallpaperRef.current.value = '';
+    }
+  };
 
   const runExport = async () => {
     setExporting(true);
@@ -138,6 +182,56 @@ export default function SettingsPage() {
               </button>
             </div>
           )}
+        </section>
+
+        <section className="settings-block">
+          <div className="settings-block-head">
+            <h2>首页背景</h2>
+            <span className="muted small">保存在本机</span>
+          </div>
+          <p className="muted">选一套低饱和的背景，或导入一张自己的图片。首页打开时会直接使用。</p>
+          <div className="home-bg-presets" role="group" aria-label="首页背景预设">
+            {HOME_BACKGROUND_PRESETS.map((preset) => (
+              <button
+                key={preset.id}
+                className={`home-bg-chip ${
+                  homeBackground.kind === 'preset' && homeBackground.id === preset.id ? 'active' : ''
+                }`}
+                style={{ background: preset.css }}
+                aria-label={`首页背景 ${preset.label}`}
+                onClick={() => chooseHomeBackground({ kind: 'preset', id: preset.id })}
+              >
+                <span>{preset.label}</span>
+              </button>
+            ))}
+          </div>
+          <div className="settings-actions">
+            <button
+              className="btn ghost"
+              disabled={wallpaperBusy}
+              onClick={() => wallpaperRef.current?.click()}
+            >
+              {wallpaperBusy ? '正在导入…' : '导入自定义壁纸'}
+            </button>
+            {homeBackground.kind === 'photo' && (
+              <button
+                className="btn text small"
+                onClick={() => chooseHomeBackground(DEFAULT_HOME_BACKGROUND)}
+              >
+                恢复默认背景
+              </button>
+            )}
+            <input
+              ref={wallpaperRef}
+              type="file"
+              accept="image/*"
+              hidden
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (file) void importWallpaper(file);
+              }}
+            />
+          </div>
         </section>
 
         <section className="settings-block">

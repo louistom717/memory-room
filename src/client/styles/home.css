@@ -675,3 +675,35 @@
     display: none;
   }
 }
+
+/* 首页背景：预设渐变直接铺在页面根节点，自定义壁纸加一层浅色蒙版保证文字可读 */
+.home {
+  min-height: 100%;
+  background-size: cover;
+  background-position: center;
+  background-attachment: fixed;
+}
+
+.home.home-bg-photo::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background: rgba(249, 246, 239, 0.72);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.home.home-bg-photo .home-inner {
+  position: relative;
+  z-index: 1;
+}
+
+.home.home-dark {
+  color: #f2eee6;
+}
+
+.home.home-dark .hero-sub,
+.home.home-dark .muted,
+.home.home-dark .home-foot {
+  color: rgba(242, 238, 230, 0.72);
+}

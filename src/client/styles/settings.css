@@ -107,3 +107,39 @@
   padding-top: 20px;
   border-top: 1px solid var(--line);
 }
+
+/* 首页背景预设：色块即预览，选中有明确描边 */
+.home-bg-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 14px 0 16px;
+}
+
+.home-bg-chip {
+  position: relative;
+  width: 108px;
+  height: 64px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  cursor: pointer;
+  overflow: hidden;
+  padding: 0;
+}
+
+.home-bg-chip span {
+  position: absolute;
+  left: 8px;
+  bottom: 6px;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  color: rgba(38, 34, 29, 0.72);
+  background: rgba(255, 255, 255, 0.72);
+  border-radius: 4px;
+  padding: 1px 5px;
+}
+
+.home-bg-chip.active {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px rgba(190, 120, 76, 0.22);
+}

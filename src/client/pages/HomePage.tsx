@@ -1,8 +1,15 @@
+import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { api, thumbUrl } from '../api.ts';
 import { useApp } from '../state.ts';
 import { excerpt, formatDateCN, formatShortDate, greetingFor, weekdayCN } from '../lib/format.ts';
+import {
+  HOME_BACKGROUND_KEY,
+  homeBackgroundCss,
+  homeBackgroundIsDark,
+  parseHomeBackground,
+} from '../../shared/homeBackground.ts';
 import '../styles/home.css';
 
 export default function HomePage() {
@@ -16,9 +23,20 @@ export default function HomePage() {
     today.getDate(),
   ).padStart(2, '0')}`;
   const isEmpty = Boolean(home && home.counts.photos === 0 && home.counts.notes === 0);
+  const [background] = useState(() => {
+    try {
+      return parseHomeBackground(window.localStorage.getItem(HOME_BACKGROUND_KEY));
+    } catch {
+      return parseHomeBackground(null);
+    }
+  });
+  const dark = homeBackgroundIsDark(background);
 
   return (
-    <div className="page home">
+    <div
+      className={`page home home-bg-${background.kind}${dark ? ' home-dark' : ''}`}
+      style={{ background: homeBackgroundCss(background) }}
+    >
       <div className="page-inner home-inner">
         {bootstrap && (bootstrap.readOnly || bootstrap.alerts.length > 0) && (
           <div className="alert-bar">
