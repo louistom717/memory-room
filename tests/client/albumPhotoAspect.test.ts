@@ -103,8 +103,11 @@ describe('封面主体照片不裁切', () => {
     expect(body).not.toMatch(/object-fit:\s*cover/);
   });
 
-  it('内页与编辑画布的照片块已由排版收紧到原比例，因此可以铺满自身框', () => {
-    expect(ruleBody('.reader-photo img')).toMatch(/object-fit:\s*cover/);
+  it('内页照片也用 contain 完整显示，不做任何裁切', () => {
+    expect(ruleBody('.reader-photo img')).toMatch(/object-fit:\s*contain/);
+    expect(ruleBody('.reader-photo img')).toMatch(/object-position:\s*center/);
+    expect(ruleBody('.reader-photo img')).not.toMatch(/object-fit:\s*cover/);
+    // 编辑画布内的照片框已按原比例收紧，可以铺满自身框
     expect(ruleBody('.layout-el img')).toMatch(/object-fit:\s*cover/);
   });
 });
