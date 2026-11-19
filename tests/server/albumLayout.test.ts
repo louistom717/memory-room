@@ -63,8 +63,9 @@ describe('影集自由排版接口', () => {
     const body = detail.json();
     expect(body.pages).toHaveLength(3);
     expect(body.pages[0].kind).toBe('cover');
-    // 书名是唯一正式命名：封面标题元素的内容会被同步成影集标题
-    expect(body.pages[0].textBlocks[0].text).toBe('排版测试');
+    // 书名是唯一正式命名：封面标题元素（role=title）的内容会被同步成影集标题
+    const coverTitle = body.pages[0].textBlocks.find((block: { role?: string }) => block.role === 'title');
+    expect(coverTitle?.text).toBe('排版测试');
     expect(body.pages[1].blocks.map((block: { photoId: string }) => block.photoId)).toEqual([
       photoIds[1],
       photoIds[2],

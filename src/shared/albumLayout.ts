@@ -133,6 +133,13 @@ export const PAGE_RATIOS = {
   landscape: { label: '横版宽幅', description: '297 × 210', css: '297 / 210' },
 } as const;
 
+/** 页面宽高比（宽 / 高），供 PDF 按阅读器画幅计算实际纸张尺寸。 */
+export const PAGE_RATIO_VALUES: Record<AlbumPageRatio, number> = {
+  portrait: 210 / 297,
+  square: 1,
+  landscape: 297 / 210,
+};
+
 export function normalizePageRatio(value: unknown): AlbumPageRatio {
   return typeof value === 'string' && value in PAGE_RATIOS ? (value as AlbumPageRatio) : 'portrait';
 }
@@ -145,6 +152,13 @@ const BODY_SIZE_MM: Record<BodySize, number> = { sm: 3.4, md: 4.2, lg: 5.2 };
 
 export function bodyFontMm(size: BodySize): number {
   return BODY_SIZE_MM[size];
+}
+
+/** 图注字号同样以页面宽度百分比保存，阅读器与 PDF 共用。 */
+const CAPTION_CQW: Record<BodySize, number> = { sm: 2.6, md: 3.1, lg: 3.6 };
+
+export function captionFontCqw(size: BodySize): number {
+  return CAPTION_CQW[size];
 }
 
 export function captionTop(y: number, position: BodyPosition): number {

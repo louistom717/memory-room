@@ -34,6 +34,7 @@ import type {
 import { buildAlbumPages, normalizeAlbumLayout, normalizePageRatio, PAGE_PRESETS } from '../shared/albumLayout.ts';
 import { normalizeCoverPreset } from '../shared/coverPresets.ts';
 import {
+  normalizeAlbumPaper,
   normalizeAlbumRecord,
   normalizeAlbumTypography,
   normalizeSpineTexts,
@@ -538,6 +539,7 @@ export async function registerRoutes(app: FastifyInstance, ctx: RouteContext): P
       pageRatio: normalizePageRatio(body.pageRatio),
       coverPreset: normalizeCoverPreset(body.coverPreset),
       spineTexts: normalizeSpineTexts(body.spineTexts),
+      paper: normalizeAlbumPaper(body.paper),
       createdAt: now,
       updatedAt: now,
       lastExportAt: null,
@@ -572,6 +574,7 @@ export async function registerRoutes(app: FastifyInstance, ctx: RouteContext): P
       if ('pageRatio' in body) album.pageRatio = normalizePageRatio(body.pageRatio);
       if ('coverPreset' in body) album.coverPreset = normalizeCoverPreset(body.coverPreset);
       if ('spineTexts' in body) album.spineTexts = normalizeSpineTexts(body.spineTexts);
+      if ('paper' in body) album.paper = normalizeAlbumPaper(body.paper);
       album.updatedAt = nowIso();
       // 书名是唯一正式命名：改书名后封面刊名同步更新，书脊也引用同一个书名。
       const index = draft.albums.findIndex((entry) => entry.id === id);

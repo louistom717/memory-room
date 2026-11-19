@@ -1,4 +1,4 @@
-import type { CoverPreset } from './types.ts';
+import type { AlbumPaper, CoverPreset } from './types.ts';
 
 /**
  * 封面版式预设：只描述排版层级，主体画面始终使用用户自己的照片。
@@ -53,6 +53,36 @@ export const COVER_PRESETS: Record<CoverPreset, CoverPresetMeta> = {
 
 /** 五套封面版式，顺序即编辑器里的展示顺序。 */
 export const COVER_PRESET_IDS: CoverPreset[] = ['travel', 'minimal', 'lifestyle', 'bw', 'academic'];
+
+/**
+ * 封面预设对应的内页纸张：底色与正文墨色。
+ * 内页默认沿用这里的配色，用户也可以单独覆盖。
+ */
+export const COVER_PAPER: Record<CoverPreset, AlbumPaper> = {
+  // 山野来信：奶油纸 + 森林墨绿
+  travel: { background: '#f3eee2', ink: '#2f3a2f' },
+  // 蓝调时刻：冷白蓝 + 深海军蓝
+  minimal: { background: '#e9eff4', ink: '#2d4a66' },
+  // 旅行日记：暖米色 + 咖啡棕
+  lifestyle: { background: '#f7eee0', ink: '#3b2f27' },
+  // 黑白之间：中性纸白 + 近黑
+  bw: { background: '#f1f0ed', ink: '#1d1d1c' },
+  // 深海笔记：雾蓝灰 + 墨蓝
+  academic: { background: '#e7edf2', ink: '#233246' },
+};
+
+/** 封面底色，供 PDF 封面页与无照片占位使用。 */
+export const COVER_BACKGROUND: Record<CoverPreset, string> = {
+  travel: '#e6dfcd',
+  minimal: '#dfe9f1',
+  lifestyle: '#ecdfcb',
+  bw: '#1b1b1b',
+  academic: '#16283a',
+};
+
+export function coverPaper(preset: unknown): AlbumPaper {
+  return { ...COVER_PAPER[normalizeCoverPreset(preset)] };
+}
 
 /** 旧版影集里的版式名迁移到新的五套版式，保证旧数据仍能打开。 */
 const LEGACY_PRESETS: Record<string, CoverPreset> = {

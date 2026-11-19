@@ -4,13 +4,17 @@ import fontkit from '@pdf-lib/fontkit';
 import { PDFDocument, rgb, type PDFFont, type PDFImage, type PDFPage } from 'pdf-lib';
 import sharp from 'sharp';
 import {
-  bodyFontMm,
   buildAlbumPages,
+  captionFontCqw,
   PAGE_PRESETS,
-  STYLE_PRESETS,
+  PAGE_RATIO_VALUES,
+  normalizePageRatio,
+  textFontSize,
   type AlbumPage,
   type PagePreset,
 } from '../../shared/albumLayout.ts';
+import { COVER_BACKGROUND, normalizeCoverPreset } from '../../shared/coverPresets.ts';
+import { resolveAlbumPaper } from '../../shared/albumModel.ts';
 import type { Album, Note, Photo } from '../../shared/types.ts';
 import { containRect } from '../../shared/fit.ts';
 import { StoreError } from '../store/store.ts';
@@ -109,24 +113,39 @@ interface RenderInput {
 export async function renderAlbumPdf(input: RenderInput): Promise<Uint8Array> {
   const { album, photos, notes, includeNotes, pagePreset, photosDir } = input;
   const fonts = await loadFonts();
-  const style = STYLE_PRESETS[album.stylePreset];
 
   const doc = await PDFDocument.create();
   doc.registerFontkit(fontkit);
 
-  // fontkit 对 Noto CJK 的 CFF 子集化会抛 RangeError，这里整字体嵌入；
-  // 只嵌入实际使用的一款字体（标题与正文共用），避免无谓的体积翻倍。
-  const chosenFont =
-    album.typography.titleFont === 'sans' ? fonts.sans ?? fonts.serif : fonts.serif ?? fonts.sans;
-  if (!chosenFont) {
+  // fontkit 对 Noto CJK 的 CFF 子集化会抛 RangeError，这里整字体嵌入。
+  // 衬线 / 无衬线各嵌一款，才能让每个文本框的字体与排版界面一致。
+  const serifBuffer = fonts.serif ?? fonts.sans;
+  const sansBuffer = fonts.sans ?? fonts.serif;
+  if (!serifBuffer || !sansBuffer) {
     throw new StoreError('FONT_MISSING', '缺少中文字体文件（public/fonts），无法生成 PDF', 500);
   }
-  const titleFont = await doc.embedFont(chosenFont, { subset: false });
-  const bodyFont = titleFont;
+  const serifFont = await doc.embedFont(serifBuffer, { subset: false });
+  const sansFont = serifBuffer === sansBuffer ? serifFont : await doc.embedFont(sansBuffer, { subset: false });
+  const fontFor = (family: unknown): PDFFont =>
+    family === 'sans' ? sansFont : family === 'serif' ? serifFont : serifFont;
 
-  const dims = PAGE_PRESETS[pagePreset];
-  const W = dims.widthMm * MM;
-  const H = dims.heightMm * MM;
+  // 纸张尺寸：方形版式固定 210×210；A4 按影集页面比例决定横竖，
+  // 让 PDF 画幅与阅读器一致（横版 297×210，方形 210×210）。
+  const base = PAGE_PRESETS[pagePreset];
+  const ratio = PAGE_RATIO_VALUES[normalizePageRatio(album.pageRatio)];
+  const shortMm = Math.min(base.widthMm, base.heightMm);
+  const longMm = Math.max(base.widthMm, base.heightMm);
+  let widthMm = shortMm;
+  let heightMm = shortMm;
+  if (pagePreset !== 'square' && ratio > 1) {
+    widthMm = longMm;
+    heightMm = shortMm;
+  } else if (pagePreset !== 'square' && ratio < 1) {
+    widthMm = shortMm;
+    heightMm = longMm;
+  }
+  const W = widthMm * MM;
+  const H = heightMm * MM;
   const pages = buildAlbumPages({ album, photos, notes, includeNotes });
   const photoById = new Map(photos.map((p) => [p.id, p]));
   const imageCache = new Map<string, PDFImage>();
@@ -150,18 +169,24 @@ export async function renderAlbumPdf(input: RenderInput): Promise<Uint8Array> {
     }
   };
 
-  const bodySize = bodyFontMm(album.typography.bodySize) * MM;
-  const ink = hexToRgb(style.ink);
-  const bg = hexToRgb(style.background);
+  const paper = resolveAlbumPaper(album);
+  const paperInk = hexToRgb(paper.ink);
+  const paperBg = hexToRgb(paper.background);
+  const coverBg = hexToRgb(COVER_BACKGROUND[normalizeCoverPreset(album.coverPreset)]);
+  const captionSize = (captionFontCqw(album.typography.bodySize) / 100) * W;
   const sheets = buildPdfSheets(pages, W, H);
 
   /** 把一页书页画进版面的某半边；左页从 0 起，右页从单页宽度起。 */
   const drawFace = async (page: PDFPage, spec: AlbumPage | null, originX: number): Promise<void> => {
-    page.drawRectangle({ x: originX, y: 0, width: W, height: H, color: rgb(bg.r, bg.g, bg.b) });
+    const isCover = spec?.kind === 'cover';
+    const faceBg = isCover ? coverBg : paperBg;
+    const faceInk = paperInk;
+    page.drawRectangle({ x: originX, y: 0, width: W, height: H, color: rgb(faceBg.r, faceBg.g, faceBg.b) });
     if (!spec) return;
 
     // 自由排版时标题是可选中的文字元素，避免再画一遍默认封面标题。
     if (spec.kind === 'cover' && spec.title && !spec.textBlocks?.length) {
+      const titleFont = fontFor(album.typography.titleFont);
       const titleSize = Math.min(28 * MM, (W / Math.max(spec.title.length, 1)) * 1.6);
       const titleLines = wrapText(spec.title, titleFont, titleSize, W * 0.82);
       let ty = H * (1 - 0.1);
@@ -172,7 +197,7 @@ export async function renderAlbumPdf(input: RenderInput): Promise<Uint8Array> {
           y: ty,
           size: titleSize,
           font: titleFont,
-          color: rgb(ink.r, ink.g, ink.b),
+          color: rgb(faceInk.r, faceInk.g, faceInk.b),
         });
         ty -= titleSize * 1.35;
       }
@@ -198,14 +223,13 @@ export async function renderAlbumPdf(input: RenderInput): Promise<Uint8Array> {
       });
     }
 
-    // 自由排版里的文字元素：按各自的框与角色绘制。
+    // 自由排版里的文字元素：位置、字号、字体、颜色与编辑器完全一致。
     for (const tb of spec.textBlocks ?? []) {
-      const isTitle = tb.role === 'title';
-      const font = isTitle ? titleFont : bodyFont;
-      const size = isTitle ? 8 * MM : bodySize;
+      const font = fontFor(tb.fontFamily ?? album.typography.titleFont);
+      const size = (textFontSize(tb) / 100) * W;
       const lines = wrapText(tb.text, font, size, tb.w * W);
-      const textInk = tb.color ? hexToRgb(tb.color) : ink;
-      let ty = H - tb.y * H - size;
+      const textInk = tb.color ? hexToRgb(tb.color) : faceInk;
+      let ty = H - tb.y * H - size * 1.1;
       for (const line of lines) {
         if (ty < 0) break;
         page.drawText(line, {
@@ -215,7 +239,7 @@ export async function renderAlbumPdf(input: RenderInput): Promise<Uint8Array> {
           font,
           color: rgb(textInk.r, textInk.g, textInk.b),
         });
-        ty -= size * 1.45;
+        ty -= size * 1.6;
       }
     }
 
@@ -225,32 +249,32 @@ export async function renderAlbumPdf(input: RenderInput): Promise<Uint8Array> {
       for (const block of spec.blocks) {
         if (block.noteText?.trim()) texts.push(block.noteText.trim());
       }
-      let ty = H - spec.captionY * H - bodySize;
+      let ty = H - spec.captionY * H - captionSize;
       for (const text of texts.filter(Boolean)) {
-        const lines = wrapText(text, bodyFont, bodySize, W * 0.84);
+        const lines = wrapText(text, serifFont, captionSize, W * 0.84);
         for (const line of lines.slice(0, 6)) {
           page.drawText(line, {
             x: originX + W * 0.08,
             y: ty,
-            size: bodySize,
-            font: bodyFont,
-            color: rgb(ink.r, ink.g, ink.b),
+            size: captionSize,
+            font: serifFont,
+            color: rgb(faceInk.r, faceInk.g, faceInk.b),
           });
-          ty -= bodySize * 1.5;
+          ty -= captionSize * 1.8;
         }
-        ty -= bodySize * 0.6;
+        ty -= captionSize * 0.6;
       }
     }
 
     const pageLabel = `${spec.pageNumber}`;
-    const labelSize = 3.2 * MM;
-    const labelWidth = bodyFont.widthOfTextAtSize(pageLabel, labelSize);
+    const labelSize = (2.2 / 100) * W;
+    const labelWidth = serifFont.widthOfTextAtSize(pageLabel, labelSize);
     page.drawText(pageLabel, {
-      x: originX + (W - labelWidth) / 2,
-      y: 6 * MM,
+      x: originX + W * 0.88 - labelWidth,
+      y: H * 0.034,
       size: labelSize,
-      font: bodyFont,
-      color: rgb(ink.r, ink.g, ink.b),
+      font: serifFont,
+      color: rgb(faceInk.r, faceInk.g, faceInk.b),
       opacity: 0.55,
     });
   };

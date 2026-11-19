@@ -24,6 +24,84 @@
 
 .shelf {
   position: relative;
+  --shelf-board-1: #c9b193;
+  --shelf-board-2: #a8875f;
+  --shelf-board-3: #8e6f4b;
+  --shelf-shadow: rgba(36, 33, 29, 0.55);
+}
+
+/* 书架配色：只调整隔板与投影的冷暖，保持纸张与卡片的克制质感 */
+.shelf.theme-slate {
+  --shelf-board-1: #b7c0c7;
+  --shelf-board-2: #8e9ba5;
+  --shelf-board-3: #71808c;
+  --shelf-shadow: rgba(38, 48, 58, 0.5);
+}
+
+.shelf.theme-olive {
+  --shelf-board-1: #b8b99f;
+  --shelf-board-2: #939578;
+  --shelf-board-3: #767a5e;
+  --shelf-shadow: rgba(45, 48, 36, 0.5);
+}
+
+.shelf.theme-walnut {
+  --shelf-board-1: #a98d74;
+  --shelf-board-2: #7e6049;
+  --shelf-board-3: #5f4634;
+  --shelf-shadow: rgba(30, 24, 20, 0.6);
+}
+
+.shelf.theme-linen {
+  --shelf-board-1: #c9b193;
+  --shelf-board-2: #a8875f;
+  --shelf-board-3: #8e6f4b;
+  --shelf-shadow: rgba(36, 33, 29, 0.55);
+}
+
+.shelf-themes {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-right: 6px;
+}
+
+.shelf-theme-dot {
+  width: 18px;
+  height: 18px;
+  border: 1px solid rgba(0, 0, 0, 0.12);
+  border-radius: 999px;
+  transition: transform 180ms var(--ease), box-shadow 180ms var(--ease);
+}
+
+.shelf-theme-dot:hover {
+  transform: translateY(-1px);
+}
+
+.shelf-theme-dot.active {
+  box-shadow: 0 0 0 2px var(--paper), 0 0 0 3px var(--line-strong);
+}
+
+.shelf-theme-dot.theme-linen {
+  background: linear-gradient(135deg, #d8c3a4, #a8875f);
+}
+
+.shelf-theme-dot.theme-slate {
+  background: linear-gradient(135deg, #c3ccd3, #8e9ba5);
+}
+
+.shelf-theme-dot.theme-olive {
+  background: linear-gradient(135deg, #c7c8ac, #939578);
+}
+
+.shelf-theme-dot.theme-walnut {
+  background: linear-gradient(135deg, #b79b82, #7e6049);
+}
+
+.albums-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
 }
 
 .shelf-row {
@@ -42,11 +120,20 @@
   position: relative;
   display: block;
   width: 214px;
-  height: 286px;
+  height: 321px;
   background: #ddd5c8;
   box-shadow: 0 22px 40px -26px rgba(36, 33, 29, 0.6);
   transition: transform 360ms var(--ease), box-shadow 360ms var(--ease);
   overflow: hidden;
+}
+
+/* 书架卡片直接铺满封面版式的渲染结果（2:3 竖版） */
+.album-cover .shelf-cover-art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  aspect-ratio: auto;
 }
 
 .album-cover:hover {
@@ -121,8 +208,8 @@
 .shelf-board {
   height: 18px;
   margin: 18px -10px 0;
-  background: linear-gradient(180deg, #c9b193, #a8875f 62%, #8e6f4b);
-  box-shadow: 0 18px 24px -18px rgba(36, 33, 29, 0.7);
+  background: linear-gradient(180deg, var(--shelf-board-1), var(--shelf-board-2) 62%, var(--shelf-board-3));
+  box-shadow: 0 18px 24px -18px var(--shelf-shadow);
 }
 
 .albums-empty {
@@ -900,7 +987,15 @@
   letter-spacing: 0.06em;
 }
 
-/* 经典旅行地理：顶部通栏粗衬线刊名，中下部主题标题，右下期数 */
+/* 山野来信：奶油纸、森林绿衬线刊头，照片如内页般留白 */
+.cover-travel {
+  background: #e6dfcd;
+}
+
+.cover-travel .cover-subject {
+  background: #e6dfcd;
+}
+
 .cover-travel::after {
   content: '';
   position: absolute;
@@ -909,11 +1004,17 @@
   right: 0;
   height: 1.1cqw;
   z-index: 2;
-  background: #d8a33c;
+  background: #5f6b52;
 }
 
 .cover-travel .cover-wash {
-  background: linear-gradient(180deg, rgba(9, 14, 16, 0.54), transparent 36%, transparent 54%, rgba(9, 14, 16, 0.7));
+  background: linear-gradient(
+    180deg,
+    rgba(243, 238, 226, 0.55),
+    rgba(243, 238, 226, 0.06) 36%,
+    rgba(243, 238, 226, 0.14) 54%,
+    rgba(243, 238, 226, 0.84)
+  );
 }
 
 .cover-travel .cover-monogram {
@@ -929,8 +1030,7 @@
   font-size: 11.4cqw;
   line-height: 1.02;
   letter-spacing: 0.02em;
-  color: #fff;
-  text-shadow: 0 1cqw 3cqw rgba(0, 0, 0, 0.36);
+  color: #2c3a2c;
 }
 
 .cover-travel .cover-kicker {
@@ -939,7 +1039,7 @@
   font-family: var(--sans);
   font-size: 2cqw;
   letter-spacing: 0.3em;
-  color: #f0d79a;
+  color: #4b5a45;
 }
 
 .cover-travel .cover-main-title {
@@ -950,8 +1050,7 @@
   font-weight: 700;
   font-size: 6.6cqw;
   line-height: 1.12;
-  color: #fff;
-  text-shadow: 0 0.8cqw 2cqw rgba(0, 0, 0, 0.32);
+  color: #2c3a2c;
 }
 
 .cover-travel .cover-columns {
@@ -961,7 +1060,7 @@
   font-family: var(--sans);
   font-size: 1.9cqw;
   line-height: 1.5;
-  color: rgba(255, 255, 255, 0.84);
+  color: rgba(44, 58, 44, 0.78);
 }
 
 .cover-travel .cover-credit {
@@ -970,12 +1069,26 @@
   font-family: var(--sans);
   font-size: 1.7cqw;
   letter-spacing: 0.26em;
-  color: rgba(255, 255, 255, 0.68);
+  color: rgba(44, 58, 44, 0.62);
 }
 
-/* 极简文艺摄影集：大量留白，左上角小号书名，右下角极小的作者名 */
+/* 蓝调时刻：浅蓝极简，左下大号粗体书名，顶部小字刊头 */
+.cover-minimal {
+  background: #dfe9f1;
+}
+
+.cover-minimal .cover-subject {
+  background: #dfe9f1;
+}
+
 .cover-minimal .cover-wash {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.16), transparent 30%, transparent 70%, rgba(28, 26, 22, 0.24));
+  background: linear-gradient(
+    180deg,
+    rgba(233, 239, 244, 0.18),
+    transparent 30%,
+    transparent 62%,
+    rgba(223, 233, 241, 0.78)
+  );
 }
 
 .cover-minimal .cover-masthead {
@@ -985,7 +1098,7 @@
   font-weight: 500;
   font-size: 3.2cqw;
   letter-spacing: 0.34em;
-  color: #2c2a27;
+  color: #3d5d78;
 }
 
 .cover-minimal .cover-kicker {
@@ -994,18 +1107,18 @@
   font-family: var(--sans);
   font-size: 1.5cqw;
   letter-spacing: 0.26em;
-  color: rgba(44, 42, 39, 0.62);
+  color: rgba(45, 74, 102, 0.62);
 }
 
 .cover-minimal .cover-main-title {
   left: 5.4cqw;
-  bottom: 12cqw;
-  width: 72%;
-  font-family: var(--serif);
-  font-weight: 400;
-  font-size: 6cqw;
-  line-height: 1.2;
-  color: #2c2a27;
+  bottom: 14cqw;
+  width: 84%;
+  font-family: var(--sans);
+  font-weight: 700;
+  font-size: 9.6cqw;
+  line-height: 1.02;
+  color: #27465f;
 }
 
 .cover-minimal .cover-columns {
@@ -1013,7 +1126,7 @@
   bottom: 5cqw;
   font-family: var(--sans);
   font-size: 1.6cqw;
-  color: rgba(44, 42, 39, 0.66);
+  color: rgba(45, 74, 102, 0.7);
 }
 
 .cover-minimal .cover-credit {
@@ -1022,16 +1135,41 @@
   font-family: var(--sans);
   font-size: 1.5cqw;
   letter-spacing: 0.18em;
-  color: rgba(44, 42, 39, 0.58);
+  color: rgba(45, 74, 102, 0.62);
 }
 
 .cover-minimal .cover-monogram {
   display: none;
 }
 
-/* 现代生活方式：左上大号刊名，底部通栏主题与亮点 */
+/* 旅行日记：暖橙刊头带、粗体书名与底部手记式说明 */
+.cover-lifestyle {
+  background: #ecdfcb;
+}
+
+.cover-lifestyle .cover-subject {
+  background: #ecdfcb;
+}
+
+.cover-lifestyle::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 19%;
+  z-index: 2;
+  background: #c8703f;
+}
+
 .cover-lifestyle .cover-wash {
-  background: linear-gradient(180deg, rgba(18, 16, 14, 0.34), transparent 34%, transparent 56%, rgba(18, 16, 14, 0.72));
+  background: linear-gradient(
+    180deg,
+    rgba(60, 40, 28, 0.08),
+    transparent 34%,
+    transparent 58%,
+    rgba(247, 238, 224, 0.82)
+  );
 }
 
 .cover-lifestyle .cover-masthead {
@@ -1039,31 +1177,30 @@
   left: 5.4cqw;
   font-family: var(--sans);
   font-weight: 700;
-  font-size: 8cqw;
+  font-size: 3cqw;
   line-height: 1;
-  letter-spacing: 0.02em;
-  color: #fff;
-  text-shadow: 0 0.8cqw 2.4cqw rgba(0, 0, 0, 0.3);
+  letter-spacing: 0.08em;
+  color: #f8eee0;
 }
 
 .cover-lifestyle .cover-kicker {
-  top: 14.6cqw;
+  top: 9.2cqw;
   left: 5.6cqw;
   font-family: var(--sans);
   font-size: 1.8cqw;
   letter-spacing: 0.24em;
-  color: rgba(255, 255, 255, 0.82);
+  color: rgba(248, 238, 224, 0.86);
 }
 
 .cover-lifestyle .cover-main-title {
   left: 5.4cqw;
-  bottom: 10.6cqw;
-  width: 82%;
+  top: 24cqw;
+  width: 84%;
   font-family: var(--sans);
-  font-weight: 600;
-  font-size: 5.4cqw;
-  line-height: 1.16;
-  color: #fff;
+  font-weight: 700;
+  font-size: 9.4cqw;
+  line-height: 1.02;
+  color: #3a2a20;
 }
 
 .cover-lifestyle .cover-columns {
@@ -1071,7 +1208,7 @@
   bottom: 4.4cqw;
   font-family: var(--sans);
   font-size: 1.8cqw;
-  color: rgba(255, 255, 255, 0.84);
+  color: rgba(58, 42, 32, 0.8);
 }
 
 .cover-lifestyle .cover-credit {
@@ -1080,16 +1217,20 @@
   font-family: var(--sans);
   font-size: 1.6cqw;
   letter-spacing: 0.2em;
-  color: rgba(255, 255, 255, 0.66);
+  color: rgba(58, 42, 32, 0.68);
 }
 
 .cover-lifestyle .cover-monogram {
   display: none;
 }
 
-/* 黑白人文纪实：居中粗体刊名、胶片颗粒、底部居中主题 */
+/* 黑白之间：黑白建筑、顶部超大粗体无衬线，胶片颗粒 */
+.cover-bw {
+  background: #151515;
+}
+
 .cover-bw .cover-wash {
-  background: linear-gradient(180deg, rgba(0, 0, 0, 0.5), transparent 34%, transparent 56%, rgba(0, 0, 0, 0.76));
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.5), transparent 34%, transparent 56%, rgba(0, 0, 0, 0.78));
 }
 
 .cover-bw::after {
@@ -1107,20 +1248,18 @@
   top: 5cqw;
   left: 6cqw;
   right: 6cqw;
-  text-align: center;
   font-family: var(--sans);
-  font-weight: 800;
-  font-size: 10cqw;
+  font-weight: 500;
+  font-size: 3cqw;
   line-height: 1;
-  letter-spacing: 0.06em;
-  color: #fff;
+  letter-spacing: 0.3em;
+  color: rgba(255, 255, 255, 0.82);
 }
 
 .cover-bw .cover-kicker {
-  top: 16.6cqw;
+  top: 9.6cqw;
   left: 6cqw;
   right: 6cqw;
-  text-align: center;
   font-family: var(--sans);
   font-size: 1.8cqw;
   letter-spacing: 0.3em;
@@ -1128,13 +1267,14 @@
 }
 
 .cover-bw .cover-main-title {
-  left: 8cqw;
-  right: 8cqw;
-  bottom: 9.6cqw;
-  text-align: center;
-  font-family: var(--serif);
-  font-size: 6cqw;
-  line-height: 1.14;
+  left: 6cqw;
+  right: 6cqw;
+  top: 13cqw;
+  font-family: var(--sans);
+  font-weight: 800;
+  font-size: 10.4cqw;
+  line-height: 0.98;
+  letter-spacing: 0.02em;
   color: #fff;
 }
 
@@ -1160,7 +1300,11 @@
   display: none;
 }
 
-/* 轻学术人文：上半纹理、下半纯色，居中衬线书名，底部作者与出品 */
+/* 深海笔记：深蓝潜水照片，低位衬线书名与期号 */
+.cover-academic {
+  background: #16283a;
+}
+
 .cover-academic .cover-wash {
   background: linear-gradient(180deg, rgba(42, 38, 32, 0.34), rgba(42, 38, 32, 0.06) 50%, #2c3444 50%, #222936 100%);
 }
@@ -1179,59 +1323,54 @@
 }
 
 .cover-academic .cover-masthead {
-  top: 12cqw;
+  top: 6cqw;
   left: 6cqw;
   right: 6cqw;
-  text-align: center;
-  font-family: var(--serif);
-  font-weight: 600;
-  font-size: 8.4cqw;
-  line-height: 1.08;
-  letter-spacing: 0.02em;
-  color: #f4efe4;
+  font-family: var(--sans);
+  font-weight: 500;
+  font-size: 3cqw;
+  letter-spacing: 0.26em;
+  color: rgba(242, 246, 249, 0.72);
 }
 
 .cover-academic .cover-kicker {
-  top: 27cqw;
+  top: 10.4cqw;
   left: 6cqw;
   right: 6cqw;
-  text-align: center;
   font-family: var(--sans);
   font-size: 1.8cqw;
   letter-spacing: 0.3em;
-  color: rgba(244, 239, 228, 0.72);
+  color: rgba(242, 246, 249, 0.6);
 }
 
 .cover-academic .cover-main-title {
-  left: 8cqw;
-  right: 8cqw;
-  bottom: 14cqw;
-  text-align: center;
+  left: 6cqw;
+  right: 6cqw;
+  bottom: 16cqw;
   font-family: var(--serif);
-  font-size: 3.2cqw;
-  line-height: 1.3;
-  color: #f0eadc;
+  font-weight: 600;
+  font-size: 8.6cqw;
+  line-height: 1.08;
+  color: #f2f6f9;
 }
 
 .cover-academic .cover-columns {
-  left: 8cqw;
-  right: 8cqw;
-  bottom: 6.6cqw;
-  text-align: center;
+  left: 6cqw;
+  right: 6cqw;
+  bottom: 7.4cqw;
   font-family: var(--sans);
   font-size: 1.6cqw;
-  color: rgba(240, 234, 220, 0.72);
+  color: rgba(242, 246, 249, 0.72);
 }
 
 .cover-academic .cover-credit {
-  left: 8cqw;
-  right: 8cqw;
+  left: 6cqw;
+  right: 6cqw;
   bottom: 3.8cqw;
-  text-align: center;
   font-family: var(--sans);
   font-size: 1.5cqw;
   letter-spacing: 0.24em;
-  color: rgba(240, 234, 220, 0.56);
+  color: rgba(242, 246, 249, 0.56);
 }
 
 .cover-academic .cover-monogram {
@@ -1243,6 +1382,55 @@
   grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
   gap: 12px;
   margin: 10px 0 8px;
+}
+
+/* 内页纸张覆盖：跟随封面 + 五套纸张色 */
+.paper-choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  gap: 10px;
+  margin: 10px 0 8px;
+}
+
+.paper-choice {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 7px;
+  border: 1px solid var(--line);
+  text-align: left;
+  transition: border-color 200ms var(--ease), transform 200ms var(--ease);
+}
+
+.paper-choice:hover {
+  transform: translateY(-2px);
+}
+
+.paper-choice.active {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+.paper-swatch {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 64px;
+  padding: 6px;
+  font-family: var(--serif);
+  font-size: 13px;
+  letter-spacing: 0.08em;
+  border: 1px solid rgba(0, 0, 0, 0.06);
+}
+
+.paper-choice i {
+  font-style: normal;
+  font-size: 12px;
+  color: var(--ink-soft);
+}
+
+.paper-choice.active i {
+  color: var(--ink);
 }
 
 .cover-preset {
@@ -1554,22 +1742,22 @@
 }
 
 .reader-caption.sm {
-  font-size: 11px;
+  font-size: 2.6cqw;
 }
 
 .reader-caption.md {
-  font-size: 13px;
+  font-size: 3.1cqw;
 }
 
 .reader-caption.lg {
-  font-size: 15px;
+  font-size: 3.6cqw;
 }
 
 .reader-page-number {
   position: absolute;
   right: 6%;
   bottom: 3.4%;
-  font-size: 10px;
+  font-size: 2.2cqw;
   letter-spacing: 0.16em;
   opacity: 0.5;
 }

@@ -3,10 +3,11 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError } from '../api.ts';
 import { useApp } from '../state.ts';
-import { STYLE_PRESETS, normalizePageRatio, pageRatioCss } from '../../shared/albumLayout.ts';
-import { normalizeCoverPreset } from '../../shared/coverPresets.ts';
+import { normalizePageRatio, pageRatioCss, textFontSize } from '../../shared/albumLayout.ts';
+import { COVER_BACKGROUND, normalizeCoverPreset } from '../../shared/coverPresets.ts';
+import { resolveAlbumPaper } from '../../shared/albumModel.ts';
 import AlbumCover from '../components/AlbumCover.tsx';
-import type { AlbumPage, StylePreset } from '../../shared/albumLayout.ts';
+import type { AlbumPage } from '../../shared/albumLayout.ts';
 import type { Album } from '../../shared/types.ts';
 import { formatShortDate } from '../lib/format.ts';
 import '../styles/albums.css';
@@ -15,18 +16,17 @@ import '../styles/albums.css';
 function PageSheet({
   album,
   page,
-  presetStyle,
   onOpenPhoto,
 }: {
   album: Album;
   page: AlbumPage | null;
-  presetStyle: StylePreset;
   onOpenPhoto: (photoId: string) => void;
 }) {
   if (!page) {
     return <div className="reader-page reader-page-blank" />;
   }
 
+  const paper = resolveAlbumPaper(album);
   const textLayers = (page.textBlocks ?? []).map((block) => (
     <div
       key={block.id}
@@ -38,8 +38,9 @@ function PageSheet({
         height: `${block.h * 100}%`,
         fontFamily:
           (block.fontFamily ?? album.typography.titleFont) === 'serif' ? 'var(--serif)' : 'var(--sans)',
-        fontSize: block.fontSize ? `${block.fontSize}cqw` : undefined,
-        color: block.color ?? presetStyle.ink,
+        // 与编辑器同一套字号换算，未显式设置时也用版式默认值。
+        fontSize: `${textFontSize(block)}cqw`,
+        color: block.color ?? paper.ink,
       }}
     >
       {block.text}
@@ -50,9 +51,12 @@ function PageSheet({
     <div
       className={`reader-page ${page.kind === 'cover' ? 'reader-page-cover' : ''}`.trim()}
       style={{
-        // 内页统一纯白哑光纸，风格预设只决定墨色与封面装帧
-        background: page.kind === 'cover' ? presetStyle.background : '#ffffff',
-        color: presetStyle.ink,
+        // 内页默认跟随封面预设的纸张；封面用预设底色承接版式留白。
+        background:
+          page.kind === 'cover'
+            ? COVER_BACKGROUND[normalizeCoverPreset(album.coverPreset)]
+            : paper.background,
+        color: paper.ink,
       }}
     >
       {page.kind === 'cover' ? (
@@ -197,8 +201,6 @@ export default function AlbumReader() {
     );
   }
 
-  const presetStyle = STYLE_PRESETS[album.stylePreset];
-
   return (
     <div className={`page reader-shell style-${album.stylePreset} ratio-${normalizePageRatio(album.pageRatio)}`}>
       <div className="reader-bar">
@@ -229,7 +231,7 @@ export default function AlbumReader() {
             className={`reader-page ${direction}`}
             style={{ aspectRatio: pageRatioCss(album.pageRatio) }}
           >
-            <PageSheet album={album} page={page} presetStyle={presetStyle} onOpenPhoto={openViewer} />
+            <PageSheet album={album} page={page} onOpenPhoto={openViewer} />
           </div>
           <p className="reader-footnote muted small">
             第 {page.pageNumber} 页 / 共 {pages.length} 页 · 方向键或左右按钮翻页

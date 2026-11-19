@@ -19,7 +19,7 @@ describe('阅读器回到 v1.1 单页朴素翻页', () => {
 
   it('页面按影集比例铺开，封面与内页都交给 PageSheet 渲染', () => {
     expect(reader).toContain('style={{ aspectRatio: pageRatioCss(album.pageRatio) }}');
-    expect(reader).toContain('<PageSheet album={album} page={page} presetStyle={presetStyle} onOpenPhoto={openViewer} />');
+    expect(reader).toContain('<PageSheet album={album} page={page} onOpenPhoto={openViewer} />');
     // 封面五套版式
     expect(reader).toContain('preset={normalizeCoverPreset(album.coverPreset)}');
     expect(reader).toContain('<AlbumCover');
@@ -28,8 +28,9 @@ describe('阅读器回到 v1.1 单页朴素翻页', () => {
     expect(reader).toContain('left: `${block.x * 100}%`');
     expect(reader).toContain('width: `${block.w * 100}%`');
     expect(reader).toContain('(page.textBlocks ?? []).map((block) => (');
-    expect(reader).toContain('fontSize: block.fontSize ? `${block.fontSize}cqw` : undefined');
-    expect(reader).toContain('background: page.kind === \'cover\' ? presetStyle.background : \'#ffffff\'');
+    expect(reader).toContain('fontSize: `${textFontSize(block)}cqw`');
+    expect(reader).toContain('COVER_BACKGROUND[normalizeCoverPreset(album.coverPreset)]');
+    expect(reader).toContain('paper.background');
   });
 
   it('翻页是简单淡入位移，不再有 3D 翻页、拖拽手势与滚轮', () => {

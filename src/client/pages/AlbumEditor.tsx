@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError, thumbUrl } from '../api.ts';
 import { useApp } from '../state.ts';
 import AlbumCover from '../components/AlbumCover.tsx';
-import { COVER_PRESETS, COVER_PRESET_IDS, normalizeCoverPreset } from '../../shared/coverPresets.ts';
+import { COVER_PAPER, COVER_PRESETS, COVER_PRESET_IDS, normalizeCoverPreset } from '../../shared/coverPresets.ts';
 import {
   DEFAULT_BODY_FONT_SIZE,
   DEFAULT_TITLE_FONT_SIZE,
@@ -14,16 +14,19 @@ import {
   TEXT_FONT_SIZE_MIN,
   clampPosition,
   defaultLayoutFor,
-  fitPhotoBox,
+  fitPhotoBoxAnchored,
   normalizePageRatio,
   pageRatioCss,
   scalePhotoBox,
+  textFontSize,
 } from '../../shared/albumLayout.ts';
 import {
   DEFAULT_ALBUM_TYPOGRAPHY,
   defaultSpineTexts,
+  normalizeAlbumPaper,
   normalizeAlbumTypography,
   normalizeSpineTexts,
+  resolveAlbumPaper,
 } from '../../shared/albumModel.ts';
 import {
   PAGE_TEMPLATES,
@@ -37,6 +40,7 @@ import type {
   AlbumLayoutPage,
   AlbumPageRatio,
   AlbumPageTemplate,
+  AlbumPaper,
   AlbumSpineText,
   AlbumStyle,
   AlbumTypography,
@@ -51,6 +55,15 @@ const DEFAULT_TYPO: AlbumTypography = DEFAULT_ALBUM_TYPOGRAPHY;
 
 
 const TEXT_COLORS = ['#22201d', '#8c5a3c', '#b03a2e', '#3f6b5f', '#3d4f8c', '#7a3d6b'];
+
+/** 内页纸张覆盖选项；第一项「跟随封面」保存为 null。 */
+const PAPER_CHOICES: { key: string; label: string; paper: AlbumPaper }[] = [
+  { key: 'travel', label: '奶油纸', paper: COVER_PAPER.travel },
+  { key: 'minimal', label: '雾蓝纸', paper: COVER_PAPER.minimal },
+  { key: 'lifestyle', label: '暖米纸', paper: COVER_PAPER.lifestyle },
+  { key: 'bw', label: '中性纸', paper: COVER_PAPER.bw },
+  { key: 'academic', label: '深海纸', paper: COVER_PAPER.academic },
+];
 
 function pageTemplateLabel(template: AlbumPageTemplate): string {
   return template === 'free' ? '自由排版' : PAGE_TEMPLATES[template].label;
@@ -74,6 +87,7 @@ export default function AlbumEditor() {
   const [coverId, setCoverId] = useState<string | null>(null);
   const [coverPreset, setCoverPreset] = useState<CoverPreset>('travel');
   const [spineTexts, setSpineTexts] = useState<AlbumSpineText[]>(defaultSpineTexts);
+  const [paper, setPaper] = useState<AlbumPaper | null>(null);
   const [saving, setSaving] = useState(false);
   const [knownPhotos, setKnownPhotos] = useState<Record<string, Photo>>({});
   const [posEdit, setPosEdit] = useState<{ id: string; value: string } | null>(null);
@@ -114,6 +128,7 @@ export default function AlbumEditor() {
     setCoverId(album.coverPhotoId);
     setCoverPreset(normalizeCoverPreset(album.coverPreset));
     setSpineTexts(normalizeSpineTexts(album.spineTexts));
+    setPaper(normalizeAlbumPaper(album.paper));
     setLayoutPages(album.layout ?? null);
     setHydrated(true);
   }, [isEdit, albumQuery.data, hydrated]);
@@ -198,6 +213,9 @@ export default function AlbumEditor() {
     layoutPageIndex === 0 ? 'free' : normalizePageTemplate(layoutPages?.[layoutPageIndex]?.template);
 
   const updateElement = (elementId: string, patch: Partial<AlbumLayoutElement>) => {
+    const editing = currentPage?.elements.find((el) => el.id === elementId);
+    // 刊名与书名保持同步：改封面标题文字，就是在改影集书名。
+    if (editing?.role === 'title' && typeof patch.text === 'string') setTitle(patch.text);
     setLayoutPages((prev) =>
       prev
         ? prev.map((page, index) =>
@@ -216,7 +234,8 @@ export default function AlbumEditor() {
   const boxOf = (element: AlbumLayoutElement) => {
     const photo = element.kind === 'photo' && element.photoId ? knownPhotos[element.photoId] : undefined;
     if (!photo || photo.width <= 0 || photo.height <= 0) return element;
-    return fitPhotoBox(element, photo.width / photo.height);
+    // 与阅读器、PDF 共用同一套贴边收框规则，保证排版即成品。
+    return fitPhotoBoxAnchored(element, photo.width / photo.height);
   };
 
   const startDrag = (event: React.PointerEvent<HTMLDivElement>, element: AlbumLayoutElement) => {
@@ -445,6 +464,7 @@ export default function AlbumEditor() {
           pageRatio,
           coverPreset,
           spineTexts,
+          paper,
         });
         await queryClient.invalidateQueries();
         toast('影集已更新');
@@ -460,6 +480,7 @@ export default function AlbumEditor() {
           pageRatio,
           coverPreset,
           spineTexts,
+          paper,
         });
         await queryClient.invalidateQueries();
         toast('影集已生成');
@@ -485,6 +506,8 @@ export default function AlbumEditor() {
   const canNext = step < 6;
   const currentPage = layoutPages?.[layoutPageIndex];
   const selectedElement = currentPage?.elements.find((el) => el.id === selectedElementId);
+  // 内页纸张默认跟随封面预设，用户单独覆盖后以覆盖为准。
+  const resolvedPaper = resolveAlbumPaper({ paper, coverPreset });
 
   return (
     <div className="page editor-page">
@@ -703,6 +726,45 @@ export default function AlbumEditor() {
                   封面文字全部是独立文本框，可在第 5 步修改内容、字体字号与位置，也可以增删。
                 </p>
               </div>
+              <div className="field" style={{ marginTop: 22 }}>
+                <span>内页纸张</span>
+                <div className="paper-choices">
+                  <button
+                    className={`paper-choice ${paper === null ? 'active' : ''}`}
+                    onClick={() => setPaper(null)}
+                  >
+                    <span
+                      className="paper-swatch"
+                      style={{ background: COVER_PAPER[coverPreset].background, color: COVER_PAPER[coverPreset].ink }}
+                    >
+                      跟随封面
+                    </span>
+                    <i>随封面预设</i>
+                  </button>
+                  {PAPER_CHOICES.map((choice) => {
+                    const active =
+                      paper?.background === choice.paper.background && paper?.ink === choice.paper.ink;
+                    return (
+                      <button
+                        key={choice.key}
+                        className={`paper-choice ${active ? 'active' : ''}`}
+                        onClick={() => setPaper({ ...choice.paper })}
+                      >
+                        <span
+                          className="paper-swatch"
+                          style={{ background: choice.paper.background, color: choice.paper.ink }}
+                        >
+                          {choice.label}
+                        </span>
+                        <i>{choice.label}</i>
+                      </button>
+                    );
+                  })}
+                </div>
+                <p className="muted small">
+                  内页默认沿用封面预设的底色与墨色；想换一种纸，可在这里单独覆盖。
+                </p>
+              </div>
             </section>
           )}
 
@@ -900,7 +962,7 @@ export default function AlbumEditor() {
                                   type="color"
                                   className="layout-color-input"
                                   aria-label="自定义文字颜色"
-                                  value={selectedElement.color ?? STYLE_PRESETS[style].ink}
+                                  value={selectedElement.color ?? resolvedPaper.ink}
                                   onChange={(event) => updateElement(selectedElement.id, { color: event.target.value })}
                                 />
                               </div>
@@ -925,8 +987,8 @@ export default function AlbumEditor() {
                       className={`layout-canvas ratio-${pageRatio} template-${activeTemplate}`}
                       data-template={activeTemplate}
                       style={{
-                        background: STYLE_PRESETS[style].background,
-                        color: STYLE_PRESETS[style].ink,
+                        background: resolvedPaper.background,
+                        color: resolvedPaper.ink,
                         aspectRatio: pageRatioCss(pageRatio),
                       }}
                       onClick={() => setSelectedElementId(null)}
@@ -963,7 +1025,10 @@ export default function AlbumEditor() {
                                 color: element.color,
                                 fontFamily:
                                   (element.fontFamily ?? typo.titleFont) === 'sans' ? 'var(--sans)' : 'var(--serif)',
-                                fontSize: `${element.fontSize ?? (element.role === 'title' ? DEFAULT_TITLE_FONT_SIZE : DEFAULT_BODY_FONT_SIZE)}cqw`,
+                                fontSize: `${textFontSize({
+                                  role: element.role ?? 'body',
+                                  fontSize: element.fontSize,
+                                })}cqw`,
                               }}
                             >
                               {element.text || '（空文字）'}
@@ -1020,7 +1085,7 @@ export default function AlbumEditor() {
                                   ? {
                                       ...page,
                                       elements: page.elements.map((el) =>
-                                        el.id === 'cover-title' ? { ...el, text: value } : el,
+                                        el.role === 'title' ? { ...el, text: value } : el,
                                       ),
                                     }
                                   : page,

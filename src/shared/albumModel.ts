@@ -1,6 +1,7 @@
 import type {
   Album,
   AlbumLayoutPage,
+  AlbumPaper,
   AlbumSpineText,
   AlbumStyle,
   AlbumTypography,
@@ -13,7 +14,7 @@ import {
   normalizePageRatio,
   normalizeTextFontFamily,
 } from './albumLayout.ts';
-import { normalizeCoverPreset } from './coverPresets.ts';
+import { normalizeCoverPreset, coverPaper } from './coverPresets.ts';
 import { defaultCoverBlocks } from './coverLayout.ts';
 import { nowIso } from './dates.ts';
 
@@ -57,6 +58,22 @@ export function normalizeAlbumStyle(value: unknown): AlbumStyle {
 
 export function normalizeAlbumPageRatio(value: unknown): AlbumPageRatio {
   return normalizePageRatio(value);
+}
+
+const HEX_COLOR = /^#[0-9a-f]{6}$/i;
+
+/** 用户单独覆盖的内页纸张；缺省或非法时返回 null，表示跟随封面预设。 */
+export function normalizeAlbumPaper(input: unknown): AlbumPaper | null {
+  if (!input || typeof input !== 'object') return null;
+  const value = input as Record<string, unknown>;
+  if (typeof value.background !== 'string' || !HEX_COLOR.test(value.background)) return null;
+  if (typeof value.ink !== 'string' || !HEX_COLOR.test(value.ink)) return null;
+  return { background: value.background.toLowerCase(), ink: value.ink.toLowerCase() };
+}
+
+/** 内页最终纸张配色：优先用户覆盖，否则跟随所选封面预设。 */
+export function resolveAlbumPaper(album: Pick<Album, 'paper' | 'coverPreset'>): AlbumPaper {
+  return album.paper ?? coverPaper(album.coverPreset);
 }
 
 /** 新建影集时的书脊版面文字：作者 / 期数 / 出版社三条，内容默认留空。 */
@@ -174,6 +191,7 @@ export function normalizeAlbumRecord(raw: Record<string, unknown>): Album {
     coverPreset,
     coverTextsSeeded: true,
     spineTexts: normalizeSpineTexts(raw.spineTexts),
+    paper: normalizeAlbumPaper(raw.paper),
     createdAt,
     updatedAt,
     lastExportAt: typeof raw.lastExportAt === 'string' ? raw.lastExportAt : null,

@@ -55,7 +55,7 @@ describe('封面版式：五套杂志预设', () => {
 
   it('主体画面使用用户照片，没有照片时只显示占位', () => {
     expect(component).toContain('{photoId ? (');
-    expect(component).toContain('/media/thumb/${photoId}/1600');
+    expect(component).toContain('/media/thumb/${photoId}/${photoSize}');
     expect(component).toContain('cover-placeholder');
     expect(component).toContain('cover-masthead');
     expect(component).toContain('cover-main-title');

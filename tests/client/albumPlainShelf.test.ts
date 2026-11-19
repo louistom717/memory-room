@@ -5,14 +5,17 @@ const page = readFileSync(new URL('../../src/client/pages/AlbumsPage.tsx', impor
 const css = readFileSync(new URL('../../src/client/styles/albums.css', import.meta.url), 'utf8');
 
 describe('书架回到 v1.1 朴素卡片列表', () => {
-  it('每本影集展示封面缩略、书名、张数、风格与更新时间', () => {
+  it('每本影集展示封面版式渲染、书名、张数、风格与更新时间', () => {
     expect(page).toContain('className={`album-cover style-${album.stylePreset}`}');
-    expect(page).toContain('album.coverPhotoId ? (');
-    expect(page).toContain('src={`/media/thumb/${album.coverPhotoId}/640`}');
-    expect(page).toContain('<span className="album-blank">{album.title.slice(0, 1)}</span>');
+    expect(page).toContain('<AlbumCover');
+    expect(page).toContain('preset={normalizeCoverPreset(album.coverPreset)}');
+    expect(page).toContain('textBlocks={coverTextBlocks(album)}');
+    expect(page).toContain('photoSize="640"');
     expect(page).toContain('<h3>{album.title}</h3>');
     expect(page).toContain('{album.photoIds.length} 张 · {STYLE_PRESETS[album.stylePreset].label}');
     expect(page).toContain('{formatShortDate(album.updatedAt)}');
+    // 书架不再直接铺原始照片缩略图
+    expect(page).not.toContain('src={`/media/thumb/${album.coverPhotoId}/640`}');
   });
 
   it('能新建、进入阅读、编辑与删除', () => {
@@ -34,7 +37,7 @@ describe('书架回到 v1.1 朴素卡片列表', () => {
   it('样式表是朴素卡片与隔板，没有任何拟物书架规则', () => {
     const cover = css.match(/\.album-cover\s*\{([^}]*)\}/)?.[1] ?? '';
     expect(cover).toMatch(/width:\s*214px/);
-    expect(cover).toMatch(/height:\s*286px/);
+    expect(cover).toMatch(/height:\s*321px/);
     expect(css).toMatch(/\.shelf-row\s*\{[^}]*flex-wrap:\s*wrap/s);
     expect(css).toMatch(/\.shelf-board\s*\{[^}]*linear-gradient/s);
     expect(css).not.toContain('.book-spine');

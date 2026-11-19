@@ -110,6 +110,13 @@ const albumSpineTextSchema = z
   })
   .passthrough();
 
+const albumPaperSchema = z
+  .object({
+    background: z.string(),
+    ink: z.string(),
+  })
+  .passthrough();
+
 export const albumSchema = z
   .object({
     id: z.string(),
@@ -129,6 +136,7 @@ export const albumSchema = z
       .default('travel'),
     coverTextsSeeded: z.boolean().optional(),
     spineTexts: z.array(albumSpineTextSchema).optional(),
+    paper: albumPaperSchema.nullable().optional(),
     createdAt: iso,
     updatedAt: iso,
     lastExportAt: z.string().nullable().default(null),

@@ -104,6 +104,12 @@ export interface AlbumSpineText {
   fontFamily?: TitleFont;
 }
 
+/** 内页纸张配色；缺省时跟随封面预设，设置后单独覆盖。 */
+export interface AlbumPaper {
+  background: string;
+  ink: string;
+}
+
 export interface Album {
   id: string;
   /** 影集唯一的正式命名：书名（刊名）。书脊与封面刊名都跟随它。 */
@@ -121,6 +127,8 @@ export interface Album {
   coverTextsSeeded?: boolean;
   /** 书脊上的作者 / 期数 / 出版社等可选版面文字，可增删、可留空 */
   spineTexts?: AlbumSpineText[];
+  /** 内页纸张配色；null 或缺省表示跟随封面预设 */
+  paper?: AlbumPaper | null;
   createdAt: string;
   updatedAt: string;
   lastExportAt: string | null;
