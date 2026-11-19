@@ -59,25 +59,23 @@ describe('双页阅读：纸张、书脊与书口', () => {
     expect(reader).toContain('className="reader-spine"');
     expect(reader).toContain('className="reader-endpaper"');
     expect(rule('.reader-half')).toMatch(/width:\s*50%/);
-    expect(rule('.reader-spine')).toMatch(/width:\s*42px/);
+    expect(rule('.reader-spine')).toMatch(/width:\s*34px/);
   });
 
-  it('书口呈现纸张侧面层叠厚度，而不是零厚度薄片', () => {
-    const edges =
-      css.match(/\.reader-spread::before,\s*\.reader-spread::after\s*\{([^}]*)\}/)?.[1] ?? '';
-    expect(edges).toMatch(/width:\s*7px/);
-    expect(edges).toMatch(/repeating-linear-gradient/);
+  it('书脊只留极轻装订弧度，纸页边缘不再做层叠纸口', () => {
+    expect(css).not.toContain('.reader-spread::before');
+    expect(css).not.toContain('.reader-spread::after');
+    expect(rule('.reader-spine')).toMatch(/rgba\(48, 46, 42, 0\.12\)/);
   });
 
-  it('哑光纸纤维、固定侧光与轻微透墨', () => {
-    expect(rule('.reader-page::before')).toMatch(/repeating-linear-gradient/);
-    expect(rule('.reader-page::before')).toMatch(/linear-gradient\(112deg/);
-    expect(rule('.reader-page::after')).toMatch(/mix-blend-mode:\s*multiply/);
-    expect(rule('.reader-half.right .reader-page::after')).toMatch(/linear-gradient\(90deg/);
+  it('内页是纯白哑光纸，没有纤维、纹理与透墨叠加', () => {
+    expect(rule('.reader-page')).toMatch(/background:\s*#ffffff/);
+    expect(css).not.toContain('.reader-page::before');
+    expect(css).not.toContain('.reader-page::after');
   });
 
-  it('书页有极淡磨损与书脊暗部', () => {
-    expect(rule('.reader-page')).toMatch(/inset 0 0 40px/);
+  it('页面不叠加做旧磨损阴影，只靠书脊侧光分出层次', () => {
+    expect(rule('.reader-page')).not.toContain('inset 0 0 40px');
     const shades = [...css.matchAll(/\.reader-half\.right::after\s*\{([^}]*)\}/g)].map((m) => m[1]);
     expect(shades.some((value) => /linear-gradient\(90deg/.test(value))).toBe(true);
     expect(reader).toContain("spread === 0 ? 'is-cover'");

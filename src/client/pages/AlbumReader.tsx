@@ -64,7 +64,14 @@ function PageSheet({
   ));
 
   return (
-    <div className="reader-page" style={{ background: presetStyle.background, color: presetStyle.ink }}>
+    <div
+      className={`reader-page ${page.kind === 'cover' ? 'reader-page-cover' : ''}`.trim()}
+      style={{
+        // 内页统一纯白哑光纸，风格预设只决定墨色与封面装帧
+        background: page.kind === 'cover' ? presetStyle.background : '#ffffff',
+        color: presetStyle.ink,
+      }}
+    >
       {page.kind === 'cover' ? (
         <AlbumCover
           preset={normalizeCoverPreset(album.coverPreset)}
@@ -438,7 +445,13 @@ export default function AlbumReader() {
           >
             <div
               className={`reader-spread ${spread === 0 ? 'is-cover' : ''}`}
-              style={{ aspectRatio: spreadRatioCss(album.pageRatio) }}
+              style={
+                {
+                  aspectRatio: spreadRatioCss(album.pageRatio),
+                  // 翻页角度驱动页下浅阴影的抬升，由 CSS 直接参与 box-shadow 计算
+                  '--turn-lift': String(turn ? pageCurl(turn.progress) : 0),
+                } as CSSProperties
+              }
             >
               <div className="reader-half left" onClick={() => go(spread - 1)}>
                 {current.left ? renderSheet(current.left) : <div className="reader-endpaper" />}

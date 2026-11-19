@@ -28,8 +28,10 @@ describe('全局约束：写实纸张、短动效、无突兀跳变', () => {
     expect(settleDuration(10)).toBe(BOUNCE_DURATION);
   });
 
-  it('阅读页始终保持纸张质感，翻页时内容与光影一起更新', () => {
-    expect(css).toMatch(/\.reader-page::before \{[^}]*repeating-linear-gradient/s);
+  it('阅读页始终保持纯白哑光纸，翻页时阴影随角度一起更新', () => {
+    const readerCss = css.slice(css.indexOf('/* ---------- 阅读器 ---------- */'));
+    expect(readerCss).not.toContain('repeating-linear-gradient');
+    expect(css).toMatch(/\.reader-page \{[^}]*background:\s*#ffffff/s);
     expect(css).toContain('box-shadow');
     expect(reader).toContain('setSpread(target)');
     expect(reader).toContain('onPointerUp={onPointerUp}');
