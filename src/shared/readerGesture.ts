@@ -6,21 +6,21 @@
  */
 export const TURN_EDGE_RATIO = 0.15;
 
-/** 拖动超过页宽 35% 完成翻页，否则回弹。 */
-export const TURN_COMPLETE_RATIO = 0.35;
+/** 拖动超过页宽 30% 完成翻页，否则回弹。 */
+export const TURN_COMPLETE_RATIO = 0.3;
 
-/** 单击翻页的固定时长：翻起 800ms，含落地前的极轻回弹。 */
-export const TURN_DURATION = 800;
+/** 甩动末速度达到该阈值（px/ms）也直接完成翻页。 */
+export const TURN_VELOCITY_THRESHOLD = 0.4;
 
-/**
- * 前快后慢的缓动，终点略微越过 1 再回落，形成落地回弹。
- * 阅读器内的 800ms 翻页都用同一条曲线。
- */
-export const TURN_EASING = 'cubic-bezier(0.2, 0.72, 0.24, 1.02)';
+/** 单击翻页的固定时长：翻起 500ms，落地即稳定。 */
+export const TURN_DURATION = 500;
 
-/** 未过半的回弹时长与弹性曲线。 */
-export const BOUNCE_DURATION = 300;
-export const BOUNCE_EASING = 'cubic-bezier(0.34, 1.56, 0.64, 1)';
+/** ease-out-quad：前快后慢，像纸张落下后逐渐收住。 */
+export const TURN_EASING = 'cubic-bezier(0.25, 0.46, 0.45, 0.94)';
+
+/** 未过半的回弹时长与轻微弹性曲线。 */
+export const BOUNCE_DURATION = 250;
+export const BOUNCE_EASING = 'cubic-bezier(0.34, 1.4, 0.64, 1)';
 
 /** 卷曲程度：翻页到一半时最大，起落两端归零。 */
 export function pageCurl(progress: number): number {
@@ -138,19 +138,28 @@ export function dragProgress(
   return clamp(Math.pow(boosted, 1.15), 0, 1);
 }
 
-export function shouldCompleteTurn(deltaX: number, width: number, dir: TurnDirection): boolean {
-  return dragDistanceRatio(deltaX, width, dir) >= TURN_COMPLETE_RATIO;
+/** 横向位移过 30% 或甩动末速度够快，都判定为完成翻页。 */
+export function shouldCompleteTurn(
+  deltaX: number,
+  width: number,
+  dir: TurnDirection,
+  velocity = 0,
+): boolean {
+  const distance = dragDistanceRatio(deltaX, width, dir);
+  const speed = Number.isFinite(velocity) ? velocity : 0;
+  const forwardSpeed = dir === 'next' ? -speed : speed;
+  return distance >= TURN_COMPLETE_RATIO || forwardSpeed >= TURN_VELOCITY_THRESHOLD;
 }
 
-/** 未过阈值时的弹性回弹，固定 300ms。 */
+/** 未过阈值时的弹性回弹，固定 250ms。 */
 export function settleDuration(_velocity = 0): number {
   return BOUNCE_DURATION;
 }
 
-/** 过阈值后自动补完，与已用掉的拖动时间一起凑满 800ms。 */
+/** 过阈值后自动补完，与已用掉的拖动时间一起凑满 500ms。 */
 export function completeDuration(elapsed: number): number {
   const used = Number.isFinite(elapsed) ? elapsed : 0;
-  return Math.round(clamp(TURN_DURATION - used, 120, TURN_DURATION));
+  return Math.round(clamp(TURN_DURATION - used, 100, TURN_DURATION));
 }
 
 export function turnAngle(progress: number, dir: TurnDirection): number {

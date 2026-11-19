@@ -5,6 +5,7 @@ import {
   BOUNCE_EASING,
   TURN_COMPLETE_RATIO,
   TURN_EDGE_RATIO,
+  TURN_VELOCITY_THRESHOLD,
   completeDuration,
   dragDistanceRatio,
   dragProgress,
@@ -59,13 +60,22 @@ describe('拖动翻页：阻尼、阈值与回弹', () => {
     expect(dragDistanceRatio(-120, 0, 'next')).toBe(0);
   });
 
-  it('拖动超过页宽 35% 才完成，恰好 35% 也算完成', () => {
-    expect(TURN_COMPLETE_RATIO).toBe(0.35);
-    expect(shouldCompleteTurn(-139, 400, 'next')).toBe(false);
-    expect(shouldCompleteTurn(-140, 400, 'next')).toBe(true);
+  it('拖动超过页宽 30% 即完成，恰好 30% 也算完成', () => {
+    expect(TURN_COMPLETE_RATIO).toBe(0.3);
+    expect(shouldCompleteTurn(-119, 400, 'next')).toBe(false);
+    expect(shouldCompleteTurn(-120, 400, 'next')).toBe(true);
     expect(shouldCompleteTurn(-200, 400, 'next')).toBe(true);
-    expect(shouldCompleteTurn(140, 400, 'prev')).toBe(true);
-    expect(shouldCompleteTurn(140, 400, 'next')).toBe(false);
+    expect(shouldCompleteTurn(120, 400, 'prev')).toBe(true);
+    expect(shouldCompleteTurn(120, 400, 'next')).toBe(false);
+  });
+
+  it('拖拽末速度达到阈值也判定为完成翻页', () => {
+    expect(TURN_VELOCITY_THRESHOLD).toBe(0.4);
+    expect(shouldCompleteTurn(-40, 400, 'next', -0.5)).toBe(true);
+    expect(shouldCompleteTurn(40, 400, 'prev', 0.5)).toBe(true);
+    expect(shouldCompleteTurn(-40, 400, 'next', 0.9)).toBe(false);
+    expect(shouldCompleteTurn(40, 400, 'prev', -0.9)).toBe(false);
+    expect(shouldCompleteTurn(-40, 400, 'next', Number.NaN)).toBe(false);
   });
 
   it('画面进度带阻尼，甩得越快越接近翻到位', () => {
@@ -79,12 +89,12 @@ describe('拖动翻页：阻尼、阈值与回弹', () => {
     expect(dragProgress(-120, 400, 'next', 2)).toBe(dragProgress(-120, 400, 'next'));
   });
 
-  it('未过阈值回弹 300ms，过阈值后与拖动时间凑满 800ms', () => {
-    expect(settleDuration(0)).toBe(300);
-    expect(settleDuration(2)).toBe(300);
-    expect(completeDuration(0)).toBe(800);
-    expect(completeDuration(500)).toBe(300);
-    expect(completeDuration(2000)).toBe(120);
+  it('未过阈值回弹 250ms，过阈值后与拖动时间凑满 500ms', () => {
+    expect(settleDuration(0)).toBe(250);
+    expect(settleDuration(2)).toBe(250);
+    expect(completeDuration(0)).toBe(500);
+    expect(completeDuration(200)).toBe(300);
+    expect(completeDuration(2000)).toBe(100);
     expect(Number.isNaN(completeDuration(Number.NaN))).toBe(false);
   });
 
@@ -109,8 +119,10 @@ describe('翻页手势接到阅读器与纸张音', () => {
   it('阅读器有拖动、回弹、滚轮和点击抑制', () => {
     expect(reader).toContain('onPointerDown={onPointerDown}');
     expect(reader).toContain('setPointerCapture');
-    expect(reader).toContain('shouldCompleteTurn(event.clientX - drag.startX, drag.width, drag.dir)');
-    expect(reader).toContain('const complete = !drag.moved || shouldCompleteTurn');
+    expect(reader).toContain(
+      'shouldCompleteTurn(event.clientX - drag.startX, drag.width, drag.dir, drag.velocity)',
+    );
+    expect(reader).toContain('!drag.moved || shouldCompleteTurn(');
     expect(reader).toContain("if (complete) setSpread(drag.dir === 'next' ? drag.from + 1 : drag.from - 1);");
     expect(reader).toContain("book.addEventListener('wheel', onWheel, { passive: false })");
     expect(reader).toContain('suppressClick.current');
@@ -128,8 +140,8 @@ describe('翻页手势接到阅读器与纸张音', () => {
     expect(reader).toContain('originCurl: ((event.clientY - rect.top) / rect.height - 0.5) * 0.8');
     expect(reader).toContain('dragProgress(event.clientX - drag.startX, drag.width, drag.dir, drag.velocity)');
     expect(reader).toContain('curlStripAngles(turn.progress, turn.dir, TURN_STRIP_COUNT)');
-    expect(BOUNCE_DURATION).toBe(300);
-    expect(BOUNCE_EASING).toContain('1.56');
+    expect(BOUNCE_DURATION).toBe(250);
+    expect(BOUNCE_EASING).toContain('1.4');
   });
 
   it('跟手的书页由拖拽进度切成柔曲面条带，不再叠加整页关键帧', () => {

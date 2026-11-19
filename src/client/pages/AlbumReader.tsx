@@ -318,7 +318,8 @@ export default function AlbumReader() {
       event.currentTarget.releasePointerCapture(event.pointerId);
     }
     // 只是轻点边缘也算单击翻页，不当作未过阈值的回弹
-    const complete = !drag.moved || shouldCompleteTurn(event.clientX - drag.startX, drag.width, drag.dir);
+    const complete =
+      !drag.moved || shouldCompleteTurn(event.clientX - drag.startX, drag.width, drag.dir, drag.velocity);
     settleDrag(complete, drag);
   };
 

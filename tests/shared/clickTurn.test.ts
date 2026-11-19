@@ -18,11 +18,10 @@ function rule(selector: string): string {
   return match?.[1] ?? '';
 }
 
-describe('单击翻页：800ms 前快后慢', () => {
-  it('动画固定 800ms，缓动终点略过 1 形成极轻回弹', () => {
-    expect(TURN_DURATION).toBe(800);
-    expect(TURN_EASING).toMatch(/^cubic-bezier\(/);
-    expect(TURN_EASING).toContain('1.02');
+describe('单击翻页：500ms ease-out-quad', () => {
+  it('动画固定 500ms，采用前快后慢的 ease-out-quad', () => {
+    expect(TURN_DURATION).toBe(500);
+    expect(TURN_EASING).toBe('cubic-bezier(0.25, 0.46, 0.45, 0.94)');
     expect(reader).toContain('const duration = TURN_DURATION;');
     expect(reader).toContain('transform ${turn.settle}ms ${turn.easing}');
   });
