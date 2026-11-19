@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { maxSpreadOf, spreadAt } from '../../src/shared/albumSpread.ts';
+import { maxSpreadOf, spreadAt, spreadDuringTurn } from '../../src/shared/albumSpread.ts';
 import { spreadRatioCss } from '../../src/shared/albumLayout.ts';
 import type { AlbumPage } from '../../src/shared/albumLayout.ts';
 
@@ -89,5 +89,27 @@ describe('双页阅读：纸张、书脊与书口', () => {
 
   it('封面页不显示页码，内页才显示', () => {
     expect(reader).toContain("{page.kind !== 'cover' && <span className=\"reader-page-number\">");
+  });
+});
+
+describe('翻页动画期间的内容锁定', () => {
+  it('向后翻：左页锁定起翻页，右页提前铺好目标页', () => {
+    // 第 1 摊：左 pages[1]、右 pages[2]；翻向第 2 摊（左 pages[3]、右 pages[4]）
+    const during = spreadDuringTurn(pages, 1, 'next');
+    expect(during.left).toBe(pages[1]);
+    expect(during.right).toBe(pages[4]);
+  });
+
+  it('向前翻：右页锁定起翻页，左页提前铺好目标页', () => {
+    // 第 2 摊：左 pages[3]、右 pages[4]；翻回第 1 摊（左 pages[1]、右 pages[2]）
+    const during = spreadDuringTurn(pages, 2, 'prev');
+    expect(during.left).toBe(pages[1]);
+    expect(during.right).toBe(pages[4]);
+  });
+
+  it('从封面翻开时左页仍为空，不会提前出现空白页', () => {
+    const during = spreadDuringTurn(pages, 0, 'next');
+    expect(during.left).toBeNull();
+    expect(during.right).toBe(pages[2]);
   });
 });

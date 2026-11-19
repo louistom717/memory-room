@@ -24,7 +24,7 @@ import {
 import type { TurnDirection } from '../../shared/readerGesture.ts';
 import { playPaperTurn } from '../lib/paperSound.ts';
 import type { Album } from '../../shared/types.ts';
-import { maxSpreadOf, spreadAt } from '../../shared/albumSpread.ts';
+import { maxSpreadOf, spreadAt, spreadDuringTurn } from '../../shared/albumSpread.ts';
 import { formatShortDate } from '../lib/format.ts';
 import '../styles/albums.css';
 
@@ -176,6 +176,8 @@ export default function AlbumReader() {
   const pages = detailQuery.data?.pages ?? [];
   const maxSpread = maxSpreadOf(pages);
   const current = spreadAt(pages, spread);
+  // 翻页过程中底层内容保持起翻摊面，落地后才和翻起的书页同步切换
+  const base = turn ? spreadDuringTurn(pages, turn.from, turn.dir) : current;
   const page = current.right ?? current.left ?? pages[0];
   const turnFrom = turn ? spreadAt(pages, turn.from) : null;
   const turnTarget = turn ? spreadAt(pages, turn.dir === 'next' ? turn.from + 1 : turn.from - 1) : null;
@@ -198,13 +200,16 @@ export default function AlbumReader() {
       if (target < 0 || target > maxSpread) return;
       clearFinishTimer();
       setTurn({ from: spread, dir, progress: 0, settle: 0, easing: TURN_EASING, curlY: 0, mode: 'settle' });
-      setSpread(target);
       playPaperTurn(1);
       requestAnimationFrame(() => {
         requestAnimationFrame(() => {
           const duration = TURN_DURATION;
           setTurn((prev) => (prev ? { ...prev, progress: 1, settle: duration } : prev));
-          finishTimer.current = window.setTimeout(() => setTurn(null), duration + 30);
+          finishTimer.current = window.setTimeout(() => {
+            // 落地稳定后才切换摊面，切换与落页同一帧完成
+            setSpread(target);
+            setTurn(null);
+          }, duration + 30);
         });
       });
     },
@@ -250,7 +255,6 @@ export default function AlbumReader() {
       moved: false,
     };
     setTurn({ from: spread, dir, progress: 0, settle: 0, easing: TURN_EASING, curlY: 0, mode: 'drag' });
-    setSpread(target);
   };
 
   const onPointerMove = (event: PointerEvent<HTMLDivElement>) => {
@@ -286,8 +290,8 @@ export default function AlbumReader() {
       setTurn((prev) => (prev ? { ...prev, progress: complete ? 1 : 0 } : prev));
       clearFinishTimer();
       finishTimer.current = window.setTimeout(() => {
+        if (complete) setSpread(drag.dir === 'next' ? drag.from + 1 : drag.from - 1);
         setTurn(null);
-        if (!complete) setSpread(drag.from);
       }, duration + 30);
     });
     if (complete) playPaperTurn(1);
@@ -454,10 +458,10 @@ export default function AlbumReader() {
               }
             >
               <div className="reader-half left" onClick={() => go(spread - 1)}>
-                {current.left && renderSheet(current.left)}
+                {base.left && renderSheet(base.left)}
               </div>
               <div className="reader-half right" onClick={() => go(spread + 1)}>
-                {renderSheet(current.right)}
+                {renderSheet(base.right)}
               </div>
               <span className="reader-spine" aria-hidden="true" />
               {turn && (turnFront || turnBack) ? (
@@ -479,6 +483,7 @@ export default function AlbumReader() {
                   }
                   onTransitionEnd={(event) => {
                     if (event.target === event.currentTarget && turn.mode === 'settle' && turn.progress === 1) {
+                      setSpread(turn.dir === 'next' ? turn.from + 1 : turn.from - 1);
                       setTurn(null);
                     }
                   }}

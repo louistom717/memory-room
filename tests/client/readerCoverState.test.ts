@@ -22,7 +22,7 @@ describe('封面态：只渲染右侧单页', () => {
     expect(spreadAt([page(1, 'cover'), page(2)], 0)).toEqual({ left: null, right: page(1, 'cover') });
     expect(reader).not.toContain('reader-endpaper');
     expect(css).not.toContain('.reader-endpaper');
-    expect(reader).toContain('{current.left && renderSheet(current.left)}');
+    expect(reader).toContain('{base.left && renderSheet(base.left)}');
   });
 
   it('封面态隐藏左半与书脊，翻开后恢复左右双页', () => {
@@ -35,7 +35,7 @@ describe('封面态：只渲染右侧单页', () => {
 
   it('返回封面时左页随落地一起收起，不额外做淡出动画', () => {
     // 左页是否渲染只取决于当前摊面的 left，不用透明度过渡制造跳变
-    expect(reader).toContain('{current.left && renderSheet(current.left)}');
+    expect(reader).toContain('{base.left && renderSheet(base.left)}');
     expect(block('.reader-spread.is-cover .reader-half.left')).not.toContain('transition');
   });
 });
