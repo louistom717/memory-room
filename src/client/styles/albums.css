@@ -1820,11 +1820,13 @@
   inset: 0;
   overflow: hidden;
   backface-visibility: hidden;
+  /* 正反两面各自独立合成，透墨不会和底层左页串色 */
+  isolation: isolate;
 }
 
 .reader-turn-face.front {
   z-index: 2;
-  box-shadow: -16px 22px 52px -22px rgba(0, 0, 0, 0.5);
+  box-shadow: -16px 22px 52px -22px rgba(30, 30, 28, 0.4);
 }
 
 .reader-turn-face.back {
@@ -1832,14 +1834,14 @@
   transform: rotateY(180deg);
 }
 
-/* 背面同步显示目标页内容，并叠一层轻微透墨 */
+/* 背面镜像显示目标页，并叠一层 10%–15% 的透墨灰度 */
 .reader-turn-face.back::after {
   content: '';
   position: absolute;
   inset: 0;
   pointer-events: none;
   mix-blend-mode: multiply;
-  background: linear-gradient(90deg, rgba(70, 66, 60, 0.1), transparent 24%);
+  background: rgba(64, 60, 54, 0.12);
 }
 
 /* 纸页从自由边向书脊连续卷曲，翻到中段时卷曲最大；纵向拖动带轻微卷曲 */
