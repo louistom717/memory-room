@@ -1728,14 +1728,13 @@
 }
 
 
-/* 封面单页摊开时，左半是封二的内衬纸 */
-.reader-endpaper {
-  position: absolute;
-  inset: 0;
-  background:
-    radial-gradient(circle at 30% 30%, rgba(255, 255, 255, 0.35), transparent 55%),
-    linear-gradient(115deg, #ded5c6, #c9bfae 60%, #d8cec0);
-  box-shadow: inset -14px 0 26px -18px rgba(60, 45, 30, 0.5);
+/* 封面态只摊开右侧单页：左半不占位、不画内衬，书脊也隐去 */
+.reader-spread.is-cover .reader-half.left {
+  visibility: hidden;
+}
+
+.reader-spread.is-cover .reader-spine {
+  opacity: 0;
 }
 
 /* 书脊：只有极轻微的装订弧度与纸页层叠，不做深色凹槽 */

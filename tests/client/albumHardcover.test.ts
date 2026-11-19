@@ -9,7 +9,7 @@ const readerCss = css.slice(css.indexOf('/* ---------- 阅读器 ---------- */')
 
 function block(selector: string): string {
   const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const match = css.match(new RegExp(`${escaped}(?![\\w-])\\s*\\{([^}]*)\\}`));
+  const match = css.match(new RegExp(`(?:^|\\n)\\s*${escaped}\\s*\\{([^}]*)\\}`));
   expect(match, `缺少样式 ${selector}`).not.toBeNull();
   return match?.[1] ?? '';
 }

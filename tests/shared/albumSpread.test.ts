@@ -9,7 +9,7 @@ const css = readFileSync(new URL('../../src/client/styles/albums.css', import.me
 
 function rule(selector: string): string {
   const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const match = css.match(new RegExp(`${escaped}\\s*\\{([^}]*)\\}`));
+  const match = css.match(new RegExp(`(?:^|\\n)\\s*${escaped}\\s*\\{([^}]*)\\}`));
   expect(match, `缺少样式 ${selector}`).not.toBeNull();
   return match?.[1] ?? '';
 }
@@ -57,7 +57,7 @@ describe('双页阅读：纸张、书脊与书口', () => {
     expect(reader).toContain('className="reader-half left"');
     expect(reader).toContain('className="reader-half right"');
     expect(reader).toContain('className="reader-spine"');
-    expect(reader).toContain('className="reader-endpaper"');
+    expect(reader).not.toContain('reader-endpaper');
     expect(rule('.reader-half')).toMatch(/width:\s*50%/);
     expect(rule('.reader-spine')).toMatch(/width:\s*34px/);
   });

@@ -454,7 +454,7 @@ export default function AlbumReader() {
               }
             >
               <div className="reader-half left" onClick={() => go(spread - 1)}>
-                {current.left ? renderSheet(current.left) : <div className="reader-endpaper" />}
+                {current.left && renderSheet(current.left)}
               </div>
               <div className="reader-half right" onClick={() => go(spread + 1)}>
                 {renderSheet(current.right)}
