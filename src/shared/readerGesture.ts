@@ -86,6 +86,17 @@ function round(value: number): number {
 export type ReaderHitZone = 'turn-prev' | 'turn-next' | 'body';
 export type TurnDirection = 'next' | 'prev';
 
+/** 单击翻页区：页面左右各 1/4 宽度，中间正文区不响应单击。 */
+export const CLICK_TURN_RATIO = 0.25;
+
+/** 单击命中：右侧 1/4 向后翻，左侧 1/4 向前翻。 */
+export function readerClickZone(xRatio: number): TurnDirection | null {
+  if (!Number.isFinite(xRatio)) return null;
+  if (xRatio < CLICK_TURN_RATIO) return 'prev';
+  if (xRatio > 1 - CLICK_TURN_RATIO) return 'next';
+  return null;
+}
+
 export function readerHitZone(xRatio: number): ReaderHitZone {
   if (!Number.isFinite(xRatio)) return 'body';
   if (xRatio < TURN_EDGE_RATIO) return 'turn-prev';

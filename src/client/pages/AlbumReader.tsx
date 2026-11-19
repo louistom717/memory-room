@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError } from '../api.ts';
@@ -18,6 +18,7 @@ import {
   dragProgress,
   dragVerticalCurl,
   pageCurl,
+  readerClickZone,
   readerHitZone,
   settleDuration,
   shouldCompleteTurn,
@@ -331,6 +332,18 @@ export default function AlbumReader() {
     settleDrag(false, drag);
   };
 
+  /** 单击：页面右 1/4 向后翻、左 1/4 向前翻，中间正文区不翻页。 */
+  const onBookClick = (event: MouseEvent<HTMLDivElement>) => {
+    if (turn) return;
+    const rect = event.currentTarget.getBoundingClientRect();
+    if (rect.width <= 0) return;
+    const dir = readerClickZone((event.clientX - rect.left) / rect.width);
+    if (!dir) return;
+    const target = dir === 'next' ? spread + 1 : spread - 1;
+    if (target < 0 || target > maxSpread) return;
+    animateTurn(dir);
+  };
+
   useEffect(() => {
     setSpread(0);
     setTurn(null);
@@ -516,6 +529,7 @@ export default function AlbumReader() {
             onPointerMove={onPointerMove}
             onPointerUp={onPointerUp}
             onPointerCancel={onPointerCancel}
+            onClick={onBookClick}
             onClickCapture={(event) => {
               if (!suppressClick.current) return;
               event.preventDefault();
@@ -533,10 +547,10 @@ export default function AlbumReader() {
                 } as CSSProperties
               }
             >
-              <div className="reader-half left" onClick={() => go(spread - 1)}>
+              <div className="reader-half left">
                 {base.left && renderSheet(base.left)}
               </div>
-              <div className="reader-half right" onClick={() => go(spread + 1)}>
+              <div className="reader-half right">
                 {renderSheet(base.right)}
               </div>
               <span className="reader-spine" aria-hidden="true" />

@@ -27,11 +27,12 @@ describe('单击翻页：800ms 前快后慢', () => {
     expect(reader).toContain('transform ${turn.settle}ms ${turn.easing}');
   });
 
-  it('左页单击向前翻、右页单击向后翻', () => {
-    expect(reader).toContain('className="reader-half left" onClick={() => go(spread - 1)}');
-    expect(reader).toContain('className="reader-half right" onClick={() => go(spread + 1)}');
-    expect(reader).toContain('onClick={() => go(spread - 1)}');
-    expect(reader).toContain('onClick={() => go(spread + 1)}');
+  it('左 1/4 单击向前翻、右 1/4 单击向后翻，中间不翻页', () => {
+    expect(reader).toContain('onClick={onBookClick}');
+    expect(reader).toContain('readerClickZone((event.clientX - rect.left) / rect.width)');
+    expect(reader).toContain("const target = dir === 'next' ? spread + 1 : spread - 1;");
+    expect(reader).not.toContain('className="reader-half left" onClick');
+    expect(reader).not.toContain('className="reader-half right" onClick');
   });
 
   it('照片按钮阻止冒泡，点开照片不会顺带翻页', () => {
