@@ -2,13 +2,32 @@
   "files": [
     {
       "file": "public/geo/china-cities.json",
-      "title": "China ADM2 administrative boundaries (full geoBoundaries CHN ADM2 geometry)",
-      "source": "geoBoundaries gbOpen, CHN ADM2, build 2023-12-12 (boundaries represented 2017), boundaryID CHN-ADM2-17275852",
+      "title": "China city boundaries (geoBoundaries CHN ADM2, same source as province boundaries)",
+      "source": "geoBoundaries gbOpen, CHN ADM2, build 2023-12-12 (boundaries represented 2017)",
       "url": "https://github.com/wmgeolab/geoBoundaries/blob/9469f09/releaseData/gbOpen/CHN/ADM2/geoBoundaries-CHN-ADM2.geojson",
       "downloadUrl": "https://www.geoboundaries.org/api/current/gbOpen/CHN/ADM2/",
       "license": "Open Data Commons Public Domain Dedication and License (PDDL) v1.0",
       "licenseUrl": "https://opendatacommons.org/licenses/pddl/1-0/",
-      "modifications": "由 scripts/build-china-cities.mjs 生成。以 public/cities/cities.json 为城市清单，逐城匹配 geoBoundaries CHN ADM2 要素：优先沿用旧 china-cities.json 已核对的要素（按包围盒对应），否则用 nameEn 与 shapeName 的无声调拼音做精确/前缀匹配，再以点落在要素内或省内最近质心兜底，直辖市、特别行政区、三沙与台湾城市保持原有圆圈/省级轮廓处理。坐标保留 6 位小数，去除连续重复点与退化环，只保留 164 个城市编码用到的 164 个边界要素。geoBoundaries 全量产品本身平均每要素约 66 个顶点（API 元数据），因此本子集共 9,488 个坐标、167 个环，未做任何简化或抽稀（文件 0.22 MB）。"
+      "modifications": "由 scripts/build-china-cities.mjs 生成。以 public/cities/cities.json 为城市清单，逐城匹配同一份 geoBoundaries CHN ADM2 单元（Pinned commit 9469f09）：优先沿用旧文件已核对的要素（按包围盒对应），否则用 nameEn 与 shapeName 的无声调拼音做精确/前缀匹配，再以点落在要素内或省内最近质心兜底。直辖市、特别行政区、三沙与台湾城市保持原有圆圈/省级轮廓处理。坐标保留 6 位小数，去除连续重复点与退化环；每个要素新增 province / provinceAdcode，与 china-provinces.json 来自同一批 ADM2 单元。未做任何简化或抽稀。"
+    },
+    {
+      "file": "public/geo/china-provinces.json",
+      "title": "China province boundaries generated as the union of the same ADM2 units",
+      "source": "geoBoundaries gbOpen, CHN ADM2, build 2023-12-12 (boundaries represented 2017)",
+      "url": "https://github.com/wmgeolab/geoBoundaries/blob/9469f09/releaseData/gbOpen/CHN/ADM2/geoBoundaries-CHN-ADM2.geojson",
+      "downloadUrl": "https://www.geoboundaries.org/api/current/gbOpen/CHN/ADM2/",
+      "license": "Open Data Commons Public Domain Dedication and License (PDDL) v1.0",
+      "licenseUrl": "https://opendatacommons.org/licenses/pddl/1-0/",
+      "modifications": "由 scripts/build-china-cities.mjs 用 polygon-clipping 把同一省份的全部 ADM2 单元合并生成；不单独简化省界，省界与市界共享完全相同的顶点，城市多边形并集与省界重合。省份名称、adcode、centroid 取自 DataV GeoAtlas，仅用于命名与归属判断，几何全部来自 ADM2。澳门在 ADM2 中是没有 shapeName 的单元，按范围识别后并入澳门特别行政区；台湾省由 20 个 ADM2 单元合并；南海诸岛不在 ADM2 覆盖范围内，另见 china-south-sea.json。坐标保留 6 位小数。"
+    },
+    {
+      "file": "public/geo/china-south-sea.json",
+      "title": "South China Sea islands inset (decoration only, not used for province or city boundaries)",
+      "source": "DataV GeoAtlas 100000_JD feature, extracted from the former public/geo/china-provinces.json",
+      "url": "https://geo.datav.aliyun.com/areas_v3/bound/100000_full.json",
+      "license": "DataV GeoAtlas 地理数据（阿里云），仅用于地图角落的南海诸岛示意，不参与省界/市界几何",
+      "licenseUrl": "https://datav.aliyun.com/portal/school/atlas/area_selector",
+      "modifications": "由 scripts/build-china-cities.mjs 从 scripts/data/china-provinces-datav.json 中抽取 100000_JD 要素，只保留经纬度并四舍五入到 6 位小数。该文件仅用于右下角南海诸岛小图的岛礁示意；省界、市界、雾层与点亮填色全部使用 ADM2 同源数据。"
     }
   ]
 }

@@ -335,9 +335,18 @@ describe('P9 离线资源', () => {
     const china = JSON.parse(await readFile(path.join(base, 'public/geo/china-provinces.json'), 'utf8'));
     expect(china.type).toBe('FeatureCollection');
     expect(china.features.length).toBeGreaterThanOrEqual(34);
-    expect(china.features.some((f: { properties?: { adcode?: unknown } }) => f.properties?.adcode === '100000_JD')).toBe(
-      true,
-    );
+    // 省界只包含真正的省级单位，南海诸岛小图拆到独立文件，避免混进省市边界几何。
+    expect(
+      china.features.every(
+        (f: { properties?: { name?: unknown; adcode?: unknown } }) =>
+          typeof f.properties?.name === 'string' && f.properties?.adcode !== '100000_JD',
+      ),
+    ).toBe(true);
+
+    const southSea = JSON.parse(await readFile(path.join(base, 'public/geo/china-south-sea.json'), 'utf8'));
+    expect(southSea.type).toBe('Feature');
+    expect(southSea.properties.adcode).toBe('100000_JD');
+    expect(southSea.geometry.coordinates.length).toBeGreaterThan(0);
 
     const cities = JSON.parse(await readFile(path.join(base, 'public/cities/cities.json'), 'utf8'));
     expect(Array.isArray(cities)).toBe(true);

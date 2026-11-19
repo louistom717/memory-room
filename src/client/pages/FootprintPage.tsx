@@ -22,7 +22,10 @@ import '../styles/footprint.css';
 interface GeoAssets {
   countries: FeatureCollection<Geometry>;
   land: Feature<Geometry>;
+  /** 省级轮廓：由同一批 ADM2 市界单元按省合并而来，与城市边界共用顶点 */
   china: FeatureCollection<Geometry>;
+  /** 南海诸岛小图：只做角落示意，不参与省界/市界绘制 */
+  southSea: Feature<Geometry> | null;
 }
 
 interface HitTarget {
@@ -126,21 +129,24 @@ export default function FootprintPage() {
     let alive = true;
     (async () => {
       try {
-        const [worldRes, chinaRes, cityRes] = await Promise.all([
+        const [worldRes, chinaRes, cityRes, southSeaRes] = await Promise.all([
           fetch('/geo/world-110m.json'),
           fetch('/geo/china-provinces.json'),
           fetch('/cities/cities.json'),
+          fetch('/geo/china-south-sea.json').catch(() => null),
         ]);
         if (!worldRes.ok || !chinaRes.ok || !cityRes.ok) throw new Error('地图数据加载失败');
         const topology = (await worldRes.json()) as Topology;
         const china = (await chinaRes.json()) as FeatureCollection<Geometry>;
         const rawCities = (await cityRes.json()) as unknown;
         const list = Array.isArray(rawCities) ? rawCities.filter(isCityRecord) : [];
+        const southSea = southSeaRes?.ok ? ((await southSeaRes.json()) as Feature<Geometry>) : null;
         if (!alive) return;
         setAssets({
           countries: feature(topology, topology.objects.countries as GeometryCollection) as unknown as FeatureCollection<Geometry>,
           land: feature(topology, topology.objects.land as GeometryCollection) as unknown as Feature<Geometry>,
           china,
+          southSea,
         });
         setCities(list);
         // 城市边界只用于点亮填充；缺失或损坏时地图照常显示圆圈与地区名
@@ -441,13 +447,18 @@ export default function FootprintPage() {
       ctx.beginPath();
       ctx.rect(insetX, insetY, insetWidth, insetHeight);
       ctx.clip();
-      ctx.beginPath();
-      geoPath(insetProjection, ctx)(currentAssets.china);
-      ctx.fillStyle = '#dcd9d0';
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(84, 82, 74, 0.42)';
-      ctx.lineWidth = 0.7;
-      ctx.stroke();
+      // 主图与南海诸岛共用同一投影：先画省界，再叠上 ADM2 覆盖不到的岛礁示意
+      const drawInset = (object: Feature<Geometry> | FeatureCollection<Geometry>) => {
+        ctx.beginPath();
+        geoPath(insetProjection, ctx)(object);
+        ctx.fillStyle = '#dcd9d0';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(84, 82, 74, 0.42)';
+        ctx.lineWidth = 0.7;
+        ctx.stroke();
+      };
+      drawInset(currentAssets.china);
+      if (currentAssets.southSea) drawInset(currentAssets.southSea);
       ctx.restore();
       ctx.font = '10px "Noto Sans SC", sans-serif';
       ctx.fillStyle = 'rgba(74, 72, 64, 0.75)';

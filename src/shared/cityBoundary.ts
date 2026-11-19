@@ -3,6 +3,9 @@ import type { Feature, FeatureCollection, Geometry } from 'geojson';
 export interface CityBoundaryProperties {
   codes: string[];
   names?: string[];
+  /** 该边界所属省份名；省界即由同一批 ADM2 单元按此字段合并而成 */
+  province?: string;
+  provinceAdcode?: string;
 }
 
 export type CityBoundaryFeature = Feature<Geometry, CityBoundaryProperties>;

@@ -1,5 +1,6 @@
 # 数据目录与构建产物
 data/
+!scripts/data/
 data-*/
 dist/
 node_modules/

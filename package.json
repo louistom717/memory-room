@@ -48,6 +48,7 @@
     "@types/topojson-client": "^3.1.5",
     "@types/yauzl": "^2.10.3",
     "@vitejs/plugin-react": "^4.3.4",
+    "polygon-clipping": "^0.15.7",
     "tsx": "^4.19.2",
     "typescript": "^5.7.2",
     "vite": "^6.0.5",

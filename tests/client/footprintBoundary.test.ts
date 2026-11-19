@@ -52,4 +52,9 @@ describe('点亮城市绘制行政边界', () => {
     expect(source).toMatch(/boundariesRef\.current = boundaries/);
     expect(source).toMatch(/\}, \[draw, locations, cities, assets, boundaries\]\)/);
   });
+
+  it('南海诸岛小图使用独立文件，不把岛礁混进省界数据', () => {
+    expect(source).toMatch(/fetch\('\/geo\/china-south-sea\.json'\)/);
+    expect(source).toMatch(/if \(currentAssets\.southSea\) drawInset\(currentAssets\.southSea\)/);
+  });
 });
