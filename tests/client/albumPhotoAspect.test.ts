@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { PAGE_RATIOS, buildAlbumPages, pageRatioCss, spreadRatioCss } from '../../src/shared/albumLayout.ts';
+import { PAGE_RATIOS, buildAlbumPages, pageRatioCss } from '../../src/shared/albumLayout.ts';
 import type { AlbumPageRatio, Photo } from '../../src/shared/types.ts';
 
 const css = readFileSync(new URL('../../src/client/styles/albums.css', import.meta.url), 'utf8');
@@ -72,11 +72,8 @@ describe('照片保持导入比例：各种版式都不裁不拉', () => {
     expect(boxes[2]).toEqual(boxes[0]);
   });
 
-  it('双页摊平只改变页面容器的比例，不改变内页照片', () => {
-    expect(spreadRatioCss('portrait')).toBe('420 / 297');
-    expect(spreadRatioCss('square')).toBe('2 / 1');
-    expect(spreadRatioCss('landscape')).toBe('594 / 210');
-    expect(reader).toContain('aspectRatio: spreadRatioCss(album.pageRatio)');
+  it('单页阅读器按页面比例铺页，不改变内页照片', () => {
+    expect(reader).toContain('aspectRatio: pageRatioCss(album.pageRatio)');
     // 阅读页不给照片写固定宽高，照片块由共享排版按原比例算好后直接落位
     expect(reader).toContain('left: `${block.x * 100}%`');
     expect(reader).toContain('width: `${block.w * 100}%`');

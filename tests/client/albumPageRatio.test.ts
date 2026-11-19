@@ -4,7 +4,6 @@ import {
   PAGE_RATIOS,
   normalizePageRatio,
   pageRatioCss,
-  spreadRatioCss,
 } from '../../src/shared/albumLayout.ts';
 import { cleanupDir, startServer, tempDir, type TestServer } from '../server/helpers.ts';
 
@@ -33,14 +32,12 @@ describe('页面比例：三种画幅', () => {
     expect(editor).toContain('PAGE_RATIOS[ratio].label');
     expect(editor).toContain("className={`layout-canvas ratio-${pageRatio} template-${activeTemplate}`}");
     expect(editor).toContain('aspectRatio: pageRatioCss(pageRatio)');
-    expect(reader).toContain('aspectRatio: spreadRatioCss(album.pageRatio)');
+    expect(reader).toContain('aspectRatio: pageRatioCss(album.pageRatio)');
     expect(reader).toContain('className={`page reader-shell style-${album.stylePreset} ratio-${normalizePageRatio(album.pageRatio)}`}');
     expect(css).toContain('.layout-canvas.ratio-landscape');
-    // 双页摊平是单页的两倍宽，页面形状仍由页面比例决定
-    expect(css).toMatch(/\.reader-half \{[^}]*width: 50%/s);
-    expect(spreadRatioCss('portrait')).toBe('420 / 297');
-    expect(spreadRatioCss('square')).toBe('2 / 1');
-    expect(spreadRatioCss('landscape')).toBe('594 / 210');
+    // 普通阅读是单页，页面形状直接由页面比例决定
+    expect(css).toMatch(/\.reader-page \{[^}]*aspect-ratio: 210 \/ 297/s);
+    expect(css).not.toContain('.reader-half');
   });
 });
 

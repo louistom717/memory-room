@@ -1392,9 +1392,7 @@
 .reader-shell {
   min-height: 100vh;
   padding-top: var(--topbar-h);
-  background:
-    radial-gradient(circle at 50% 22%, rgba(255, 255, 255, 0.7), transparent 58%),
-    linear-gradient(180deg, #f5f5f3, #e8e8e5 74%, #e0e0dc);
+  background: #e8e2d7;
 }
 
 .reader-bar {
@@ -1456,235 +1454,53 @@
   gap: 14px;
 }
 
-.reader-book {
-  position: relative;
-  display: inline-block;
-  perspective: 2600px;
-  perspective-origin: 50% 42%;
-}
-
-/* 左右双页摊平：纯白哑光纸，书脊只留极轻的装订弧度与层叠感 */
-.reader-spread {
-  position: relative;
-  display: flex;
-  width: min(1040px, calc(100vw - 140px));
-  border-radius: 3px 4px 4px 3px;
-  background: #ffffff;
-  /* 页下柔和浅阴影，随翻页角度实时抬起 */
-  box-shadow:
-    0 calc(24px + var(--turn-lift, 0) * 20px) calc(56px - var(--turn-lift, 0) * 16px) -38px
-      rgba(30, 30, 28, 0.5),
-    0 calc(6px + var(--turn-lift, 0) * 8px) calc(18px - var(--turn-lift, 0) * 6px) -12px
-      rgba(30, 30, 28, 0.22);
-  transform-style: preserve-3d;
-}
-
-.reader-half {
-  position: relative;
-  width: 50%;
-  overflow: hidden;
-}
-
-.reader-half.left {
-  border-radius: 3px 0 0 4px;
-}
-
-.reader-half.right {
-  border-radius: 0 4px 4px 0;
-}
-
-.reader-half.left::after,
-.reader-half.right::after {
-  content: '';
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  width: 18px;
-  z-index: 3;
-  pointer-events: none;
-}
-
-.reader-half.left::after {
-  right: 0;
-  background: linear-gradient(90deg, transparent, rgba(40, 38, 34, 0.07));
-}
-
-.reader-half.right::after {
-  left: 0;
-  background: linear-gradient(90deg, rgba(40, 38, 34, 0.07), transparent);
-}
-
-
-/* 封面态只摊开右侧单页：左半不占位、不画内衬，书脊也隐去；
-   容器本身透明，避免左半留下一块空白纸面与多余投影 */
-.reader-spread.is-cover {
-  background: transparent;
-  box-shadow: none;
-}
-
-.reader-spread.is-cover .reader-half.left {
-  visibility: hidden;
-}
-
-.reader-spread.is-cover .reader-half.right {
-  border-radius: 4px;
-  box-shadow:
-    0 24px 56px -38px rgba(30, 30, 28, 0.5),
-    0 6px 18px -12px rgba(30, 30, 28, 0.22);
-}
-
-.reader-spread.is-cover .reader-spine {
-  opacity: 0;
-}
-
-/* 书脊：只有极轻微的装订弧度与纸页层叠，不做深色凹槽 */
-.reader-spine {
-  position: absolute;
-  left: 50%;
-  top: 0;
-  bottom: 0;
-  width: 34px;
-  transform: translateX(-50%);
-  z-index: 4;
-  pointer-events: none;
-  background: linear-gradient(
-    90deg,
-    transparent,
-    rgba(60, 58, 54, 0.05) 26%,
-    rgba(48, 46, 42, 0.12) 50%,
-    rgba(60, 58, 54, 0.05) 74%,
-    transparent
-  );
-}
-
-.reader-spine::after {
-  content: '';
-  position: absolute;
-  top: 3%;
-  bottom: 3%;
-  left: 50%;
-  width: 1px;
-  transform: translateX(-50%);
-  background: linear-gradient(180deg, transparent, rgba(255, 255, 255, 0.9) 24%, rgba(120, 118, 112, 0.16) 78%, transparent);
-}
-
-/* 页面：纯白哑光、干净平整，不带任何纹理、颗粒或做旧 */
+/* 单页阅读：纯白哑光纸，页面比例由影集数据决定 */
 .reader-page {
   position: relative;
-  width: 100%;
-  height: 100%;
+  height: min(76vh, 840px);
+  aspect-ratio: 210 / 297;
   overflow: hidden;
   background: #ffffff;
+  box-shadow:
+    0 18px 46px -34px rgba(30, 30, 28, 0.55),
+    0 4px 14px -10px rgba(30, 30, 28, 0.25);
   /* 文字字号按页面宽度百分比（cqw）跟随页面缩放 */
   container-type: size;
 }
 
+/* 朴素翻页：淡入 + 轻微水平位移，不做 3D 翻转 */
+.reader-page.next {
+  animation: page-in-next 420ms var(--ease) both;
+}
+
+.reader-page.prev {
+  animation: page-in-prev 420ms var(--ease) both;
+}
+
+@keyframes page-in-next {
+  from {
+    opacity: 0;
+    transform: translateX(18px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes page-in-prev {
+  from {
+    opacity: 0;
+    transform: translateX(-18px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
 .reader-page-blank {
   background: #ffffff;
-}
-
-
-/* 翻页纸页只覆盖半页，绕书脊翻走；横向切成多条柔曲面条带拼出卷曲 */
-.reader-turn {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  width: 50%;
-  z-index: 6;
-  transform-style: preserve-3d;
-  pointer-events: none;
-  will-change: transform;
-}
-
-.reader-turn.next {
-  left: 50%;
-}
-
-.reader-turn.prev {
-  left: 0;
-}
-
-.reader-turn-surface,
-.reader-turn-strip {
-  position: absolute;
-  top: 0;
-  height: 100%;
-  transform-style: preserve-3d;
-}
-
-.reader-turn-surface {
-  inset: 0;
-}
-
-/* 每条带绕自己的书脊侧边缘旋转，首条贴在书脊上，后续条带接在自由边一侧 */
-.reader-turn-strip {
-  will-change: transform;
-}
-
-.reader-turn.next .reader-turn-strip {
-  transform-origin: left center;
-}
-
-.reader-turn.prev .reader-turn-strip {
-  transform-origin: right center;
-}
-
-/* 条带里的正反面各自裁剪整页内容，注意不能裁剪掉下一段条带 */
-.reader-turn-face {
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-  backface-visibility: hidden;
-  /* 正反两面各自独立合成，透墨不会和底层左页串色 */
-  isolation: isolate;
-}
-
-.reader-turn-face.front {
-  z-index: 2;
-}
-
-.reader-turn-face.back {
-  z-index: 1;
-  transform: rotateY(180deg);
-}
-
-/* 背面镜像显示目标页，并叠一层 10%–15% 的透墨灰度 */
-.reader-turn-face.back::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  mix-blend-mode: multiply;
-  background: rgba(64, 60, 54, 0.12);
-}
-
-/* 每段条带显示整页的横向切片：页宽是条带的若干倍，靠负偏移对齐 */
-.reader-turn-page {
-  position: absolute;
-  top: 0;
-  height: 100%;
-}
-
-.reader-turn .reader-page {
-  width: 100%;
-  height: 100%;
-  box-shadow: none;
-  border-radius: 0;
-}
-
-/* 卷曲明暗：靠近自由边的条带转得更多，也更暗，拼出连续的柔和弧面 */
-.reader-turn-shade {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background: #000000;
-  opacity: 0;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .reader-turn-strip {
-    transition-duration: 1ms !important;
-  }
 }
 
 .reader-photo {
