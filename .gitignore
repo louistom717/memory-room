@@ -6,3 +6,7 @@ node_modules/
 *.log
 .DS_Store
 .screenshots/acceptance/
+
+# 本地辅助目录
+.trae/
+.trae-html-share-packages/
