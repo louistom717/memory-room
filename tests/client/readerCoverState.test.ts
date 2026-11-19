@@ -26,9 +26,14 @@ describe('封面态：只渲染右侧单页', () => {
   });
 
   it('封面态隐藏左半与书脊，翻开后恢复左右双页', () => {
-    expect(reader).toContain("spread === 0 ? 'is-cover'");
+    // 以当前摊面是否真的有左页为准：翻回封面时从起翻帧起就收起左半
+    expect(reader).toContain("base.left === null ? 'is-cover'");
+    expect(block('.reader-spread.is-cover')).toMatch(/background:\s*transparent/);
+    expect(block('.reader-spread.is-cover')).toMatch(/box-shadow:\s*none/);
     expect(block('.reader-spread.is-cover .reader-half.left')).toMatch(/visibility:\s*hidden/);
     expect(block('.reader-spread.is-cover .reader-spine')).toMatch(/opacity:\s*0/);
+    // 阴影只落在右侧封面页上，不会在空白左半投出第二本书的影子
+    expect(block('.reader-spread.is-cover .reader-half.right')).toContain('box-shadow');
     // 内页摊平仍然是左右各一半
     expect(block('.reader-half')).toMatch(/width:\s*50%/);
   });

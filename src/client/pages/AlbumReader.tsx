@@ -539,7 +539,7 @@ export default function AlbumReader() {
             }}
           >
             <div
-              className={`reader-spread ${spread === 0 ? 'is-cover' : ''}`}
+              className={`reader-spread ${base.left === null ? 'is-cover' : ''}`}
               style={
                 {
                   aspectRatio: spreadRatioCss(album.pageRatio),

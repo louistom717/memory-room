@@ -78,7 +78,7 @@ describe('双页阅读：纸张、书脊与书口', () => {
     expect(rule('.reader-page')).not.toContain('inset 0 0 40px');
     const shades = [...css.matchAll(/\.reader-half\.right::after\s*\{([^}]*)\}/g)].map((m) => m[1]);
     expect(shades.some((value) => /linear-gradient\(90deg/.test(value))).toBe(true);
-    expect(reader).toContain("spread === 0 ? 'is-cover'");
+    expect(reader).toContain("base.left === null ? 'is-cover'");
   });
 
   it('翻动纸页带正反两面，背面显示目标页内容', () => {

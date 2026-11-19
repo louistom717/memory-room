@@ -1728,9 +1728,22 @@
 }
 
 
-/* 封面态只摊开右侧单页：左半不占位、不画内衬，书脊也隐去 */
+/* 封面态只摊开右侧单页：左半不占位、不画内衬，书脊也隐去；
+   容器本身透明，避免左半留下一块空白纸面与多余投影 */
+.reader-spread.is-cover {
+  background: transparent;
+  box-shadow: none;
+}
+
 .reader-spread.is-cover .reader-half.left {
   visibility: hidden;
+}
+
+.reader-spread.is-cover .reader-half.right {
+  border-radius: 4px;
+  box-shadow:
+    0 24px 56px -38px rgba(30, 30, 28, 0.5),
+    0 6px 18px -12px rgba(30, 30, 28, 0.22);
 }
 
 .reader-spread.is-cover .reader-spine {
