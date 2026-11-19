@@ -47,7 +47,7 @@ describe('内页模板：单页切换', () => {
 
   it('往模板页加照片或文字后自动按模板重排', () => {
     for (const anchor of ['const addPhotoToPage =', 'const addTextToPage =']) {
-      const fn = sliceBetween(editor, anchor, anchor.startsWith('const addPhotoToPage') ? 'const addTextToPage' : 'const updateSpineText');
+      const fn = sliceBetween(editor, anchor, anchor.startsWith('const addPhotoToPage') ? 'const addTextToPage' : 'const addTextOnlyPage');
       expect(fn).toContain('const next = { ...page, elements: [...page.elements, element] };');
       expect(fn).toContain("return template === 'free' ? next : applyPageTemplate(next, template);");
     }
