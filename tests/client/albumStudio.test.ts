@@ -162,13 +162,13 @@ describe('影集：书名与版面文字', () => {
     expect(editor).toContain('TEXT_FONT_SIZE_MAX');
   });
 
-  it('封面步骤可以增删书脊上的作者 / 期数 / 出版社文字', () => {
-    const block = sliceBetween(editor, '<span>书脊文字</span>', 'step === 5 &&');
-    expect(block).toContain('书名固定跟随影集标题');
-    expect(block).toContain('spineTexts.map');
-    expect(block).toContain('addSpineText');
-    expect(block).toContain('removeSpineText');
-    expect(block).toContain('SPINE_SLOT_LABELS');
+  it('封面步骤不再提供书脊文字编辑，书脊字段只做数据保留', () => {
+    expect(editor).not.toContain('<span>书脊文字</span>');
+    expect(editor).not.toContain('spineTexts.map');
+    expect(editor).not.toContain('addSpineText');
+    expect(editor).not.toContain('SPINE_SLOT_LABELS');
+    // 旧影集的书脊字段仍读入并原样回写，不因回退丢数据
+    expect(editor).toContain('setSpineTexts(normalizeSpineTexts(album.spineTexts));');
   });
 
   it('保存影集时带上书脊文字', () => {

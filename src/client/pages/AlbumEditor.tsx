@@ -42,7 +42,6 @@ import type {
   AlbumTypography,
   CoverPreset,
   Photo,
-  SpineTextSlot,
 } from '../../shared/types.ts';
 import '../styles/albums.css';
 
@@ -50,19 +49,6 @@ const STEPS = ['选照片', '排顺序', '选风格', '配封面', '排版', '�
 
 const DEFAULT_TYPO: AlbumTypography = DEFAULT_ALBUM_TYPOGRAPHY;
 
-const SPINE_SLOT_LABELS: Record<SpineTextSlot, string> = {
-  author: '作者',
-  issue: '期数',
-  publisher: '出版社',
-  custom: '自定义',
-};
-
-const SPINE_PLACEHOLDERS: Record<SpineTextSlot, string> = {
-  author: '作者名，可留空',
-  issue: '期数 / 年份，可留空',
-  publisher: '出版社，可留空',
-  custom: '自定义书脊文字',
-};
 
 const TEXT_COLORS = ['#22201d', '#8c5a3c', '#b03a2e', '#3f6b5f', '#3d4f8c', '#7a3d6b'];
 
@@ -349,21 +335,6 @@ export default function AlbumEditor() {
         : prev,
     );
     setSelectedElementId(element.id);
-  };
-
-  const updateSpineText = (spineId: string, patch: Partial<AlbumSpineText>) => {
-    setSpineTexts((prev) => prev.map((entry) => (entry.id === spineId ? { ...entry, ...patch } : entry)));
-  };
-
-  const addSpineText = () => {
-    setSpineTexts((prev) => {
-      if (prev.length >= 8) return prev;
-      return [...prev, { id: newElementId('spine'), slot: 'custom', text: '' }];
-    });
-  };
-
-  const removeSpineText = (spineId: string) => {
-    setSpineTexts((prev) => prev.filter((entry) => entry.id !== spineId));
   };
 
   const addTextOnlyPage = () => {
@@ -731,32 +702,6 @@ export default function AlbumEditor() {
                 <p className="muted small">
                   封面文字全部是独立文本框，可在第 5 步修改内容、字体字号与位置，也可以增删。
                 </p>
-              </div>
-              <div className="field" style={{ marginTop: 22 }}>
-                <span>书脊文字</span>
-                <p className="muted small">
-                  书名固定跟随影集标题；作者、期数、出版社都是可选版面文字，可留空、可增删。
-                </p>
-                <div className="spine-text-list">
-                  {spineTexts.map((entry) => (
-                    <div className="spine-text-row" key={entry.id}>
-                      <span className="spine-text-slot">{SPINE_SLOT_LABELS[entry.slot]}</span>
-                      <input
-                        className="input"
-                        value={entry.text}
-                        maxLength={60}
-                        placeholder={SPINE_PLACEHOLDERS[entry.slot]}
-                        onChange={(event) => updateSpineText(entry.id, { text: event.target.value })}
-                      />
-                      <button className="btn text small" onClick={() => removeSpineText(entry.id)}>
-                        删除
-                      </button>
-                    </div>
-                  ))}
-                  <button className="btn ghost small" onClick={addSpineText}>
-                    ＋ 书脊文字
-                  </button>
-                </div>
               </div>
             </section>
           )}

@@ -564,30 +564,6 @@
   accent-color: var(--accent);
 }
 
-/* 书脊上的可选版面文字：作者 / 期数 / 出版社，可留空、可增删 */
-.spine-text-list {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin-top: 10px;
-}
-
-.spine-text-row {
-  display: grid;
-  grid-template-columns: 52px minmax(0, 1fr) auto;
-  gap: 8px;
-  align-items: center;
-}
-
-.spine-text-slot {
-  font-size: 13px;
-  color: var(--ink-soft);
-}
-
-.spine-text-row .input {
-  width: 100%;
-}
-
 .layout-empty {
   position: absolute;
   inset: 0;
