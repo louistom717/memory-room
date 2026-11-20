@@ -19,7 +19,9 @@ import {
   TEXT_FONT_SIZE_MAX,
   TEXT_FONT_SIZE_MIN,
   TEXT_BOX_DEFAULT_HEIGHT,
+  applyBoldToRange,
   applyFontToRange,
+  boldAt,
   clampPosition,
   clampTextBoxHeight,
   defaultLayoutFor,
@@ -153,7 +155,7 @@ export default function AlbumEditor() {
   } | null>(null);
   const dragIndex = useRef<number | null>(null);
   const pageDragIndex = useRef<number | null>(null);
-  /** 「文字内容」框最后一次选区；改字体时用它判断是否只改选中段。 */
+  /** 「文字内容」框最后一次选区；改字体或加粗时用它判断是否只改选中段。 */
   const textSelectionRef = useRef<{ id: string; start: number; end: number } | null>(null);
   /** 输入框本身：点击字体控件后选区仍在输入框里，直接读实时 selectionStart/End。 */
   const textAreaRef = useRef<HTMLTextAreaElement | null>(null);
@@ -306,24 +308,68 @@ export default function AlbumEditor() {
     );
   };
 
-  /** 改字体：有选区时只覆盖选中段，无选区时整块生效并清掉旧分段。 */
+  /**
+   * 取当前有效选区：优先读输入框的实时 selectionStart/End（点击字体按钮后浏览器仍保留选区），
+   * 读不到再回退到最近一次 onSelect / 画布选区的记录。这样不依赖事件触发顺序。
+   */
+  const readTextSelection = (elementId: string, text: string) => {
+    const area = textAreaRef.current;
+    if (area && textAreaElementIdRef.current === elementId && area.value.length === text.length) {
+      const start = area.selectionStart;
+      const end = area.selectionEnd;
+      if (end > start && end <= text.length) return { start, end };
+    }
+    const stored = textSelectionRef.current;
+    if (stored && stored.id === elementId && stored.end > stored.start && stored.end <= text.length) {
+      return { start: stored.start, end: stored.end };
+    }
+    return null;
+  };
+
+  /** 记录输入框选区；折叠时清掉旧选区，确保之后无选区就整块生效。 */
+  const recordTextSelection = (elementId: string, area: HTMLTextAreaElement) => {
+    if (area.selectionEnd > area.selectionStart) {
+      textSelectionRef.current = { id: elementId, start: area.selectionStart, end: area.selectionEnd };
+    } else if (textSelectionRef.current?.id === elementId) {
+      textSelectionRef.current = null;
+    }
+  };
+
+  /** 改字体：有选区时只覆盖选中段，无选区时整块生效并清掉字体覆盖（保留加粗覆盖）。 */
   const applyFontFamily = (elementId: string, fontFamily: string) => {
     const element = currentPage?.elements.find((item) => item.id === elementId);
-    const text = element?.text ?? '';
-    const selection = textSelectionRef.current;
-    if (
-      element?.kind === 'text'
-      && selection
-      && selection.id === elementId
-      && selection.end > selection.start
-      && selection.end <= text.length
-    ) {
+    if (!element) return;
+    const text = element.text ?? '';
+    const selection = element?.kind === 'text' ? readTextSelection(elementId, text) : null;
+    if (selection) {
       updateElement(elementId, {
         fontRuns: applyFontToRange(text, element.fontRuns, selection.start, selection.end, fontFamily),
       });
       return;
     }
-    updateElement(elementId, { fontFamily, fontRuns: undefined });
+    const boldRuns = (element.fontRuns ?? [])
+      .filter((run) => run.bold !== undefined)
+      .map((run) => ({ start: run.start, end: run.end, bold: run.bold }));
+    updateElement(elementId, { fontFamily, fontRuns: boldRuns.length > 0 ? boldRuns : undefined });
+  };
+
+  /** 加粗：有选区时只切换选中段，无选区时切换整块；两种路径都写入分段覆盖。 */
+  const toggleBold = (elementId: string) => {
+    const element = currentPage?.elements.find((item) => item.id === elementId);
+    if (!element) return;
+    const text = element.text ?? '';
+    const selection = element?.kind === 'text' ? readTextSelection(elementId, text) : null;
+    if (selection) {
+      const next = !boldAt(text, element.fontRuns, selection.start, element.bold === true);
+      updateElement(elementId, {
+        fontRuns: applyBoldToRange(text, element.fontRuns, selection.start, selection.end, next),
+      });
+      return;
+    }
+    const fontRuns = (element.fontRuns ?? [])
+      .filter((run) => run.fontFamily)
+      .map((run) => ({ start: run.start, end: run.end, fontFamily: run.fontFamily }));
+    updateElement(elementId, { bold: !element.bold, fontRuns: fontRuns.length > 0 ? fontRuns : undefined });
   };
 
   /** 照片元素按原图比例收框，元素边界就是画面边界；文字元素用自身框。 */
@@ -1180,20 +1226,10 @@ export default function AlbumEditor() {
                                 }}
                                 style={{ height: textBoxHeight }}
                                 value={selectedElement.text ?? ''}
-                                onSelect={(event) => {
-                                  textSelectionRef.current = {
-                                    id: selectedElement.id,
-                                    start: event.currentTarget.selectionStart,
-                                    end: event.currentTarget.selectionEnd,
-                                  };
-                                }}
-                                onBlur={(event) => {
-                                  textSelectionRef.current = {
-                                    id: selectedElement.id,
-                                    start: event.currentTarget.selectionStart,
-                                    end: event.currentTarget.selectionEnd,
-                                  };
-                                }}
+                                onSelect={(event) => recordTextSelection(selectedElement.id, event.currentTarget)}
+                                onKeyUp={(event) => recordTextSelection(selectedElement.id, event.currentTarget)}
+                                onMouseUp={(event) => recordTextSelection(selectedElement.id, event.currentTarget)}
+                                onBlur={(event) => recordTextSelection(selectedElement.id, event.currentTarget)}
                                 onChange={(event) => {
                                   const next = event.target.value;
                                   updateElement(selectedElement.id, {
@@ -1240,12 +1276,14 @@ export default function AlbumEditor() {
                               <div className="chips">
                                 <button
                                   className={`chip ${(selectedElement.fontFamily ?? typo.titleFont) === 'serif' ? 'active' : ''}`}
+                                  onMouseDown={(event) => event.preventDefault()}
                                   onClick={() => applyFontFamily(selectedElement.id, 'serif')}
                                 >
                                   衬线
                                 </button>
                                 <button
                                   className={`chip ${(selectedElement.fontFamily ?? typo.titleFont) === 'sans' ? 'active' : ''}`}
+                                  onMouseDown={(event) => event.preventDefault()}
                                   onClick={() => applyFontFamily(selectedElement.id, 'sans')}
                                 >
                                   无衬线
@@ -1254,9 +1292,8 @@ export default function AlbumEditor() {
                                   className={`chip chip-bold ${selectedElement.bold ? 'active' : ''}`}
                                   aria-pressed={selectedElement.bold === true}
                                   aria-label="文字加粗"
-                                  onClick={() =>
-                                    updateElement(selectedElement.id, { bold: !selectedElement.bold })
-                                  }
+                                  onMouseDown={(event) => event.preventDefault()}
+                                  onClick={() => toggleBold(selectedElement.id)}
                                 >
                                   加粗
                                 </button>

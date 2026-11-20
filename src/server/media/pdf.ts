@@ -90,40 +90,49 @@ export interface TextRunPlacement {
 interface StyledChar {
   ch: string;
   font: PDFFont;
+  bold: boolean;
 }
 
 interface StyledPiece {
   text: string;
   font: PDFFont;
+  bold: boolean;
 }
 
-/** 按分段字体逐字展开，换行时每一项都带着自己的字体。 */
-function styledChars(text: string, runs: AlbumFontRun[] | undefined, baseFont: PDFFont, fontFor: (family: string) => PDFFont): StyledChar[] {
+/** 按分段字体逐字展开，换行时每一项都带着自己的字体与字重。 */
+function styledChars(
+  text: string,
+  runs: AlbumFontRun[] | undefined,
+  baseFont: PDFFont,
+  fontFor: (family: string) => PDFFont,
+  baseBold = false,
+): StyledChar[] {
   const chars: StyledChar[] = [];
   for (const segment of textSegments(text, runs)) {
     const font = segment.fontFamily ? fontFor(segment.fontFamily) : baseFont;
-    for (const ch of Array.from(segment.text)) chars.push({ ch, font });
+    const bold = segment.bold ?? baseBold;
+    for (const ch of Array.from(segment.text)) chars.push({ ch, font, bold });
   }
   return chars;
 }
 
-/** 按分段字体做逐字换行，相邻同字体字符合并成一段，便于一次绘制。 */
+/** 按分段字体做逐字换行，相邻同字体同字重的字符合并成一段，便于一次绘制。 */
 function wrapStyledChars(chars: StyledChar[], size: number, maxWidth: number): StyledPiece[][] {
   const lines: StyledPiece[][] = [];
   const headForbidden = /^[，。、；：？！）》」』】…—,.;:?!)\]}]$/;
   let line: StyledPiece[] = [];
   let width = 0;
-  const push = (ch: string, font: PDFFont) => {
+  const push = (ch: string, font: PDFFont, bold: boolean) => {
     const last = line[line.length - 1];
-    if (last && last.font === font) last.text += ch;
-    else line.push({ text: ch, font });
+    if (last && last.font === font && last.bold === bold) last.text += ch;
+    else line.push({ text: ch, font, bold });
   };
   const flush = () => {
     if (line.length > 0) lines.push(line);
     line = [];
     width = 0;
   };
-  for (const { ch, font } of chars) {
+  for (const { ch, font, bold } of chars) {
     if (ch === '\n') {
       flush();
       continue;
@@ -132,7 +141,7 @@ function wrapStyledChars(chars: StyledChar[], size: number, maxWidth: number): S
     const charWidth = font.widthOfTextAtSize(ch, size);
     if (width + charWidth > maxWidth && line.length > 0) {
       if (headForbidden.test(ch)) {
-        push(ch, font);
+        push(ch, font, bold);
         width += charWidth;
         continue;
       }
@@ -140,7 +149,7 @@ function wrapStyledChars(chars: StyledChar[], size: number, maxWidth: number): S
       line = [];
       width = 0;
     }
-    push(ch, font);
+    push(ch, font, bold);
     width += charWidth;
   }
   flush();
@@ -292,7 +301,7 @@ export async function renderAlbumPdf(input: RenderInput): Promise<Uint8Array> {
   for (const page of pages) {
     for (const block of page.textBlocks ?? []) {
       if (block.fontFamily) usedFamilies.add(block.fontFamily);
-      for (const run of block.fontRuns ?? []) usedFamilies.add(run.fontFamily);
+      for (const run of block.fontRuns ?? []) if (run.fontFamily) usedFamilies.add(run.fontFamily);
     }
   }
   for (const family of usedFamilies) {
@@ -405,17 +414,17 @@ export async function renderAlbumPdf(input: RenderInput): Promise<Uint8Array> {
       // 与阅读页一样以文本框下边缘为界，框外的文字不画出来。
       const boxBottom = H - (tb.y + tb.h) * H;
 
-      const drawInk = (content: string, x: number, y: number, drawFont: PDFFont) => {
+      const drawInk = (content: string, x: number, y: number, drawFont: PDFFont, bold: boolean) => {
         page.drawText(content, { x, y, size, font: drawFont, color: ink });
         // 加粗：PDF 只有常规字重时用轻微重描模拟，保证导出后能看出加粗。
-        if (tb.bold) {
+        if (bold) {
           page.drawText(content, { x: x + size * 0.035, y, size, font: drawFont, color: ink });
         }
       };
 
       if (tb.fontRuns && tb.fontRuns.length > 0) {
-        // 块内多段字体：逐字带着自己的字体换行/成列，位置算法与单字体路径一致。
-        const chars = styledChars(tb.text, tb.fontRuns, font, fontFor);
+        // 块内多段字体/字重：逐字带着自己的字体换行/成列，位置算法与单字体路径一致。
+        const chars = styledChars(tb.text, tb.fontRuns, font, fontFor, tb.bold === true);
         if (verticalText) {
           const step = size * 1.15;
           const columnStep = size * 1.35;
@@ -425,7 +434,7 @@ export async function renderAlbumPdf(input: RenderInput): Promise<Uint8Array> {
           for (let i = 0; i < flat.length; i += 1) {
             const column = Math.floor(i / rowsPerColumn);
             if (column >= columnCount) break;
-            const { ch, font: charFont } = flat[i];
+            const { ch, font: charFont, bold: charBold } = flat[i];
             if (!ch.trim()) continue;
             const row = i % rowsPerColumn;
             const rows = Math.min(rowsPerColumn, flat.length - column * rowsPerColumn);
@@ -437,6 +446,7 @@ export async function renderAlbumPdf(input: RenderInput): Promise<Uint8Array> {
                 : boxLeft + column * columnStep + size * 0.08,
               columnTop - (row + 1) * step + size * 0.15,
               charFont,
+              charBold,
             );
           }
         } else {
@@ -451,7 +461,7 @@ export async function renderAlbumPdf(input: RenderInput): Promise<Uint8Array> {
             const lineWidth = line.reduce((sum, piece) => sum + piece.font.widthOfTextAtSize(piece.text, size), 0);
             let x = rightToLeft ? boxRight - lineWidth : boxLeft;
             for (const piece of line) {
-              drawInk(piece.text, x, y, piece.font);
+              drawInk(piece.text, x, y, piece.font, piece.bold);
               x += piece.font.widthOfTextAtSize(piece.text, size);
             }
             y -= lineGap;
@@ -472,7 +482,7 @@ export async function renderAlbumPdf(input: RenderInput): Promise<Uint8Array> {
           boxBottom,
           lineWidth: (line) => font.widthOfTextAtSize(line, size),
         });
-        for (const run of runs) drawInk(run.text, run.x, run.y, font);
+        for (const run of runs) drawInk(run.text, run.x, run.y, font, tb.bold === true);
       }
     }
 

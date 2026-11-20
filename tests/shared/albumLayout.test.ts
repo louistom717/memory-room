@@ -4,7 +4,9 @@ import {
   TEXT_BOX_DEFAULT_HEIGHT,
   TEXT_BOX_MAX_HEIGHT,
   TEXT_BOX_MIN_HEIGHT,
+  applyBoldToRange,
   applyFontToRange,
+  boldAt,
   buildAlbumPages,
   clampPosition,
   clampTextBoxHeight,
@@ -434,6 +436,47 @@ describe('块内分段字体', () => {
       { start: 0, end: 1, fontFamily: 'kaiti' },
       { start: 1, end: 3, fontFamily: 'songti' },
       { start: 3, end: 4, fontFamily: 'kaiti' },
+    ]);
+  });
+
+  it('在选区上加粗只改选中段，并保留段内已有字体', () => {
+    const text = '春夏秋冬';
+    const runs = applyFontToRange(text, undefined, 0, 4, 'kaiti');
+    const bolded = applyBoldToRange(text, runs, 1, 3, true);
+    expect(bolded).toEqual([
+      { start: 0, end: 1, fontFamily: 'kaiti' },
+      { start: 1, end: 3, fontFamily: 'kaiti', bold: true },
+      { start: 3, end: 4, fontFamily: 'kaiti' },
+    ]);
+    // 再取消加粗：仍只影响这一段，字体保持
+    expect(applyBoldToRange(text, bolded, 1, 3, false)).toEqual([
+      { start: 0, end: 1, fontFamily: 'kaiti' },
+      { start: 1, end: 3, fontFamily: 'kaiti', bold: false },
+      { start: 3, end: 4, fontFamily: 'kaiti' },
+    ]);
+  });
+
+  it('boldAt 按分段覆盖取字重，未覆盖时跟随块级加粗', () => {
+    const runs = [{ start: 1, end: 3, bold: true }];
+    expect(boldAt('春夏秋冬', runs, 0, false)).toBe(false);
+    expect(boldAt('春夏秋冬', runs, 1, false)).toBe(true);
+    expect(boldAt('春夏秋冬', runs, 3, true)).toBe(true);
+    expect(boldAt('春夏秋冬', undefined, 2, true)).toBe(true);
+  });
+
+  it('normalizeFontRuns 接受只带加粗的分段，并允许字体与加粗同时存在', () => {
+    expect(
+      normalizeFontRuns(
+        [
+          { start: 0, end: 2, bold: true },
+          { start: 2, end: 4, fontFamily: 'kaiti', bold: false },
+          { start: 4, end: 4, bold: true },
+        ],
+        4,
+      ),
+    ).toEqual([
+      { start: 0, end: 2, bold: true },
+      { start: 2, end: 4, fontFamily: 'kaiti', bold: false },
     ]);
   });
 

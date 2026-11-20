@@ -162,7 +162,7 @@ describe('影集：书名与版面文字', () => {
   it('文字元素可以改字号与字体', () => {
     // 改字体走 applyFontFamily：有选区只改选中段，无选区才整块生效
     expect(editor).toContain('const applyFontFamily = (elementId: string, fontFamily: string) => {');
-    expect(editor).toContain('updateElement(elementId, { fontFamily, fontRuns: undefined })');
+    expect(editor).toContain('fontRuns: boldRuns.length > 0 ? boldRuns : undefined');
     expect(editor).toContain('applyFontToRange(text, element.fontRuns, selection.start, selection.end, fontFamily)');
     expect(editor).toContain('updateElement(selectedElement.id, { fontSize: Number(event.target.value) })');
     expect(editor).toContain('TEXT_FONT_SIZE_MIN');

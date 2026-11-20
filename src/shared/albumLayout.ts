@@ -84,7 +84,8 @@ export function normalizeTextFontFamily(value: unknown): string | undefined {
 }
 
 /**
- * 归一化块内分段字体：裁掉越界区间、丢弃非法字体、按起点排序并消除重叠。
+ * 归一化块内分段样式：裁掉越界区间、丢弃没有任何有效属性的段、按起点排序并消除重叠。
+ * 每段可以只带字体、只带加粗，或两者都有；都没有时视为无效段。
  * 没有任何有效区间时返回 undefined，旧数据（无 fontRuns）保持原样。
  */
 export function normalizeFontRuns(input: unknown, textLength: number): AlbumFontRun[] | undefined {
@@ -94,11 +95,12 @@ export function normalizeFontRuns(input: unknown, textLength: number): AlbumFont
     if (!entry || typeof entry !== 'object') continue;
     const item = entry as Record<string, unknown>;
     const fontFamily = normalizeTextFontFamily(item.fontFamily);
-    if (!fontFamily) continue;
+    const bold = typeof item.bold === 'boolean' ? item.bold : undefined;
+    if (!fontFamily && bold === undefined) continue;
     const start = Math.max(0, Math.min(textLength, Math.floor(Number(item.start))));
     const end = Math.max(0, Math.min(textLength, Math.floor(Number(item.end))));
     if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) continue;
-    runs.push({ start, end, fontFamily });
+    runs.push({ start, end, ...(fontFamily ? { fontFamily } : {}), ...(bold === undefined ? {} : { bold }) });
   }
   if (runs.length === 0) return undefined;
   runs.sort((a, b) => a.start - b.start || a.end - b.end);
@@ -107,13 +109,47 @@ export function normalizeFontRuns(input: unknown, textLength: number): AlbumFont
   for (const run of runs) {
     const start = Math.max(run.start, cursor);
     if (run.end <= start) continue;
-    merged.push({ start, end: run.end, fontFamily: run.fontFamily });
+    merged.push({ ...run, start });
     cursor = run.end;
   }
   return merged.length > 0 ? merged : undefined;
 }
 
-/** 把 [start, end) 区间设为指定字体，保留区间外的既有分段。 */
+/** 把分段切成互不重叠的小段，并对 [from, to) 叠加属性；未覆盖的属性沿用原段。 */
+function paintRunRange(
+  runs: AlbumFontRun[] | undefined,
+  textLength: number,
+  from: number,
+  to: number,
+  patch: { fontFamily?: string; bold?: boolean },
+): AlbumFontRun[] {
+  const cuts = new Set<number>([0, textLength, from, to]);
+  for (const run of runs ?? []) {
+    cuts.add(Math.max(0, Math.min(textLength, run.start)));
+    cuts.add(Math.max(0, Math.min(textLength, run.end)));
+  }
+  const points = [...cuts].sort((a, b) => a - b);
+  const next: AlbumFontRun[] = [];
+  for (let i = 0; i < points.length - 1; i += 1) {
+    const start = points[i];
+    const end = points[i + 1];
+    if (end <= start) continue;
+    const covering = (runs ?? []).find((run) => run.start <= start && run.end >= end);
+    const attrs: { fontFamily?: string; bold?: boolean } = {
+      ...(covering?.fontFamily ? { fontFamily: covering.fontFamily } : {}),
+      ...(covering?.bold === undefined ? {} : { bold: covering.bold }),
+    };
+    if (start >= from && end <= to) {
+      if (patch.fontFamily !== undefined) attrs.fontFamily = patch.fontFamily;
+      if (patch.bold !== undefined) attrs.bold = patch.bold;
+    }
+    if (!attrs.fontFamily && attrs.bold === undefined) continue;
+    next.push({ start, end, ...attrs });
+  }
+  return next;
+}
+
+/** 把 [start, end) 区间设为指定字体，保留区间外的既有分段与其他段属性。 */
 export function applyFontToRange(
   text: string,
   runs: AlbumFontRun[] | undefined,
@@ -125,20 +161,28 @@ export function applyFontToRange(
   const from = Math.max(0, Math.min(text.length, Math.floor(start)));
   const to = Math.max(0, Math.min(text.length, Math.floor(end)));
   if (!family || to <= from) return normalizeFontRuns(runs, text.length);
-  const next: AlbumFontRun[] = [];
-  for (const run of runs ?? []) {
-    const runStart = Math.max(0, run.start);
-    const runEnd = Math.min(text.length, run.end);
-    if (runEnd <= runStart) continue;
-    if (runEnd <= from || runStart >= to) {
-      next.push({ start: runStart, end: runEnd, fontFamily: run.fontFamily });
-      continue;
-    }
-    if (runStart < from) next.push({ start: runStart, end: from, fontFamily: run.fontFamily });
-    if (runEnd > to) next.push({ start: to, end: runEnd, fontFamily: run.fontFamily });
-  }
-  next.push({ start: from, end: to, fontFamily: family });
-  return normalizeFontRuns(next, text.length);
+  return normalizeFontRuns(paintRunRange(runs, text.length, from, to, { fontFamily: family }), text.length);
+}
+
+/** 把 [start, end) 区间设为指定字重，保留区间外的既有分段与其他段属性。 */
+export function applyBoldToRange(
+  text: string,
+  runs: AlbumFontRun[] | undefined,
+  start: number,
+  end: number,
+  bold: boolean,
+): AlbumFontRun[] | undefined {
+  const from = Math.max(0, Math.min(text.length, Math.floor(start)));
+  const to = Math.max(0, Math.min(text.length, Math.floor(end)));
+  if (to <= from) return normalizeFontRuns(runs, text.length);
+  return normalizeFontRuns(paintRunRange(runs, text.length, from, to, { bold }), text.length);
+}
+
+/** 某个字符位置的实际字重：分段覆盖优先，否则跟随块级 bold。 */
+export function boldAt(text: string, runs: AlbumFontRun[] | undefined, index: number, blockBold = false): boolean {
+  const at = Math.max(0, Math.min(text.length - 1, Math.floor(index)));
+  const segment = textSegments(text, runs).find((item) => at >= item.start && at < item.end);
+  return segment?.bold ?? blockBold;
 }
 
 /**
@@ -168,7 +212,7 @@ export function retargetFontRuns(
   for (const run of runs) {
     if (run.end <= prefix) next.push({ ...run });
     else if (run.start >= oldLength - suffix) {
-      next.push({ start: run.start + delta, end: run.end + delta, fontFamily: run.fontFamily });
+      next.push({ ...run, start: run.start + delta, end: run.end + delta });
     }
   }
   return normalizeFontRuns(next, newLength);
@@ -180,6 +224,8 @@ export interface TextSegment {
   end: number;
   text: string;
   fontFamily?: string;
+  /** 该段的字重覆盖；undefined 表示跟随块级 bold */
+  bold?: boolean;
 }
 
 export function textSegments(text: string, runs?: AlbumFontRun[] | null): TextSegment[] {
@@ -191,7 +237,13 @@ export function textSegments(text: string, runs?: AlbumFontRun[] | null): TextSe
     const end = Math.min(text.length, run.end);
     if (end <= start) continue;
     if (start > cursor) segments.push({ start: cursor, end: start, text: text.slice(cursor, start) });
-    segments.push({ start, end, text: text.slice(start, end), fontFamily: run.fontFamily });
+    segments.push({
+      start,
+      end,
+      text: text.slice(start, end),
+      ...(run.fontFamily ? { fontFamily: run.fontFamily } : {}),
+      ...(run.bold === undefined ? {} : { bold: run.bold }),
+    });
     cursor = end;
   }
   if (cursor < text.length) {

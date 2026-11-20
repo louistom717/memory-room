@@ -138,7 +138,10 @@ describe('块内分段字体', () => {
   it('文字内容框记录选区，改字体只作用于选中段，无选区整块生效', () => {
     expect(editor).toContain('textSelectionRef.current = {');
     expect(editor).toContain('applyFontToRange(text, element.fontRuns, selection.start, selection.end, fontFamily)');
-    expect(editor).toContain('fontFamily, fontRuns: undefined');
+    // 点击字体按钮前先读输入框的实时选区，避免 onSelect 未及时写入或用旧选区
+    expect(editor).toContain('area.selectionStart');
+    expect(editor).toContain('area.selectionEnd');
+    expect(editor).toContain('fontRuns: boldRuns.length > 0 ? boldRuns : undefined');
     expect(editor).toContain('retargetFontRuns(');
     expect(editor).toContain('<RichText');
   });
@@ -165,17 +168,24 @@ describe('块内分段字体', () => {
 });
 
 describe('字体：加粗开关', () => {
-  it('字体组提供加粗开关，再点一次取消', () => {
+  it('字体组提供加粗开关，再点一次取消；有选区时只改选中段', () => {
     expect(editor).toContain('aria-pressed={selectedElement.bold === true}');
-    expect(editor).toContain('bold: !selectedElement.bold');
+    expect(editor).toContain('onClick={() => toggleBold(selectedElement.id)}');
+    expect(editor).toContain('applyBoldToRange(text, element.fontRuns, selection.start, selection.end, next)');
+    expect(editor).toContain('boldAt(text, element.fontRuns, selection.start, element.bold === true)');
     expect(editor).toContain('文字加粗');
+  });
+
+  it('点字体/加粗控件时不让输入框失焦，保住实时选区', () => {
+    expect(editor).toContain('onMouseDown={(event) => event.preventDefault()}');
   });
 
   it('加粗在编辑器、阅读页、书架封面与 PDF 都参与渲染', () => {
     expect(editor).toContain('fontWeight: element.bold ? 700 : undefined');
     expect(reader).toContain('fontWeight: block.bold ? 700 : undefined');
     expect(cover).toContain('fontWeight: block.bold ? 700 : undefined');
-    // PDF 无真粗体时用轻微重描模拟
-    expect(pdf).toContain('if (tb.bold)');
+    // PDF 每段都携带字重，无真粗体时用轻微重描模拟
+    expect(pdf).toContain('const bold = segment.bold ?? baseBold');
+    expect(pdf).toContain('if (bold)');
   });
 });

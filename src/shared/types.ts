@@ -100,7 +100,10 @@ export interface AlbumLayoutElement {
 export interface AlbumFontRun {
   start: number;
   end: number;
-  fontFamily: string;
+  /** 该段字体；缺省表示跟随块级字体 */
+  fontFamily?: string;
+  /** 该段字重覆盖；缺省表示跟随块级 bold */
+  bold?: boolean;
 }
 
 /** 内页模板：整页大图 / 上图下文 / 双图并列 / 纯文字页，或自由排版。 */
