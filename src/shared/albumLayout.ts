@@ -1,5 +1,6 @@
 import type {
   Album,
+  AlbumFontRun,
   AlbumLayoutElement,
   AlbumLayoutPage,
   AlbumPageRatio,
@@ -41,6 +42,8 @@ export interface AlbumTextBlock {
   fontFamily?: string;
   /** 整块文字加粗 */
   bold?: boolean;
+  /** 块内分段字体覆盖 */
+  fontRuns?: AlbumFontRun[];
 }
 
 const COLOR_PATTERN = /^#[0-9a-f]{6}$/i;
@@ -66,6 +69,142 @@ export function normalizeTextFontSize(value: unknown): number | undefined {
 
 export function normalizeTextFontFamily(value: unknown): string | undefined {
   return normalizeFontFamily(value);
+}
+
+/**
+ * 归一化块内分段字体：裁掉越界区间、丢弃非法字体、按起点排序并消除重叠。
+ * 没有任何有效区间时返回 undefined，旧数据（无 fontRuns）保持原样。
+ */
+export function normalizeFontRuns(input: unknown, textLength: number): AlbumFontRun[] | undefined {
+  if (!Array.isArray(input)) return undefined;
+  const runs: AlbumFontRun[] = [];
+  for (const entry of input) {
+    if (!entry || typeof entry !== 'object') continue;
+    const item = entry as Record<string, unknown>;
+    const fontFamily = normalizeTextFontFamily(item.fontFamily);
+    if (!fontFamily) continue;
+    const start = Math.max(0, Math.min(textLength, Math.floor(Number(item.start))));
+    const end = Math.max(0, Math.min(textLength, Math.floor(Number(item.end))));
+    if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) continue;
+    runs.push({ start, end, fontFamily });
+  }
+  if (runs.length === 0) return undefined;
+  runs.sort((a, b) => a.start - b.start || a.end - b.end);
+  const merged: AlbumFontRun[] = [];
+  let cursor = 0;
+  for (const run of runs) {
+    const start = Math.max(run.start, cursor);
+    if (run.end <= start) continue;
+    merged.push({ start, end: run.end, fontFamily: run.fontFamily });
+    cursor = run.end;
+  }
+  return merged.length > 0 ? merged : undefined;
+}
+
+/** 把 [start, end) 区间设为指定字体，保留区间外的既有分段。 */
+export function applyFontToRange(
+  text: string,
+  runs: AlbumFontRun[] | undefined,
+  start: number,
+  end: number,
+  fontFamily: string,
+): AlbumFontRun[] | undefined {
+  const family = normalizeTextFontFamily(fontFamily);
+  const from = Math.max(0, Math.min(text.length, Math.floor(start)));
+  const to = Math.max(0, Math.min(text.length, Math.floor(end)));
+  if (!family || to <= from) return normalizeFontRuns(runs, text.length);
+  const next: AlbumFontRun[] = [];
+  for (const run of runs ?? []) {
+    const runStart = Math.max(0, run.start);
+    const runEnd = Math.min(text.length, run.end);
+    if (runEnd <= runStart) continue;
+    if (runEnd <= from || runStart >= to) {
+      next.push({ start: runStart, end: runEnd, fontFamily: run.fontFamily });
+      continue;
+    }
+    if (runStart < from) next.push({ start: runStart, end: from, fontFamily: run.fontFamily });
+    if (runEnd > to) next.push({ start: to, end: runEnd, fontFamily: run.fontFamily });
+  }
+  next.push({ start: from, end: to, fontFamily: family });
+  return normalizeFontRuns(next, text.length);
+}
+
+/**
+ * 文本被编辑后把原有分段映射到新文本：编辑区之前保持不动、之后整体平移，
+ * 与编辑区相交的分段直接丢弃，避免落到错误的字上。
+ */
+export function retargetFontRuns(
+  oldText: string,
+  newText: string,
+  runs: AlbumFontRun[] | undefined,
+): AlbumFontRun[] | undefined {
+  if (!runs || runs.length === 0) return undefined;
+  const oldLength = oldText.length;
+  const newLength = newText.length;
+  let prefix = 0;
+  while (prefix < oldLength && prefix < newLength && oldText[prefix] === newText[prefix]) prefix += 1;
+  let suffix = 0;
+  while (
+    suffix < oldLength - prefix
+    && suffix < newLength - prefix
+    && oldText[oldLength - 1 - suffix] === newText[newLength - 1 - suffix]
+  ) {
+    suffix += 1;
+  }
+  const delta = newLength - oldLength;
+  const next: AlbumFontRun[] = [];
+  for (const run of runs) {
+    if (run.end <= prefix) next.push({ ...run });
+    else if (run.start >= oldLength - suffix) {
+      next.push({ start: run.start + delta, end: run.end + delta, fontFamily: run.fontFamily });
+    }
+  }
+  return normalizeFontRuns(next, newLength);
+}
+
+/** 按分段把文本切成连续的片段，未覆盖的字沿用 baseFamily（返回 undefined 表示跟随块字体）。 */
+export interface TextSegment {
+  start: number;
+  end: number;
+  text: string;
+  fontFamily?: string;
+}
+
+export function textSegments(text: string, runs?: AlbumFontRun[] | null): TextSegment[] {
+  if (!runs || runs.length === 0) return [{ start: 0, end: text.length, text }];
+  const segments: TextSegment[] = [];
+  let cursor = 0;
+  for (const run of runs) {
+    const start = Math.max(cursor, Math.min(text.length, run.start));
+    const end = Math.min(text.length, run.end);
+    if (end <= start) continue;
+    if (start > cursor) segments.push({ start: cursor, end: start, text: text.slice(cursor, start) });
+    segments.push({ start, end, text: text.slice(start, end), fontFamily: run.fontFamily });
+    cursor = end;
+  }
+  if (cursor < text.length) {
+    segments.push({ start: cursor, end: text.length, text: text.slice(cursor) });
+  }
+  return segments;
+}
+
+/** 去掉文本首尾空白，并把分段区间一起平移、裁剪到新文本上。 */
+export function trimTextWithRuns(
+  text: string,
+  runs?: AlbumFontRun[] | null,
+): { text: string; fontRuns?: AlbumFontRun[] } {
+  const trimmed = text.trim();
+  if (!trimmed) return { text: '' };
+  const offset = text.indexOf(trimmed);
+  const shifted = (runs ?? [])
+    .map((run) => ({ ...run, start: run.start - offset, end: run.end - offset }))
+    .filter((run) => run.end > 0 && run.start < trimmed.length)
+    .map((run) => ({
+      ...run,
+      start: Math.max(0, run.start),
+      end: Math.min(trimmed.length, run.end),
+    }));
+  return { text: trimmed, fontRuns: normalizeFontRuns(shifted, trimmed.length) };
 }
 
 export interface TextFlow {
@@ -505,6 +644,8 @@ export function normalizeAlbumLayout(input: unknown): AlbumLayoutPage[] | null {
         const fontFamily = normalizeTextFontFamily(el.fontFamily);
         if (fontFamily) element.fontFamily = fontFamily;
         if (el.bold === true) element.bold = true;
+        const fontRuns = normalizeFontRuns(el.fontRuns, element.text.length);
+        if (fontRuns) element.fontRuns = fontRuns;
       }
       elements.push(element);
     });
@@ -596,18 +737,20 @@ export function buildAlbumPages(params: {
         if (el.kind === 'photo' && el.photoId && byId.has(el.photoId)) {
           blocks.push(fitBlock({ photoId: el.photoId, x: el.x, y: el.y, w: el.w, h: el.h }));
         } else if (el.kind === 'text' && el.text?.trim()) {
+          const trimmed = trimTextWithRuns(el.text, el.fontRuns);
           textBlocks.push({
             id: el.id,
             x: el.x,
             y: el.y,
             w: el.w,
             h: el.h,
-            text: el.text.trim(),
+            text: trimmed.text,
             role: el.role === 'title' ? 'title' : 'body',
             color: normalizeTextColor(el.color),
             fontSize: normalizeTextFontSize(el.fontSize),
             fontFamily: normalizeTextFontFamily(el.fontFamily),
             bold: el.bold === true,
+            fontRuns: trimmed.fontRuns,
           });
         }
       }

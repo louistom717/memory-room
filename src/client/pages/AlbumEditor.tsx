@@ -7,6 +7,7 @@ import AlbumCover from '../components/AlbumCover.tsx';
 import CoverWash from '../components/CoverWash.tsx';
 import FontPicker from '../components/FontPicker.tsx';
 import ColorPicker from '../components/ColorPicker.tsx';
+import RichText from '../components/RichText.tsx';
 import { fontStack } from '../../shared/fonts.ts';
 import { COVER_PAPER, COVER_PRESETS, COVER_PRESET_IDS, coverTintRegions, normalizeCoverPreset } from '../../shared/coverPresets.ts';
 import {
@@ -17,6 +18,7 @@ import {
   STYLE_PRESETS,
   TEXT_FONT_SIZE_MAX,
   TEXT_FONT_SIZE_MIN,
+  applyFontToRange,
   clampPosition,
   defaultLayoutFor,
   findFreeBox,
@@ -25,6 +27,7 @@ import {
   pageRatioCss,
   resizePhotoBoxAnchored,
   resizeTextBox,
+  retargetFontRuns,
   scalePhotoBox,
   textFlow,
   textFlowStyle,
@@ -130,6 +133,8 @@ export default function AlbumEditor() {
   } | null>(null);
   const dragIndex = useRef<number | null>(null);
   const pageDragIndex = useRef<number | null>(null);
+  /** 「文字内容」框最后一次选区；改字体时用它判断是否只改选中段。 */
+  const textSelectionRef = useRef<{ id: string; start: number; end: number } | null>(null);
 
   useEffect(() => {
     if (!isEdit || !albumQuery.data || hydrated) return;
@@ -244,6 +249,26 @@ export default function AlbumEditor() {
           )
         : prev,
     );
+  };
+
+  /** 改字体：有选区时只覆盖选中段，无选区时整块生效并清掉旧分段。 */
+  const applyFontFamily = (elementId: string, fontFamily: string) => {
+    const element = currentPage?.elements.find((item) => item.id === elementId);
+    const text = element?.text ?? '';
+    const selection = textSelectionRef.current;
+    if (
+      element?.kind === 'text'
+      && selection
+      && selection.id === elementId
+      && selection.end > selection.start
+      && selection.end <= text.length
+    ) {
+      updateElement(elementId, {
+        fontRuns: applyFontToRange(text, element.fontRuns, selection.start, selection.end, fontFamily),
+      });
+      return;
+    }
+    updateElement(elementId, { fontFamily, fontRuns: undefined });
   };
 
   /** 照片元素按原图比例收框，元素边界就是画面边界；文字元素用自身框。 */
@@ -1039,7 +1064,11 @@ export default function AlbumEditor() {
                                 ...textFlowStyle(textFlow(typo)),
                               }}
                             >
-                              {element.text || '（空文字）'}
+                              {element.text ? (
+                                <RichText text={element.text} fontRuns={element.fontRuns} />
+                              ) : (
+                                '（空文字）'
+                              )}
                             </span>
                           )}
                           {selectedElementId === element.id
@@ -1081,7 +1110,31 @@ export default function AlbumEditor() {
                               <textarea
                                 className="textarea"
                                 value={selectedElement.text ?? ''}
-                                onChange={(e) => updateElement(selectedElement.id, { text: e.target.value })}
+                                onSelect={(event) => {
+                                  textSelectionRef.current = {
+                                    id: selectedElement.id,
+                                    start: event.currentTarget.selectionStart,
+                                    end: event.currentTarget.selectionEnd,
+                                  };
+                                }}
+                                onBlur={(event) => {
+                                  textSelectionRef.current = {
+                                    id: selectedElement.id,
+                                    start: event.currentTarget.selectionStart,
+                                    end: event.currentTarget.selectionEnd,
+                                  };
+                                }}
+                                onChange={(event) => {
+                                  const next = event.target.value;
+                                  updateElement(selectedElement.id, {
+                                    text: next,
+                                    fontRuns: retargetFontRuns(
+                                      selectedElement.text ?? '',
+                                      next,
+                                      selectedElement.fontRuns,
+                                    ),
+                                  });
+                                }}
                               />
                             </div>
                             <div className="field layout-inspect-font">
@@ -1089,13 +1142,13 @@ export default function AlbumEditor() {
                               <div className="chips">
                                 <button
                                   className={`chip ${(selectedElement.fontFamily ?? typo.titleFont) === 'serif' ? 'active' : ''}`}
-                                  onClick={() => updateElement(selectedElement.id, { fontFamily: 'serif' })}
+                                  onClick={() => applyFontFamily(selectedElement.id, 'serif')}
                                 >
                                   衬线
                                 </button>
                                 <button
                                   className={`chip ${(selectedElement.fontFamily ?? typo.titleFont) === 'sans' ? 'active' : ''}`}
-                                  onClick={() => updateElement(selectedElement.id, { fontFamily: 'sans' })}
+                                  onClick={() => applyFontFamily(selectedElement.id, 'sans')}
                                 >
                                   无衬线
                                 </button>
@@ -1112,9 +1165,7 @@ export default function AlbumEditor() {
                               </div>
                               <FontPicker
                                 value={selectedElement.fontFamily ?? typo.titleFont}
-                                onChange={(fontFamily) =>
-                                  updateElement(selectedElement.id, { fontFamily: fontFamily })
-                                }
+                                onChange={(fontFamily) => applyFontFamily(selectedElement.id, fontFamily)}
                               />
                             </div>
                             <div className="field layout-inspect-style">

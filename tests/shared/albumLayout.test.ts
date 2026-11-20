@@ -1,17 +1,22 @@
-import { describe, expect, it } from 'vitest';
+﻿import { describe, expect, it } from 'vitest';
 import {
   STYLE_PRESETS,
+  applyFontToRange,
   buildAlbumPages,
   clampPosition,
   defaultLayoutFor,
   fitPhotoBox,
   normalizeAlbumLayout,
+  normalizeFontRuns,
   noteTextByPhoto,
   findFreeBox,
   resizePhotoBoxAnchored,
+  retargetFontRuns,
   scalePhotoBox,
   textFlow,
   textFlowStyle,
+  textSegments,
+  trimTextWithRuns,
 } from '../../src/shared/albumLayout.ts';
 import type { Album, AlbumLayoutPage, Note, Photo } from '../../src/shared/types.ts';
 
@@ -345,6 +350,104 @@ describe('往本页加照片：自动避让', () => {
     expect(findFreeBox([{ x: 0, y: 0, w: 0.9, h: 0.9 }], 0.56, 0.42)).toBeNull();
     // 下方仍有一整行空位时继续自动落位
     expect(findFreeBox([{ x: 0, y: 0, w: 0.9, h: 0.5 }], 0.56, 0.42)).not.toBeNull();
+  });
+});
+
+describe('块内分段字体', () => {
+  it('normalizeFontRuns 裁剪越界、丢弃非法字体并消除重叠', () => {
+    expect(normalizeFontRuns(null, 5)).toBeUndefined();
+    expect(normalizeFontRuns([], 5)).toBeUndefined();
+    expect(
+      normalizeFontRuns(
+        [
+          { start: 0, end: 3, fontFamily: 'kaiti' },
+          { start: 2, end: 9, fontFamily: 'songti' },
+          { start: 1, end: 2, fontFamily: '不存在;color:red' },
+        ],
+        5,
+      ),
+    ).toEqual([
+      { start: 0, end: 3, fontFamily: 'kaiti' },
+      { start: 3, end: 5, fontFamily: 'songti' },
+    ]);
+  });
+
+  it('在选区上套用字体会切开原有分段，区间外不受影响', () => {
+    const text = '春夏秋冬';
+    const first = applyFontToRange(text, undefined, 0, 4, 'kaiti');
+    expect(first).toEqual([{ start: 0, end: 4, fontFamily: 'kaiti' }]);
+    const second = applyFontToRange(text, first, 1, 3, 'songti');
+    expect(second).toEqual([
+      { start: 0, end: 1, fontFamily: 'kaiti' },
+      { start: 1, end: 3, fontFamily: 'songti' },
+      { start: 3, end: 4, fontFamily: 'kaiti' },
+    ]);
+  });
+
+  it('文本编辑后分段跟着移动，编辑区内的分段被丢弃', () => {
+    const runs = [
+      { start: 0, end: 2, fontFamily: 'kaiti' },
+      { start: 4, end: 6, fontFamily: 'songti' },
+    ];
+    // 在前面插入两个字：两段都右移
+    expect(retargetFontRuns('甲乙丙丁戊己', '前缀甲乙丙丁戊己', runs)).toEqual([
+      { start: 2, end: 4, fontFamily: 'kaiti' },
+      { start: 6, end: 8, fontFamily: 'songti' },
+    ]);
+    // 在第二段前插入一个字：前一段保留，后一段整体右移
+    expect(retargetFontRuns('甲乙丙丁戊己', '甲乙丙丁X戊己', runs)).toEqual([
+      { start: 0, end: 2, fontFamily: 'kaiti' },
+      { start: 5, end: 7, fontFamily: 'songti' },
+    ]);
+    // 编辑第一段内部：第一段被丢弃，第二段位置不变
+    expect(retargetFontRuns('甲乙丙丁戊己', '甲X乙丙丁戊己', runs)).toEqual([
+      { start: 5, end: 7, fontFamily: 'songti' },
+    ]);
+    expect(retargetFontRuns('甲乙', '甲乙', undefined)).toBeUndefined();
+  });
+
+  it('textSegments 用分段切出连续文本，未覆盖部分沿用块字体', () => {
+    expect(textSegments('甲乙丙丁', [{ start: 1, end: 3, fontFamily: 'kaiti' }])).toEqual([
+      { start: 0, end: 1, text: '甲' },
+      { start: 1, end: 3, text: '乙丙', fontFamily: 'kaiti' },
+      { start: 3, end: 4, text: '丁' },
+    ]);
+  });
+
+  it('trimTextWithRuns 去掉首尾空白时把分段一起平移', () => {
+    const result = trimTextWithRuns('  甲乙丙  ', [{ start: 2, end: 4, fontFamily: 'kaiti' }]);
+    expect(result.text).toBe('甲乙丙');
+    expect(result.fontRuns).toEqual([{ start: 0, end: 2, fontFamily: 'kaiti' }]);
+  });
+
+  it('排版渲染页透传裁剪后的分段字体，旧数据没有分段时保持 undefined', () => {
+    const layout = normalizeAlbumLayout([
+      {
+        id: 'p1',
+        elements: [
+          {
+            id: 't1',
+            kind: 'text',
+            text: ' 甲乙丙 ',
+            role: 'body',
+            fontRuns: [{ start: 1, end: 2, fontFamily: 'kaiti' }],
+            x: 0.1,
+            y: 0.1,
+            w: 0.5,
+            h: 0.2,
+          },
+          { id: 't2', kind: 'text', text: '旧数据', role: 'body', x: 0.1, y: 0.4, w: 0.5, h: 0.2 },
+        ],
+      },
+    ]);
+    // 归一化保留原始文本下标，渲染分页时才随 trim 平移
+    expect(layout![0].elements[0].fontRuns).toEqual([{ start: 1, end: 2, fontFamily: 'kaiti' }]);
+    expect(layout![0].elements[1].fontRuns).toBeUndefined();
+
+    const pages = buildAlbumPages({ album: { ...album('editorial'), layout: layout! }, photos, notes: [] });
+    expect(pages[0].textBlocks?.[0].text).toBe('甲乙丙');
+    expect(pages[0].textBlocks?.[0].fontRuns).toEqual([{ start: 0, end: 1, fontFamily: 'kaiti' }]);
+    expect(pages[0].textBlocks?.[1].fontRuns).toBeUndefined();
   });
 });
 

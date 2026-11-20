@@ -12,11 +12,12 @@ import {
   normalizePageRatio,
   textFlow,
   textFontSize,
+  textSegments,
   type AlbumPage,
   type PagePreset,
 } from '../../shared/albumLayout.ts';
 import { resolveAlbumPaper, resolveCoverTone } from '../../shared/albumModel.ts';
-import type { Album, Note, Photo } from '../../shared/types.ts';
+import type { Album, AlbumFontRun, Note, Photo } from '../../shared/types.ts';
 import { containRect } from '../../shared/fit.ts';
 import { fontFallback, bundledFontFile } from '../../shared/fonts.ts';
 import { createFontResolver } from './systemFonts.ts';
@@ -84,6 +85,66 @@ export interface TextRunPlacement {
   text: string;
   x: number;
   y: number;
+}
+
+interface StyledChar {
+  ch: string;
+  font: PDFFont;
+}
+
+interface StyledPiece {
+  text: string;
+  font: PDFFont;
+}
+
+/** 按分段字体逐字展开，换行时每一项都带着自己的字体。 */
+function styledChars(text: string, runs: AlbumFontRun[] | undefined, baseFont: PDFFont, fontFor: (family: string) => PDFFont): StyledChar[] {
+  const chars: StyledChar[] = [];
+  for (const segment of textSegments(text, runs)) {
+    const font = segment.fontFamily ? fontFor(segment.fontFamily) : baseFont;
+    for (const ch of Array.from(segment.text)) chars.push({ ch, font });
+  }
+  return chars;
+}
+
+/** 按分段字体做逐字换行，相邻同字体字符合并成一段，便于一次绘制。 */
+function wrapStyledChars(chars: StyledChar[], size: number, maxWidth: number): StyledPiece[][] {
+  const lines: StyledPiece[][] = [];
+  const headForbidden = /^[，。、；：？！）》」』】…—,.;:?!)\]}]$/;
+  let line: StyledPiece[] = [];
+  let width = 0;
+  const push = (ch: string, font: PDFFont) => {
+    const last = line[line.length - 1];
+    if (last && last.font === font) last.text += ch;
+    else line.push({ text: ch, font });
+  };
+  const flush = () => {
+    if (line.length > 0) lines.push(line);
+    line = [];
+    width = 0;
+  };
+  for (const { ch, font } of chars) {
+    if (ch === '\n') {
+      flush();
+      continue;
+    }
+    if (ch === '\r') continue;
+    const charWidth = font.widthOfTextAtSize(ch, size);
+    if (width + charWidth > maxWidth && line.length > 0) {
+      if (headForbidden.test(ch)) {
+        push(ch, font);
+        width += charWidth;
+        continue;
+      }
+      lines.push(line);
+      line = [];
+      width = 0;
+    }
+    push(ch, font);
+    width += charWidth;
+  }
+  flush();
+  return lines;
 }
 
 /**
@@ -231,6 +292,7 @@ export async function renderAlbumPdf(input: RenderInput): Promise<Uint8Array> {
   for (const page of pages) {
     for (const block of page.textBlocks ?? []) {
       if (block.fontFamily) usedFamilies.add(block.fontFamily);
+      for (const run of block.fontRuns ?? []) usedFamilies.add(run.fontFamily);
     }
   }
   for (const family of usedFamilies) {
@@ -343,26 +405,74 @@ export async function renderAlbumPdf(input: RenderInput): Promise<Uint8Array> {
       // 与阅读页一样以文本框下边缘为界，框外的文字不画出来。
       const boxBottom = H - (tb.y + tb.h) * H;
 
-      // 竖排逐字成列，横排整行换行；对齐方向与编辑器、阅读页一致。
-      const runs = placeTextRuns({
-        lines: verticalText ? [] : wrapText(tb.text, font, size, tb.w * W),
-        chars: verticalText ? Array.from(tb.text.replace(/\r?\n/g, '')) : [],
-        vertical: verticalText,
-        rtl: rightToLeft,
-        valign: flow.verticalAlign,
-        size,
-        boxLeft,
-        boxRight,
-        boxTop,
-        boxBottom,
-        lineWidth: (line) => font.widthOfTextAtSize(line, size),
-      });
-      for (const run of runs) {
+      const drawInk = (content: string, x: number, y: number, drawFont: PDFFont) => {
+        page.drawText(content, { x, y, size, font: drawFont, color: ink });
         // 加粗：PDF 只有常规字重时用轻微重描模拟，保证导出后能看出加粗。
-        page.drawText(run.text, { x: run.x, y: run.y, size, font, color: ink });
         if (tb.bold) {
-          page.drawText(run.text, { x: run.x + size * 0.035, y: run.y, size, font, color: ink });
+          page.drawText(content, { x: x + size * 0.035, y, size, font: drawFont, color: ink });
         }
+      };
+
+      if (tb.fontRuns && tb.fontRuns.length > 0) {
+        // 块内多段字体：逐字带着自己的字体换行/成列，位置算法与单字体路径一致。
+        const chars = styledChars(tb.text, tb.fontRuns, font, fontFor);
+        if (verticalText) {
+          const step = size * 1.15;
+          const columnStep = size * 1.35;
+          const columnCount = Math.max(1, Math.floor((boxRight - boxLeft) / columnStep));
+          const rowsPerColumn = Math.max(1, Math.floor((boxTop - boxBottom) / step));
+          const flat = chars.filter((item) => item.ch !== '\n' && item.ch !== '\r');
+          for (let i = 0; i < flat.length; i += 1) {
+            const column = Math.floor(i / rowsPerColumn);
+            if (column >= columnCount) break;
+            const { ch, font: charFont } = flat[i];
+            if (!ch.trim()) continue;
+            const row = i % rowsPerColumn;
+            const rows = Math.min(rowsPerColumn, flat.length - column * rowsPerColumn);
+            const columnTop = flow.verticalAlign === 'bottom' ? boxBottom + rows * step : boxTop;
+            drawInk(
+              ch,
+              rightToLeft
+                ? boxRight - column * columnStep - size * 0.9
+                : boxLeft + column * columnStep + size * 0.08,
+              columnTop - (row + 1) * step + size * 0.15,
+              charFont,
+            );
+          }
+        } else {
+          const lines = wrapStyledChars(chars, size, tb.w * W);
+          const lineGap = size * 1.6;
+          const visible = Math.min(lines.length, Math.max(0, Math.floor((boxTop - boxBottom) / lineGap)));
+          let y = flow.verticalAlign === 'bottom'
+            ? boxBottom + visible * lineGap - size * 1.1
+            : boxTop - size * 1.1;
+          for (const line of lines) {
+            if (y < boxBottom) break;
+            const lineWidth = line.reduce((sum, piece) => sum + piece.font.widthOfTextAtSize(piece.text, size), 0);
+            let x = rightToLeft ? boxRight - lineWidth : boxLeft;
+            for (const piece of line) {
+              drawInk(piece.text, x, y, piece.font);
+              x += piece.font.widthOfTextAtSize(piece.text, size);
+            }
+            y -= lineGap;
+          }
+        }
+      } else {
+        // 竖排逐字成列，横排整行换行；对齐方向与编辑器、阅读页一致。
+        const runs = placeTextRuns({
+          lines: verticalText ? [] : wrapText(tb.text, font, size, tb.w * W),
+          chars: verticalText ? Array.from(tb.text.replace(/\r?\n/g, '')) : [],
+          vertical: verticalText,
+          rtl: rightToLeft,
+          valign: flow.verticalAlign,
+          size,
+          boxLeft,
+          boxRight,
+          boxTop,
+          boxBottom,
+          lineWidth: (line) => font.widthOfTextAtSize(line, size),
+        });
+        for (const run of runs) drawInk(run.text, run.x, run.y, font);
       }
     }
 

@@ -108,6 +108,23 @@ describe('影集排版：文字排列', () => {
   });
 });
 
+describe('块内分段字体', () => {
+  it('文字内容框记录选区，改字体只作用于选中段，无选区整块生效', () => {
+    expect(editor).toContain('textSelectionRef.current = {');
+    expect(editor).toContain('applyFontToRange(text, element.fontRuns, selection.start, selection.end, fontFamily)');
+    expect(editor).toContain('fontFamily, fontRuns: undefined');
+    expect(editor).toContain('retargetFontRuns(');
+    expect(editor).toContain('<RichText');
+  });
+
+  it('阅读页与书架封面按段渲染，PDF 逐字带字体换行', () => {
+    expect(reader).toContain('<RichText text={block.text} fontRuns={block.fontRuns} />');
+    expect(cover).toContain('<RichText text={block.text} fontRuns={block.fontRuns} />');
+    expect(pdf).toContain('styledChars(tb.text, tb.fontRuns');
+    expect(pdf).toContain('wrapStyledChars');
+  });
+});
+
 describe('字体：加粗开关', () => {
   it('字体组提供加粗开关，再点一次取消', () => {
     expect(editor).toContain('aria-pressed={selectedElement.bold === true}');

@@ -92,6 +92,15 @@ export interface AlbumLayoutElement {
   fontFamily?: string;
   /** 整块文字加粗；缺省表示常规字重 */
   bold?: boolean;
+  /** 按字符区间覆盖字体，用于同一文本块内多段不同字体；区间基于原始 text 的 UTF-16 下标 */
+  fontRuns?: AlbumFontRun[];
+}
+
+/** 文本块内一段文字的字体覆盖区间：[start, end) */
+export interface AlbumFontRun {
+  start: number;
+  end: number;
+  fontFamily: string;
 }
 
 /** 内页模板：整页大图 / 上图下文 / 双图并列 / 纯文字页，或自由排版。 */

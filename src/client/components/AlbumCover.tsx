@@ -2,6 +2,7 @@ import { COVER_PRESETS, coverTexts, coverTintRegions } from '../../shared/coverP
 import { pageRatioCss, textFlow, textFlowStyle, textFontSize, type AlbumTextBlock } from '../../shared/albumLayout.ts';
 import { fontStack } from '../../shared/fonts.ts';
 import CoverWash from './CoverWash.tsx';
+import RichText from './RichText.tsx';
 import type { CSSProperties } from 'react';
 import type { AlbumPageRatio, AlbumTypography, CoverPreset } from '../../shared/types.ts';
 
@@ -87,7 +88,7 @@ export default function AlbumCover({
               ...flow,
             }}
           >
-            {block.text}
+            {block.text ? <RichText text={block.text} fontRuns={block.fontRuns} /> : null}
           </span>
         ))
       ) : (

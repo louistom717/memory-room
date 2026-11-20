@@ -92,6 +92,15 @@ const albumLayoutElementSchema = z
     fontSize: z.number().optional(),
     fontFamily: z.string().max(64).optional(),
     bold: z.boolean().optional(),
+    fontRuns: z
+      .array(
+        z.object({
+          start: z.number().int().nonnegative(),
+          end: z.number().int().nonnegative(),
+          fontFamily: z.string().max(64),
+        }),
+      )
+      .optional(),
   })
   .passthrough();
 

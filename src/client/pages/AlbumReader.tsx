@@ -8,6 +8,7 @@ import { normalizeCoverPreset } from '../../shared/coverPresets.ts';
 import { fontStack } from '../../shared/fonts.ts';
 import { resolveAlbumPaper, resolveCoverRegionColors, resolveCoverTone } from '../../shared/albumModel.ts';
 import AlbumCover from '../components/AlbumCover.tsx';
+import RichText from '../components/RichText.tsx';
 import type { AlbumPage } from '../../shared/albumLayout.ts';
 import type { Album } from '../../shared/types.ts';
 import { formatShortDate } from '../lib/format.ts';
@@ -46,7 +47,7 @@ function PageSheet({
         ...flow,
       }}
     >
-      {block.text}
+      {block.text ? <RichText text={block.text} fontRuns={block.fontRuns} /> : null}
     </div>
   ));
 

@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { PDFDocument } from 'pdf-lib';
+import { PDFDict, PDFDocument, PDFName } from 'pdf-lib';
 import { describe, expect, it } from 'vitest';
 import { placeTextRuns, renderAlbumPdf } from '../../src/server/media/pdf.ts';
 import type { Album, TextDirection, TextOrientation } from '../../src/shared/types.ts';
@@ -179,6 +179,34 @@ function sampleAlbum(direction: TextDirection, orientation: TextOrientation): Al
     lastExportAt: null,
   };
 }
+
+describe('PDF 块内分段字体', () => {
+  it('同一文本块的多段字体分别嵌入，加粗与竖排也能导出', async () => {
+    const album = sampleAlbum('ltr', 'vertical');
+    const element = album.layout![0].elements[0];
+    element.text = '风从海上来影集';
+    element.bold = true;
+    element.fontRuns = [
+      { start: 0, end: 3, fontFamily: 'kaiti' },
+      { start: 3, end: 6, fontFamily: 'songti' },
+    ];
+    const bytes = await renderAlbumPdf({
+      album,
+      photos: [],
+      notes: [],
+      includeNotes: false,
+      pagePreset: 'a4',
+      photosDir: path.resolve('.'),
+    });
+    expect(Buffer.from(bytes).toString('latin1').startsWith('%PDF-')).toBe(true);
+    const parsed = await PDFDocument.load(bytes);
+    expect(parsed.getPageCount()).toBe(1);
+    const resources = parsed.getPage(0).node.Resources();
+    const fonts = resources?.lookup(PDFName.of('Font'), PDFDict);
+    // 至少嵌入了块字体之外的分段字体
+    expect(fonts?.keys().length ?? 0).toBeGreaterThanOrEqual(2);
+  });
+});
 
 describe('PDF 文字排列：四种组合都能导出', () => {
   const combos: [TextDirection, TextOrientation][] = [
