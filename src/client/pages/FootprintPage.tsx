@@ -32,8 +32,10 @@ import '../styles/footprint.css';
 interface GeoAssets {
   countries: FeatureCollection<Geometry>;
   land: Feature<Geometry>;
-  /** 省级轮廓：由同一批 ADM2 市界单元按省合并而来，与城市边界共用顶点 */
+  /** 省级轮廓：由 china-prefectures 的同一批市块按省合并而来，与市界共用顶点 */
   china: FeatureCollection<Geometry>;
+  /** 省内全部市块/区县块：市界直接来自这批轮廓，省界也由它们合并 */
+  prefectures: FeatureCollection<Geometry>;
   /** 南海诸岛小图：只做角落示意，不参与省界/市界绘制 */
   southSea: Feature<Geometry> | null;
 }
@@ -50,7 +52,7 @@ interface GeoCache {
   basePath: Path2D;
   /** 中国分省界线与右下角小图共用的轮廓 */
   chinaPath: Path2D;
-  /** 全部城市的行政边界合成为一条路径，用于统一描绘市界 */
+  /** 全部市块的行政边界合成为一条路径，用于统一描绘市界 */
   cityOutline: Path2D | null;
   /** 城市行政边界，按城市编码索引（用于点亮填充） */
   cityPaths: Map<string, Path2D>;
@@ -182,16 +184,18 @@ export default function FootprintPage() {
     let alive = true;
     (async () => {
       try {
-        const [worldRes, chinaRes, cityRes, southSeaRes] = await Promise.all([
+        const [worldRes, chinaRes, prefectureRes, cityRes, southSeaRes] = await Promise.all([
           fetch('/geo/world-110m.json'),
           fetch('/geo/china-provinces.json'),
+          fetch('/geo/china-prefectures.json'),
           fetch('/cities/cities.json'),
           fetch('/geo/china-south-sea.json').catch(() => null),
         ]);
-        if (!worldRes.ok || !chinaRes.ok || !cityRes.ok) throw new Error('地图数据加载失败');
+        if (!worldRes.ok || !chinaRes.ok || !prefectureRes.ok || !cityRes.ok) throw new Error('地图数据加载失败');
         const topology = (await worldRes.json()) as Topology;
         // 中国边界数据是 RFC 7946 的逆时针环向，d3 需要顺时针，否则会被当成“全球减去该区域”。
         const china = rewindForD3((await chinaRes.json()) as FeatureCollection<Geometry>);
+        const prefectures = rewindForD3((await prefectureRes.json()) as FeatureCollection<Geometry>);
         const rawCities = (await cityRes.json()) as unknown;
         const list = Array.isArray(rawCities) ? rawCities.filter(isCityRecord) : [];
         const southSea = southSeaRes?.ok
@@ -202,6 +206,7 @@ export default function FootprintPage() {
           countries: feature(topology, topology.objects.countries as GeometryCollection) as unknown as FeatureCollection<Geometry>,
           land: feature(topology, topology.objects.land as GeometryCollection) as unknown as Feature<Geometry>,
           china,
+          prefectures,
           southSea,
         });
         setCities(list);
@@ -274,24 +279,33 @@ export default function FootprintPage() {
     if (!canvas || !ctx || !currentAssets || w <= 0 || h <= 0) return;
 
     const boundaryIndex = boundariesRef.current;
-    const cacheKey = `${mode}-${w.toFixed(1)}x${h.toFixed(1)}-${mode === 'china' ? boundaryIndex.size : 0}`;
+    const prefectureKey = mode === 'china' ? currentAssets.prefectures.features.length : 0;
+    const cacheKey = `${mode}-${w.toFixed(1)}x${h.toFixed(1)}-${prefectureKey}-${boundaryIndex.size}`;
     if (!geoCacheRef.current || geoCacheRef.current.key !== cacheKey) {
       const projection = mode === 'world' ? createWorldProjection(w, h) : createChinaProjection(w, h);
       const cityPaths = new Map<string, Path2D>();
       let cityOutline: Path2D | null = null;
       if (mode === 'china') {
-        // 直辖市与特别行政区没有独立的地级市边界，先用底图的省级轮廓；
-        // 市界文件里也不再包含这些条目，避免出现区内分区。
+        // 直辖市与特别行政区没有独立的地级市边界，用同源的省级轮廓。
         for (const [code, provinceName] of Object.entries(REGION_PROVINCE_BY_CODE)) {
           const feature = provinceFeatureByName(currentAssets.china, provinceName);
           if (feature) cityPaths.set(code, projectPath(projection, feature));
         }
+        // 全部市块共用同一批轮廓：市界直接描这批单元，省界由它们合并，二者顶点完全一致。
+        cityOutline = new Path2D();
+        for (const feature of currentAssets.prefectures.features) {
+          const properties = feature.properties as { adcode?: string; level?: string; codes?: string[] } | null;
+          const path = projectPath(projection, feature);
+          for (const code of properties?.codes ?? []) {
+            if (!cityPaths.has(code)) cityPaths.set(code, path);
+          }
+          // 台湾只有省级单元，已由省界描边覆盖，市界层不再重复描同一圈。
+          if (properties?.level !== 'province') cityOutline.addPath(path);
+        }
+        // 县级目的地（平遥、敦煌等）不在市块分区里，用同一数据源的同级边界补充点亮填充。
         for (const [code, feature] of boundaryIndex) {
           if (!cityPaths.has(code)) cityPaths.set(code, projectPath(projection, feature));
         }
-        // 市界一次合成，逐帧只描一条路径；缺边界的城市（台湾各市、三沙等）自然不参与。
-        cityOutline = new Path2D();
-        for (const path of cityPaths.values()) cityOutline.addPath(path);
       }
       geoCacheRef.current = {
         key: cacheKey,

@@ -216,7 +216,7 @@ function projectedBounds(object: Feature<Geometry> | FeatureCollection<Geometry>
 
 describe('中国边界环向（d3 球面约定）', () => {
   it('省份与城市轮廓经 rewind 后各自只覆盖有限面积，不再被当成“全球减去该区域”', () => {
-    for (const file of ['china-provinces.json', 'china-cities.json']) {
+    for (const file of ['china-provinces.json', 'china-prefectures.json', 'china-cities.json']) {
       const raw = readGeo(file);
       const rewound = rewindForD3(raw);
       expect(rewound.features.length).toBe(raw.features.length);
@@ -235,7 +235,13 @@ describe('中国边界环向（d3 球面约定）', () => {
     expect(box.maxX).toBeLessThan(1100);
     expect(box.minY).toBeGreaterThan(-100);
     expect(box.maxY).toBeLessThan(740);
-    // 城市轮廓同样必须落在主图内，否则点亮填充会盖住整块画布。
+    // 市块与县级补充同样必须落在主图内，否则点亮填充会盖住整块画布。
+    const prefectures = rewindForD3(readGeo('china-prefectures.json'));
+    const prefectureBox = projectedBounds(prefectures);
+    expect(prefectureBox.minX).toBeGreaterThan(-100);
+    expect(prefectureBox.maxX).toBeLessThan(1100);
+    expect(prefectureBox.minY).toBeGreaterThan(-100);
+    expect(prefectureBox.maxY).toBeLessThan(740);
     const cities = rewindForD3(readGeo('china-cities.json'));
     const cityBox = projectedBounds(cities);
     expect(cityBox.minX).toBeGreaterThan(-100);

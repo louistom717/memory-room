@@ -123,6 +123,8 @@ async function main() {
     'fonts/SOURCES.json',
     'geo/world-110m.json',
     'geo/china-provinces.json',
+    'geo/china-prefectures.json',
+    'geo/china-cities.json',
     'cities/cities.json',
   ];
   for (const rel of required) {
@@ -139,7 +141,7 @@ async function main() {
   const citiesRaw = await readFile(path.join(root, 'public', 'cities', 'cities.json'), 'utf8').catch(() => '[]');
   const cities = JSON.parse(citiesRaw);
   if (!Array.isArray(cities) || cities.length < 250) fail(`城市库数量不足：${Array.isArray(cities) ? cities.length : 0}`);
-  ok(`离线资源齐全：字体 ${required.filter((rel) => rel.startsWith('fonts/')).length} 个文件、地图 2 个、城市库 ${cities.length} 条（public 与 dist 各一份）`);
+  ok(`离线资源齐全：字体 ${required.filter((rel) => rel.startsWith('fonts/')).length} 个文件、地图 ${required.filter((rel) => rel.startsWith('geo/')).length} 个、城市库 ${cities.length} 条（public 与 dist 各一份）`);
 
   // 5. 前端源码无外部地址
   const sourceFiles = [

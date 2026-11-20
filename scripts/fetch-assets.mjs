@@ -67,15 +67,8 @@ async function main() {
     );
   }
 
-  await tryDownload(
-    'https://geo.datav.aliyun.com/areas_v3/bound/100000_full.json',
-    path.join(geoDir, 'china-provinces.json'),
-  );
-
-  await tryDownload(
-    'https://geo.datav.aliyun.com/areas_v3/bound/100000.json',
-    path.join(citiesDir, 'china-provinces-list.json'),
-  );
+  // 中国省界/市界由 scripts/build-china-cities.mjs 从逐省 DataV 边界生成，
+  // 不要在这里直接下载 100000_full.json 覆盖 public/geo/china-provinces.json。
 
   const citiesPath = path.join(citiesDir, 'cities.json');
   try {

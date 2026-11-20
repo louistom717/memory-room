@@ -9,9 +9,28 @@ import {
 } from '../../src/shared/cityBoundary.ts';
 import { CITY_BOUNDARY_STROKE, CHINA_MAIN_BOUNDS } from '../../src/shared/footprintMap.ts';
 
+interface BlockFeature {
+  type: 'Feature';
+  properties: {
+    adcode?: string;
+    name?: string;
+    level?: string;
+    province?: string;
+    provinceAdcode?: string;
+    codes?: string[];
+    officialName?: string;
+    source?: string;
+    license?: string;
+  };
+  geometry: Geometry;
+}
+
 const boundariesRaw = JSON.parse(
   readFileSync(new URL('../../public/geo/china-cities.json', import.meta.url), 'utf8'),
 ) as { type: string; features: CityBoundaryFeature[] };
+const prefecturesRaw = JSON.parse(
+  readFileSync(new URL('../../public/geo/china-prefectures.json', import.meta.url), 'utf8'),
+) as { type: string; features: BlockFeature[] };
 const cities = JSON.parse(
   readFileSync(new URL('../../public/cities/cities.json', import.meta.url), 'utf8'),
 ) as { code: string; nameZh: string; country: string; lng: number; lat: number }[];
@@ -28,9 +47,21 @@ const registry = JSON.parse(
   regionOutlines: { code: string; status: string }[];
   unavailable: { code: string; reason: string; status: string }[];
   bounds: { cityBoundaries: number; provinceOutlines: number; markerOnly: number };
-  simplifyTolerance: number;
   source: { name: string; url: string; license: string; licenseUrl: string };
 };
+
+const prefectureByAdcode = new Map<string, BlockFeature>();
+const prefectureByCode = new Map<string, BlockFeature>();
+for (const feature of prefecturesRaw.features) {
+  if (feature.properties.adcode) prefectureByAdcode.set(feature.properties.adcode, feature);
+  for (const code of feature.properties.codes ?? []) prefectureByCode.set(code, feature);
+}
+const supplementalByCode = buildCityBoundaryIndex(boundariesRaw);
+
+/** 城市编码 → 同源轮廓：地级市取市块，县级目的地取同级补充边界。 */
+function boundaryFor(code: string, adcode: string): BlockFeature | CityBoundaryFeature | undefined {
+  return supplementalByCode.get(code) ?? prefectureByCode.get(code) ?? prefectureByAdcode.get(adcode);
+}
 
 function sampleFeature(codes: string[], type: 'Polygon' | 'Point' = 'Polygon'): CityBoundaryFeature {
   return {
@@ -134,11 +165,12 @@ describe('直辖市与特别行政区复用省级轮廓', () => {
 
 describe('城市边界数据完整性', () => {
   it('只缺少有明确说明的城市：景区/镇、台湾城市与三沙均不画边界', () => {
-    const index = buildCityBoundaryIndex(boundariesRaw);
     const chinaCities = cities.filter((city) => city.country === '中国');
     expect(chinaCities.length).toBeGreaterThan(150);
     const missing = chinaCities
-      .filter((city) => !index.has(city.code) && !(city.code in REGION_PROVINCE_BY_CODE))
+      .filter((city) => !prefectureByCode.has(city.code)
+        && !supplementalByCode.has(city.code)
+        && !(city.code in REGION_PROVINCE_BY_CODE))
       .map((city) => city.code)
       .sort();
     expect(missing).toEqual([
@@ -197,41 +229,50 @@ describe('城市边界数据完整性', () => {
   });
 
   it('逐个城市与官方 adcode 对照：编码唯一、名称/级别/省份一致', () => {
-    const index = buildCityBoundaryIndex(boundariesRaw);
-    expect(registry.cities).toHaveLength(index.size);
-    expect(index.size).toBe(158);
+    expect(registry.cities).toHaveLength(158);
     const adcodes = new Set<string>();
     for (const entry of registry.cities) {
-      const feature = index.get(entry.code);
-      expect(feature, `${entry.code} 缺少边界`).toBeTruthy();
-      expect(feature?.properties.adcode).toBe(entry.adcode);
-      expect(feature?.properties.officialName).toBe(entry.officialName);
-      expect(feature?.properties.level).toBe(entry.level);
-      expect(feature?.properties.province).toBe(entry.province);
+      const feature = boundaryFor(entry.code, entry.adcode);
+      expect(feature, `${entry.code} 缺少同源轮廓`).toBeTruthy();
+      const props = (feature?.properties ?? {}) as {
+        adcode?: string;
+        officialName?: string;
+        name?: string;
+        level?: string;
+        province?: string;
+      };
+      expect(props.adcode).toBe(entry.adcode);
+      expect(props.officialName ?? props.name).toBe(entry.officialName);
+      expect(props.level).toBe(entry.level);
+      expect(props.province).toBe(entry.province);
       expect(entry.adcode).toMatch(/^\d{6}$/);
       expect(adcodes.has(entry.adcode), `${entry.adcode} 被多个城市复用`).toBe(false);
       adcodes.add(entry.adcode);
       const city = cities.find((item) => item.code === entry.code);
       expect(city, `${entry.code} 不在城市清单里`).toBeTruthy();
     }
-    // 直辖市与特别行政区复用省级轮廓，不能混进城市边界文件。
-    for (const entry of registry.regionOutlines) expect(index.has(entry.code)).toBe(false);
+    // 直辖市与特别行政区复用省级轮廓，不能混进市块或县级补充。
+    for (const entry of registry.regionOutlines) {
+      expect(prefectureByCode.has(entry.code)).toBe(false);
+      expect(supplementalByCode.has(entry.code)).toBe(false);
+    }
   });
 
-  it('每一个边界都有几何与编码，坐标落在主图范围内', () => {
+  it('县级补充边界只覆盖不在地级分区中的目的地', () => {
     expect(boundariesRaw.type).toBe('FeatureCollection');
-    expect(boundariesRaw.features.length).toBeGreaterThan(100);
+    expect(boundariesRaw.features).toHaveLength(20);
     for (const feature of boundariesRaw.features) {
       expect(feature.geometry && feature.geometry.type).toBeTruthy();
-      expect(feature.properties.codes.length).toBeGreaterThan(0);
+      expect(feature.properties.codes.length).toBe(1);
       expect(feature.properties.adcode).toMatch(/^\d{6}$/);
       expect(feature.properties.officialName).toBeTruthy();
       expect(feature.properties.source).toBe('DataV GeoAtlas');
       expect(feature.properties.license).toContain('高德');
+      // 地级市已由市块覆盖，补充文件里不应重复出现同一个 adcode。
+      expect(prefectureByAdcode.has(feature.properties.adcode ?? ''), `${feature.properties.adcode} 与市块重复`).toBe(false);
       for (const [lng, lat] of positionsOf(feature.geometry)) {
         expect(Number.isFinite(lng)).toBe(true);
         expect(Number.isFinite(lat)).toBe(true);
-        // 台湾城市缺席，数据只覆盖主图范围
         expect(lng).toBeGreaterThanOrEqual(CHINA_MAIN_BOUNDS.west - 1);
         expect(lng).toBeLessThanOrEqual(CHINA_MAIN_BOUNDS.east + 1);
         expect(lat).toBeGreaterThanOrEqual(CHINA_MAIN_BOUNDS.south - 1);
@@ -259,10 +300,10 @@ describe('城市边界数据完整性', () => {
 });
 
 describe('边界几何精度', () => {
-  it('保留 6 位小数并按 0.003° 抽稀，不再使用 4 位小数截断', () => {
+  it('全部同源轮廓保留 6 位小数，未做抽稀或拟合', () => {
     let total = 0;
     let precise = 0;
-    for (const feature of boundariesRaw.features) {
+    for (const feature of [...prefecturesRaw.features, ...boundariesRaw.features]) {
       for (const [lng, lat] of positionsOf(feature.geometry)) {
         total += 1;
         expect(decimalPlaces(lng)).toBeLessThanOrEqual(6);
@@ -270,14 +311,13 @@ describe('边界几何精度', () => {
         if (decimalPlaces(lng) > 4 || decimalPlaces(lat) > 4) precise += 1;
       }
     }
-    // 158 个地级/县级边界抽稀后仍有 7 万多个顶点，远高于旧版的 8,856 个。
-    expect(total).toBeGreaterThan(60000);
+    // 全国 475 个市块 + 20 个县级目的地，原始高德精度下约 17 万个顶点。
+    expect(total).toBeGreaterThan(150000);
     expect(precise / total).toBeGreaterThan(0.9);
-    expect(registry.simplifyTolerance).toBe(0.003);
   });
 
   it('所有环有效：至少 4 个点、首尾闭合、没有连续重复点', () => {
-    for (const feature of boundariesRaw.features) {
+    for (const feature of [...prefecturesRaw.features, ...boundariesRaw.features]) {
       for (const ring of ringsOf(feature.geometry)) {
         expect(ring.length).toBeGreaterThanOrEqual(4);
         expect(ring[0]).toEqual(ring[ring.length - 1]);
@@ -288,20 +328,20 @@ describe('边界几何精度', () => {
     }
   });
 
-  it('城市标记点落在自己的边界内，只有临海的丹东点在岸线外', () => {
-    const index = buildCityBoundaryIndex(boundariesRaw);
+  it('城市标记点落在自己的同源边界内，只有临海的丹东点在岸线外', () => {
     const cityPoints = JSON.parse(
       readFileSync(new URL('../../public/cities/cities.json', import.meta.url), 'utf8'),
     ) as { code: string; nameZh: string; lng: number; lat: number }[];
     const outside: string[] = [];
-    for (const [code, feature] of index) {
-      const city = cityPoints.find((item) => item.code === code);
-      if (!city || !pointInGeometry([city.lng, city.lat], feature.geometry)) outside.push(code);
+    for (const entry of registry.cities) {
+      const feature = boundaryFor(entry.code, entry.adcode);
+      const city = cityPoints.find((item) => item.code === entry.code);
+      if (!feature || !city || !pointInGeometry([city.lng, city.lat], feature.geometry)) outside.push(entry.code);
     }
     expect(outside).toEqual(['CN-DANDONG']);
   });
 
-  it('每个要素都是完整几何，编码数组非空且不含空字符串', () => {
+  it('每个县级补充要素都是完整几何，编码数组非空且不含空字符串', () => {
     for (const feature of boundariesRaw.features) {
       expect(feature.geometry.type).toMatch(/^(Polygon|MultiPolygon)$/);
       expect(Array.isArray(feature.properties.codes)).toBe(true);

@@ -4,40 +4,49 @@ import { describe, expect, it } from 'vitest';
 const source = readFileSync(new URL('../../src/client/pages/FootprintPage.tsx', import.meta.url), 'utf8');
 
 describe('点亮城市绘制行政边界', () => {
-  it('启动时加载城市边界数据，缺失时不阻断地图', () => {
+  it('启动时加载同源市块数据，县级补充边界缺失时不阻断地图', () => {
+    expect(source).toMatch(/fetch\('\/geo\/china-prefectures\.json'\)/);
+    expect(source).toMatch(/if \(!worldRes\.ok \|\| !chinaRes\.ok \|\| !prefectureRes\.ok \|\| !cityRes\.ok\)/);
     expect(source).toMatch(/fetch\('\/geo\/china-cities\.json'\)/);
     expect(source).toMatch(/setBoundaries\(buildCityBoundaryIndex\(/);
     const boundaryAt = source.indexOf("fetch('/geo/china-cities.json')");
     const boundaryBlock = source.slice(boundaryAt, source.indexOf('} catch (err)', boundaryAt));
-    // 边界数据在 map 数据加载之后、独立 try 内加载，失败不会触发 map 的 loadError
+    // 县级补充数据在 map 数据加载之后、独立 try 内加载，失败不会触发 map 的 loadError
     expect(boundaryBlock).not.toMatch(/setLoadError/);
   });
 
-  it('边界轮廓缓存成 Path2D，随尺寸与数据版本重建，不参与每帧投影', () => {
+  it('边界轮廓缓存成 Path2D，随尺寸与市块数量重建，不参与每帧投影', () => {
     expect(source).toMatch(/cityPaths: Map<string, Path2D>/);
     expect(source).toMatch(/const cityPaths = new Map<string, Path2D>\(\)/);
     expect(source).toMatch(/cityPaths\.set\(code, projectPath\(projection, feature\)\)/);
     expect(source).toMatch(/const \{ projection, basePath, chinaPath, cityOutline, cityPaths \} = geoCacheRef\.current/);
+    expect(source).toMatch(/prefectureKey/);
     expect(source).toMatch(/boundaryIndex\.size/);
   });
 
-  it('所有城市边界合成一条路径，市界一次描完', () => {
+  it('全部市块合成一条市界路径，市界一次描完；台湾省级单元不重复描边', () => {
     expect(source).toMatch(/cityOutline = new Path2D\(\)/);
-    expect(source).toMatch(/for \(const path of cityPaths\.values\(\)\) cityOutline\.addPath\(path\)/);
+    expect(source).toMatch(/for \(const feature of currentAssets\.prefectures\.features\)/);
+    expect(source).toMatch(/cityOutline\.addPath\(path\)/);
+    expect(source).toMatch(/properties\?\.level !== 'province'\) cityOutline\.addPath\(path\)/);
     expect(source).toMatch(/if \(cityOutline\) \{[\s\S]{0,160}ctx\.stroke\(cityOutline\)/);
   });
 
-  it('中国边界数据在进入投影前先修正环向，d3 才不会反向填满画布', () => {
+  it('省界与市块在进入投影前都先修正环向，d3 才不会反向填满画布', () => {
     expect(source).toMatch(
       /const china = rewindForD3\(\(await chinaRes\.json\(\)\) as FeatureCollection<Geometry>\)/,
+    );
+    expect(source).toMatch(
+      /const prefectures = rewindForD3\(\(await prefectureRes\.json\(\)\) as FeatureCollection<Geometry>\)/,
     );
     expect(source).toMatch(/rewindForD3\(\(await southSeaRes\.json\(\)\) as Feature<Geometry>\)/);
     expect(source).toMatch(/buildCityBoundaryIndex\(rewindForD3\(/);
   });
 
-  it('直辖市与特别行政区用省级轮廓，其余用 ADM2 城市边界', () => {
+  it('直辖市与特别行政区用省级轮廓，地级市直接复用市块轮廓', () => {
     expect(source).toMatch(/REGION_PROVINCE_BY_CODE/);
     expect(source).toMatch(/provinceFeatureByName\(currentAssets\.china/);
+    expect(source).toMatch(/for \(const code of properties\?\.codes \?\? \[\]\)/);
     expect(source).toMatch(/if \(!cityPaths\.has\(code\)\)/);
   });
 
