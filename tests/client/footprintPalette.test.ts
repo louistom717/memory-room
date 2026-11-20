@@ -24,25 +24,27 @@ describe('两套渲染分支', () => {
   });
 });
 
-describe('米色基调与三档解耦', () => {
-  it('页面底色与图例默认值与地图默认三档一致，统一是米色系', () => {
-    expect(css).toMatch(/\.footprint\s*\{[^}]*background:\s*#efe9de/);
-    expect(css).toMatch(/\.fp-legend-dot\s*\{[^}]*background:\s*#7d6450/);
-    expect(css).toMatch(/\.fp-legend-swatch\s*\{[^}]*background:\s*#ece5d8/);
-    expect(css).toMatch(/\.fp-legend-line\s*\{[^}]*background:\s*#57483b/);
+describe('蓝色基调与三档解耦', () => {
+  it('页面底色与图例默认值与地图默认三档一致，统一是蓝色系', () => {
+    expect(css).toMatch(/\.footprint\s*\{[^}]*background:\s*#dce8eb/);
+    expect(css).toMatch(/\.fp-legend-dot\s*\{[^}]*background:\s*#0f2f45/);
+    expect(css).toMatch(/\.fp-legend-swatch\s*\{[^}]*background:\s*#4a8fa6/);
+    expect(css).toMatch(/\.fp-legend-line\s*\{[^}]*background:\s*#a9cfd9/);
   });
 
-  it('底图只由未点亮色派生，点亮只用于填充与标记，边界只用于描边', () => {
+  it('海陆只由未点亮派生，海岸线与边界只取边界线色，点亮只用于填充与标记', () => {
     expect(source).toMatch(/ocean\.addColorStop\(0, footprintShade\(unlitColor, 255, 0\.45\)\)/);
     expect(source).toMatch(/ctx\.fillStyle = footprintShade\(unlitColor, 0, 0\.08\)/);
-    // 底图阶段（海面、陆地、轮廓）完全不引用点亮色与边界色。
+    // 底图阶段（海面与陆地填充）完全不引用点亮色；轮廓描边只取边界线色。
+    const baseStart = source.indexOf('// 底图：海面与陆地');
     const baseBlock = source.slice(
-      source.indexOf('ctx.setTransform(dpr'),
-      source.indexOf('// 底图直接绘制'),
+      baseStart,
+      source.indexOf("if (mode === 'china')", baseStart),
     );
     expect(baseBlock.length).toBeGreaterThan(0);
-    expect(baseBlock).not.toMatch(/\blitColor\b|borderColor/);
-    // 点亮色与边界色不会被拿去派生底图，改任一档都不影响底图。
+    expect(baseBlock).not.toMatch(/\blitColor\b/);
+    expect(baseBlock).toMatch(/ctx\.strokeStyle = borderColor;/);
+    // 点亮色与边界色不会被拿去派生海陆，改任一档都不影响底图。
     expect(source).not.toMatch(/footprintShade\(litColor/);
     expect(source).not.toMatch(/footprintShade\(borderColor/);
   });
@@ -59,7 +61,7 @@ describe('无雾层', () => {
 
   it('未点亮区域直接清晰可见：底图之后直接描省界，没有中间覆盖层', () => {
     const landAt = source.indexOf('ctx.fill(basePath)');
-    const provinceAt = source.indexOf('chinaProvinceStroke(view.scale)');
+    const provinceAt = source.indexOf('chinaProvinceStroke(view.scale, borderColor)');
     expect(landAt).toBeGreaterThan(-1);
     expect(provinceAt).toBeGreaterThan(landAt);
   });
@@ -78,7 +80,7 @@ describe('点亮城市更醒目且没有扩散效果', () => {
     expect(source).toMatch(/const litColor = footprintColors\.lit/);
     expect(source).toMatch(/style=\{\{ background: footprintColors\.lit \}\}/);
     expect(source).not.toMatch(/#b8875a/);
-    expect(css).toMatch(/\.fp-legend-dot\s*\{[^}]*background:\s*#7d6450/);
+    expect(css).toMatch(/\.fp-legend-dot\s*\{[^}]*background:\s*#0f2f45/);
   });
 
   it('图例为已点亮、未点亮、边界线各给出一个样本', () => {
@@ -86,7 +88,7 @@ describe('点亮城市更醒目且没有扩散效果', () => {
     expect(source).toMatch(/className="fp-legend-swatch" style=\{\{ background: footprintColors\.unlit \}\}/);
     expect(source).toMatch(/className="fp-legend-line" style=\{\{ background: footprintColors\.border \}\}/);
     expect(source).toMatch(/已点亮[\s\S]{0,220}未点亮[\s\S]{0,220}边界线/);
-    // 未点亮样本需要描边才在米色图例底上可见；边界线样本是短横线。
+    // 未点亮样本需要描边才在浅色图例底上可见；边界线样本是短横线。
     expect(css).toMatch(/\.fp-legend-swatch\s*\{[^}]*border:\s*1px solid/);
     expect(css).toMatch(/\.fp-legend-line\s*\{[^}]*height:\s*2px/);
   });

@@ -17,8 +17,22 @@ describe('点亮城市绘制行政边界', () => {
     expect(source).toMatch(/cityPaths: Map<string, Path2D>/);
     expect(source).toMatch(/const cityPaths = new Map<string, Path2D>\(\)/);
     expect(source).toMatch(/cityPaths\.set\(code, projectPath\(projection, feature\)\)/);
-    expect(source).toMatch(/const \{ projection, basePath, chinaPath, cityPaths \} = geoCacheRef\.current/);
+    expect(source).toMatch(/const \{ projection, basePath, chinaPath, cityOutline, cityPaths \} = geoCacheRef\.current/);
     expect(source).toMatch(/boundaryIndex\.size/);
+  });
+
+  it('所有城市边界合成一条路径，市界一次描完', () => {
+    expect(source).toMatch(/cityOutline = new Path2D\(\)/);
+    expect(source).toMatch(/for \(const path of cityPaths\.values\(\)\) cityOutline\.addPath\(path\)/);
+    expect(source).toMatch(/if \(cityOutline\) \{[\s\S]{0,160}ctx\.stroke\(cityOutline\)/);
+  });
+
+  it('中国边界数据在进入投影前先修正环向，d3 才不会反向填满画布', () => {
+    expect(source).toMatch(
+      /const china = rewindForD3\(\(await chinaRes\.json\(\)\) as FeatureCollection<Geometry>\)/,
+    );
+    expect(source).toMatch(/rewindForD3\(\(await southSeaRes\.json\(\)\) as Feature<Geometry>\)/);
+    expect(source).toMatch(/buildCityBoundaryIndex\(rewindForD3\(/);
   });
 
   it('直辖市与特别行政区用省级轮廓，其余用 ADM2 城市边界', () => {
@@ -42,22 +56,23 @@ describe('点亮城市绘制行政边界', () => {
     );
 
     const fillAt = source.indexOf('ctx.fillStyle = litColor;');
+    const provinceAt = source.indexOf('chinaProvinceStroke(view.scale, borderColor)');
+    const cityAt = source.indexOf('ctx.stroke(cityOutline)');
     const dotsAt = source.indexOf('// 已点亮的城市');
     const labelsAt = source.indexOf('// 城市名');
     expect(fillAt).toBeGreaterThan(-1);
-    expect(dotsAt).toBeGreaterThan(fillAt);
+    expect(provinceAt).toBeGreaterThan(fillAt);
+    expect(cityAt).toBeGreaterThan(provinceAt);
+    expect(dotsAt).toBeGreaterThan(cityAt);
     expect(labelsAt).toBeGreaterThan(dotsAt);
-    // 城市区域填充块只在 China 分支内（世界模式没有市级几何，只画点位），
-    // 但配色规则不再按模式分支。
-    const chinaAt = source.lastIndexOf("if (mode === 'china')", fillAt);
-    const blockEnd = source.indexOf('ctx.restore()', fillAt);
-    expect(chinaAt).toBeGreaterThan(-1);
-    expect(source.slice(chinaAt, blockEnd)).toContain('ctx.fillStyle = litColor;');
-    expect(source.slice(chinaAt, blockEnd)).toContain('ctx.strokeStyle = borderColor;');
-    // 世界模式的点亮标记同样是不透明的 litColor。
-    expect(source.indexOf('ctx.fillStyle = litColor;', blockEnd)).toBeGreaterThan(blockEnd);
-    expect(source).toMatch(/for \(const location of lit\) \{\s*const path = cityPaths\.get\(location\.cityCode\);/);
-    expect(source).toMatch(/ctx\.fill\(path\);\s*ctx\.stroke\(path\);/);
+    // 点亮区域在城市几何上整块填充，不描城市自己的轮廓（市界随后统一描）。
+    expect(source).toMatch(
+      /for \(const location of lit\) \{\s*const path = cityPaths\.get\(location\.cityCode\);\s*if \(path\) ctx\.fill\(path\);/,
+    );
+    // 省界颜色由「边界线」传入，不再内置写死。
+    expect(source).not.toMatch(/CHINA_PROVINCE_STROKE\.color/);
+    // 点亮标记同样是不透明的 litColor，两种模式共用。
+    expect(source).toMatch(/\/\/ 已点亮的城市[\s\S]{0,800}ctx\.fillStyle = litColor;/);
   });
 
   it('描边细、屏幕线宽恒定，放大时相对轮廓收细，并保留圆角连接避免锯齿', () => {

@@ -1,5 +1,5 @@
 import { geoMercator, geoNaturalEarth1, type GeoProjection } from 'd3-geo';
-import type { Feature, Geometry } from 'geojson';
+import type { Feature, FeatureCollection, Geometry } from 'geojson';
 import { hexToRgb, normalizeHexColor, rgbToHex } from './color.ts';
 import type { FootprintColors } from './types.ts';
 
@@ -21,30 +21,30 @@ export const CHINA_MAIN_BOUNDS = {
 } as const;
 
 /**
- * 已点亮城市的标记色：与米色底图同属暖色系，低饱和深褐，层次清楚又不撞色。
+ * 已点亮城市的填充与标记色：深海蓝，压在青蓝底图上一眼可辨。
  * 两种地图共用，不按模式区分。
  */
-export const LIT_CITY_COLOR = '#7d6450';
+export const LIT_CITY_COLOR = '#0f2f45';
 
 /**
- * 已点亮城市的行政边界描边：颜色与线宽都由「边界线」色单独控制，不受填充与底图影响。
+ * 已点亮城市的行政边界描边：只有线宽是固定值，颜色完全由「边界线」这一档控制。
  * 边界数据按官方 adcode 取自 DataV GeoAtlas，见 public/geo/SOURCES.json。
  */
 export const CITY_BOUNDARY_STROKE = {
-  width: 1.1,
+  width: 0.6,
 } as const;
 
 /**
- * 足迹默认配色：以米色为底，点亮与边界用同色系的深浅变化拉开层次。
- *   已点亮 #7d6450（暖褐，城市标记与不透明区域填充）、
- *   未点亮 #ece5d8（米色，陆地、海面与未点亮区域）、
- *   边界线 #57483b（深褐，点亮城市的行政区划描边）。
+ * 足迹默认配色：一套蓝色系。
+ *   已点亮 #0f2f45（深海蓝，城市标记与不透明区域填充）、
+ *   未点亮 #4a8fa6（青蓝，海洋、陆地与未点亮城市区域）、
+ *   边界线 #a9cfd9（浅雾蓝，省界、市界与海岸线的细描边）。
  * 两种地图共用这一套默认值；三者独立保存，互不派生。
  */
 export const DEFAULT_FOOTPRINT_COLORS: FootprintColors = {
   lit: LIT_CITY_COLOR,
-  unlit: '#ece5d8',
-  border: '#57483b',
+  unlit: '#4a8fa6',
+  border: '#a9cfd9',
 };
 
 /**
@@ -57,13 +57,22 @@ export const LEGACY_FOOTPRINT_COLORS: FootprintColors = {
 };
 
 /**
- * 上一版的默认配色；同样迁移到当前默认。只在这三档完全一致时触发，
- * 用户改过任意一档都视为自定义配色，原样保留。
+ * 上一版（灰绿系）的默认配色；迁移到当前默认。
  */
 export const PREVIOUS_FOOTPRINT_COLORS: FootprintColors = {
   lit: '#52705f',
   unlit: '#e9e2d5',
   border: '#3f5548',
+};
+
+/**
+ * 再上一版（米色系）的默认配色；同样迁移到当前蓝色系默认。
+ * 只有三档整体完全一致才迁移，用户改过任意一档都视为自定义配色。
+ */
+export const BEIGE_FOOTPRINT_COLORS: FootprintColors = {
+  lit: '#7d6450',
+  unlit: '#ece5d8',
+  border: '#57483b',
 };
 
 /** 校验用户保存的三档配色；任一缺失或非法都返回 null，由调用方回退默认值。 */
@@ -78,7 +87,7 @@ export function normalizeFootprintColors(input: unknown): FootprintColors | null
 
 /** 是否恰好等于某套历史默认配色：只有三档整体一致才算旧默认，改过任意一档都视为自定义。 */
 function isMigratableFootprintColors(colors: FootprintColors): boolean {
-  return [LEGACY_FOOTPRINT_COLORS, PREVIOUS_FOOTPRINT_COLORS].some(
+  return [LEGACY_FOOTPRINT_COLORS, PREVIOUS_FOOTPRINT_COLORS, BEIGE_FOOTPRINT_COLORS].some(
     (legacy) =>
       colors.lit === legacy.lit &&
       colors.unlit === legacy.unlit &&
@@ -124,12 +133,12 @@ export function footprintShade(hex: string, target: 0 | 255, amount: number): st
 }
 
 /**
- * 中国地图的省份分界线：细、半透明，不抢城市点位。
+ * 中国地图的省份分界线：只约定线宽，颜色由「边界线」这一档传入。
+ * 细线不抢城市点位，放大时按比例收窄。
  */
 export const CHINA_PROVINCE_STROKE = {
-  color: 'rgba(96, 92, 80, 0.46)',
-  minWidth: 0.4,
-  maxWidth: 1.1,
+  minWidth: 0.35,
+  maxWidth: 1,
   baseWidth: 0.7,
 } as const;
 
@@ -169,14 +178,63 @@ export function createChinaProjection(width: number, height: number): GeoProject
     .translate([width / 2 - scale * centerLon, height / 2 + scale * centerY]);
 }
 
-/** 按当前缩放换算省界线宽：放大后线不加粗，保持细线。 */
-export function chinaProvinceStroke(scale: number): { color: string; lineWidth: number } {
+/** 按当前缩放换算省界线宽：放大后线不加粗，保持细线；颜色只取「边界线」档。 */
+export function chinaProvinceStroke(scale: number, color: string): { color: string; lineWidth: number } {
   const safe = Number.isFinite(scale) && scale > 0 ? scale : 1;
   return {
-    color: CHINA_PROVINCE_STROKE.color,
+    color,
     lineWidth: Math.min(
       CHINA_PROVINCE_STROKE.maxWidth,
       Math.max(CHINA_PROVINCE_STROKE.minWidth, CHINA_PROVINCE_STROKE.baseWidth / safe),
     ),
   };
+}
+
+type Ring = number[][];
+
+/** 平面鞋带公式：>0 为逆时针，<0 为顺时针。 */
+function ringSignedArea(ring: Ring): number {
+  let sum = 0;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    sum += ring[j][0] * ring[i][1] - ring[i][0] * ring[j][1];
+  }
+  return sum / 2;
+}
+
+/** d3-geo 的球面多边形要求外环顺时针、孔洞逆时针；与 RFC 7946 相反，这里统一纠正。 */
+function rewindPolygon(polygon: Ring[]): Ring[] {
+  return polygon.map((ring, index) => {
+    const wantClockwise = index === 0;
+    const isClockwise = ringSignedArea(ring) < 0;
+    return isClockwise === wantClockwise ? ring : ring.slice().reverse();
+  });
+}
+
+function rewindGeometry(geometry: Geometry): Geometry {
+  if (geometry.type === 'Polygon') {
+    return { ...geometry, coordinates: rewindPolygon(geometry.coordinates as Ring[]) };
+  }
+  if (geometry.type === 'MultiPolygon') {
+    return { ...geometry, coordinates: (geometry.coordinates as Ring[][]).map(rewindPolygon) };
+  }
+  return geometry;
+}
+
+/**
+ * 把 GeoJSON 环向修正为 d3-geo 的球面约定（外环顺时针）。
+ * DataV / geoBoundaries 生成的多边形是 RFC 7946 的逆时针，直接交给 d3 会被理解成
+ * “全球减去该区域”，填充后整块画布被铺满、省界与市界限也被挤到画布外，
+ * 表现为整片同色、没有边界。渲染前统一走这里，两种地图的轮廓才一致。
+ */
+export function rewindForD3<T extends Feature<Geometry> | FeatureCollection<Geometry>>(object: T): T {
+  if (object.type === 'FeatureCollection') {
+    return {
+      ...object,
+      features: object.features.map((feature) => ({
+        ...feature,
+        geometry: rewindGeometry(feature.geometry),
+      })),
+    } as T;
+  }
+  return { ...object, geometry: rewindGeometry(object.geometry) } as T;
 }

@@ -17,6 +17,7 @@ import {
   createWorldProjection,
   footprintShade,
   resolveFootprintColors,
+  rewindForD3,
 } from '../../shared/footprintMap.ts';
 import ColorPicker from '../components/ColorPicker.tsx';
 import {
@@ -49,7 +50,9 @@ interface GeoCache {
   basePath: Path2D;
   /** 中国分省界线与右下角小图共用的轮廓 */
   chinaPath: Path2D;
-  /** 已点亮城市的行政边界，按城市编码索引 */
+  /** 全部城市的行政边界合成为一条路径，用于统一描绘市界 */
+  cityOutline: Path2D | null;
+  /** 城市行政边界，按城市编码索引（用于点亮填充） */
   cityPaths: Map<string, Path2D>;
 }
 
@@ -187,10 +190,13 @@ export default function FootprintPage() {
         ]);
         if (!worldRes.ok || !chinaRes.ok || !cityRes.ok) throw new Error('地图数据加载失败');
         const topology = (await worldRes.json()) as Topology;
-        const china = (await chinaRes.json()) as FeatureCollection<Geometry>;
+        // 中国边界数据是 RFC 7946 的逆时针环向，d3 需要顺时针，否则会被当成“全球减去该区域”。
+        const china = rewindForD3((await chinaRes.json()) as FeatureCollection<Geometry>);
         const rawCities = (await cityRes.json()) as unknown;
         const list = Array.isArray(rawCities) ? rawCities.filter(isCityRecord) : [];
-        const southSea = southSeaRes?.ok ? ((await southSeaRes.json()) as Feature<Geometry>) : null;
+        const southSea = southSeaRes?.ok
+          ? rewindForD3((await southSeaRes.json()) as Feature<Geometry>)
+          : null;
         if (!alive) return;
         setAssets({
           countries: feature(topology, topology.objects.countries as GeometryCollection) as unknown as FeatureCollection<Geometry>,
@@ -204,7 +210,7 @@ export default function FootprintPage() {
           const boundaryRes = await fetch('/geo/china-cities.json');
           if (boundaryRes.ok) {
             const rawBoundaries = (await boundaryRes.json()) as unknown;
-            if (alive) setBoundaries(buildCityBoundaryIndex(rawBoundaries));
+            if (alive) setBoundaries(buildCityBoundaryIndex(rewindForD3(rawBoundaries as FeatureCollection<Geometry>)));
           }
         } catch {
           // 忽略：没有边界数据时退回旧的圆圈标记
@@ -272,6 +278,7 @@ export default function FootprintPage() {
     if (!geoCacheRef.current || geoCacheRef.current.key !== cacheKey) {
       const projection = mode === 'world' ? createWorldProjection(w, h) : createChinaProjection(w, h);
       const cityPaths = new Map<string, Path2D>();
+      let cityOutline: Path2D | null = null;
       if (mode === 'china') {
         // 直辖市与特别行政区没有独立的地级市边界，先用底图的省级轮廓；
         // 市界文件里也不再包含这些条目，避免出现区内分区。
@@ -282,16 +289,20 @@ export default function FootprintPage() {
         for (const [code, feature] of boundaryIndex) {
           if (!cityPaths.has(code)) cityPaths.set(code, projectPath(projection, feature));
         }
+        // 市界一次合成，逐帧只描一条路径；缺边界的城市（台湾各市、三沙等）自然不参与。
+        cityOutline = new Path2D();
+        for (const path of cityPaths.values()) cityOutline.addPath(path);
       }
       geoCacheRef.current = {
         key: cacheKey,
         projection,
         basePath: projectPath(projection, mode === 'world' ? currentAssets.countries : currentAssets.china),
         chinaPath: projectPath(projection, currentAssets.china),
+        cityOutline,
         cityPaths,
       };
     }
-    const { projection, basePath, chinaPath, cityPaths } = geoCacheRef.current;
+    const { projection, basePath, chinaPath, cityOutline, cityPaths } = geoCacheRef.current;
     const view = viewRef.current;
     const litColor = footprintColors.lit;
     const unlitColor = footprintColors.unlit;
@@ -307,53 +318,47 @@ export default function FootprintPage() {
     ctx.fillStyle = ocean;
     ctx.fillRect(0, 0, w, h);
 
+    // 底图：海面与陆地都只由「未点亮」派生，海岸线细描边只取「边界线」，
+    // 世界与中国两种地图走完全相同的这一套画法。
     ctx.save();
     ctx.translate(view.x, view.y);
     ctx.scale(view.scale, view.scale);
     ctx.fillStyle = footprintShade(unlitColor, 0, 0.08);
     ctx.fill(basePath);
-    ctx.strokeStyle = 'rgba(84, 82, 74, 0.4)';
+    ctx.strokeStyle = borderColor;
     ctx.lineWidth = 0.55 / view.scale;
     ctx.stroke(basePath);
     ctx.restore();
 
-    // 底图直接绘制，未点亮区域清晰可见。
-
-    // 中国地图：分省界线。线细、半透明，放大后也不会变粗，
-    // 点亮的城市标记仍然是视觉重点。
     if (mode === 'china') {
-      const province = chinaProvinceStroke(view.scale);
-      ctx.save();
-      ctx.translate(view.x, view.y);
-      ctx.scale(view.scale, view.scale);
-      ctx.strokeStyle = province.color;
-      ctx.lineWidth = province.lineWidth / view.scale;
-      ctx.lineJoin = 'round';
-      ctx.stroke(chinaPath);
-      ctx.restore();
-
-      // 点亮城市的行政边界：整块填充 + 细描边，衬在分省界线之上、城市圆圈之下。
-      // 填充只取「已点亮」、描边只取「边界线」，都是不透明实色，底图不再透上来；
-      // 两种地图共用同一套规则，改任一档都不会影响另一档的呈现。
+      // 已点亮城市：按行政区轮廓整块填「已点亮」，不透明实色，底图不再透上来。
       if (lit.length > 0 && cityPaths.size > 0) {
         ctx.save();
         ctx.translate(view.x, view.y);
         ctx.scale(view.scale, view.scale);
         ctx.fillStyle = litColor;
-        ctx.strokeStyle = borderColor;
-        // 画布已按视图缩放：除以 scale 后，线宽在屏幕上保持恒定细线，
-        // 城市被放大时相对轮廓自然变细，且不会随缩放变粗或糊边。
-        ctx.lineWidth = CITY_BOUNDARY_STROKE.width / view.scale;
-        ctx.lineJoin = 'round';
-        ctx.lineCap = 'round';
         for (const location of lit) {
           const path = cityPaths.get(location.cityCode);
-          if (!path) continue;
-          ctx.fill(path);
-          ctx.stroke(path);
+          if (path) ctx.fill(path);
         }
         ctx.restore();
       }
+
+      // 省界与市界：线细、不糊进底色，颜色只由「边界线」控制，线宽随缩放收窄。
+      const province = chinaProvinceStroke(view.scale, borderColor);
+      ctx.save();
+      ctx.translate(view.x, view.y);
+      ctx.scale(view.scale, view.scale);
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = province.color;
+      ctx.lineWidth = province.lineWidth / view.scale;
+      ctx.stroke(chinaPath);
+      if (cityOutline) {
+        ctx.lineWidth = CITY_BOUNDARY_STROKE.width / view.scale;
+        ctx.stroke(cityOutline);
+      }
+      ctx.restore();
     }
 
     const toScreen = (lng: number, lat: number) => {
@@ -375,13 +380,15 @@ export default function FootprintPage() {
         const active = hoveredCode === city.code;
         ctx.beginPath();
         ctx.arc(point.x, point.y, active ? 5 : 3, 0, Math.PI * 2);
-        ctx.strokeStyle = active ? 'rgba(60, 58, 50, 0.9)' : 'rgba(80, 78, 70, 0.5)';
+        // 未点亮城市的小空心点由「未点亮」派生，与底图同源、不额外引色。
+        const hintColor = footprintShade(unlitColor, 0, active ? 0.6 : 0.4);
+        ctx.strokeStyle = hintColor;
         ctx.lineWidth = active ? 1.6 : 1;
         ctx.stroke();
         if (active) {
           ctx.beginPath();
           ctx.arc(point.x, point.y, 1.4, 0, Math.PI * 2);
-          ctx.fillStyle = 'rgba(60, 58, 50, 0.9)';
+          ctx.fillStyle = hintColor;
           ctx.fill();
         }
       }
@@ -415,9 +422,9 @@ export default function FootprintPage() {
         if (!point) continue;
         const label = cityByCode(citiesRef.current, location.cityCode)?.nameZh ?? location.cityName;
         ctx.lineWidth = 3;
-        ctx.strokeStyle = 'rgba(248, 246, 240, 0.9)';
+        ctx.strokeStyle = 'rgba(8, 34, 48, 0.72)';
         ctx.strokeText(label, point.x + 10, point.y + 1);
-        ctx.fillStyle = '#3c3a32';
+        ctx.fillStyle = '#f3fafc';
         ctx.fillText(label, point.x + 10, point.y + 1);
       }
     }
@@ -428,9 +435,9 @@ export default function FootprintPage() {
         if (point) {
           const label = cityByCode(citiesRef.current, location.cityCode)?.nameZh ?? location.cityName;
           ctx.lineWidth = 3;
-          ctx.strokeStyle = 'rgba(248, 246, 240, 0.92)';
+          ctx.strokeStyle = 'rgba(8, 34, 48, 0.72)';
           ctx.strokeText(label, point.x + 10, point.y + 1);
-          ctx.fillStyle = '#3c3a32';
+          ctx.fillStyle = '#f3fafc';
           ctx.fillText(label, point.x + 10, point.y + 1);
         }
       }
@@ -476,7 +483,7 @@ export default function FootprintPage() {
         geoPath(insetProjection, ctx)(object);
         ctx.fillStyle = footprintShade(unlitColor, 0, 0.08);
         ctx.fill();
-        ctx.strokeStyle = 'rgba(84, 82, 74, 0.42)';
+        ctx.strokeStyle = borderColor;
         ctx.lineWidth = 0.7;
         ctx.stroke();
       };

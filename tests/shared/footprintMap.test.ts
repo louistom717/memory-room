@@ -1,5 +1,9 @@
+import { readFileSync } from 'node:fs';
+import { geoArea, geoPath, type GeoContext } from 'd3-geo';
+import type { Feature, FeatureCollection, Geometry } from 'geojson';
 import { describe, expect, it } from 'vitest';
 import {
+  BEIGE_FOOTPRINT_COLORS,
   CHINA_MAIN_BOUNDS,
   CHINA_PROVINCE_STROKE,
   DEFAULT_FOOTPRINT_COLORS,
@@ -14,6 +18,7 @@ import {
   migrateFootprintColors,
   normalizeFootprintColors,
   resolveFootprintColors,
+  rewindForD3,
 } from '../../src/shared/footprintMap.ts';
 
 function alphaOf(color: string): number {
@@ -33,38 +38,40 @@ function colorDistance(a: string, b: string): number {
 }
 
 describe('中国地图省界', () => {
-  it('省界线半透明：清晰可见，但不会抢过城市点位', () => {
-    const alpha = alphaOf(CHINA_PROVINCE_STROKE.color);
-    expect(alpha).toBeGreaterThan(0.2);
-    expect(alpha).toBeLessThan(0.7);
+  it('颜色完全由「边界线」传入，不内置写死颜色', () => {
+    expect(CHINA_PROVINCE_STROKE).not.toHaveProperty('color');
+    expect(chinaProvinceStroke(1, '#123456').color).toBe('#123456');
+    expect(chinaProvinceStroke(3, '#abcdef').color).toBe('#abcdef');
   });
 
   it('线宽随缩放收窄，但有上下限，全图与放大后都是细线', () => {
-    expect(chinaProvinceStroke(1).lineWidth).toBeCloseTo(0.7);
-    expect(chinaProvinceStroke(2).lineWidth).toBeCloseTo(0.4);
-    expect(chinaProvinceStroke(7).lineWidth).toBe(0.4);
-    expect(chinaProvinceStroke(0.2).lineWidth).toBeCloseTo(1.1);
-    expect(chinaProvinceStroke(Number.NaN).lineWidth).toBeCloseTo(0.7);
-    expect(chinaProvinceStroke(-3).lineWidth).toBeCloseTo(0.7);
+    expect(chinaProvinceStroke(1, '#000').lineWidth).toBeCloseTo(0.7);
+    expect(chinaProvinceStroke(2, '#000').lineWidth).toBeCloseTo(0.35);
+    expect(chinaProvinceStroke(7, '#000').lineWidth).toBe(0.35);
+    expect(chinaProvinceStroke(0.2, '#000').lineWidth).toBeCloseTo(1);
+    expect(chinaProvinceStroke(Number.NaN, '#000').lineWidth).toBeCloseTo(0.7);
+    expect(chinaProvinceStroke(-3, '#000').lineWidth).toBeCloseTo(0.7);
   });
 });
 
 describe('已点亮城市的标记色', () => {
-  it('与暖纸色底图反差明显，且比原来的浅棕色更醒目', () => {
-    expect(LIT_CITY_COLOR).toBe('#7d6450');
-    const base = footprintShade(DEFAULT_FOOTPRINT_COLORS.unlit, 0, 0.08);
-    const distance = colorDistance(LIT_CITY_COLOR, base);
-    expect(distance).toBeGreaterThan(180);
-    expect(distance).toBeGreaterThan(colorDistance('#b8875a', base));
+  it('比青蓝底图更深，区域填充与标记点都能一眼分辨', () => {
+    expect(LIT_CITY_COLOR).toBe('#0f2f45');
+    const land = footprintShade(DEFAULT_FOOTPRINT_COLORS.unlit, 0, 0.08);
+    expect(colorDistance(LIT_CITY_COLOR, land)).toBeGreaterThan(120);
+    // 点亮色比陆地更暗，浅色细线与白色标记外圈都能压在上面。
+    const [lr, lg, lb] = rgbOf(LIT_CITY_COLOR);
+    const [r, g, b] = rgbOf(land);
+    expect(lr + lg + lb).toBeLessThan(r + g + b);
   });
 });
 
 describe('足迹三档配色', () => {
-  it('默认配色是一套米色系：暖褐点亮、米色底图、深褐边界线，三档都是不透明实色', () => {
+  it('默认配色是一套蓝色系：深海蓝点亮、青蓝底图、浅雾蓝边界线，三档都是不透明实色', () => {
     expect(DEFAULT_FOOTPRINT_COLORS).toEqual({
-      lit: '#7d6450',
-      unlit: '#ece5d8',
-      border: '#57483b',
+      lit: '#0f2f45',
+      unlit: '#4a8fa6',
+      border: '#a9cfd9',
     });
     expect(DEFAULT_FOOTPRINT_COLORS.lit).toBe(LIT_CITY_COLOR);
     // 三档全部是 #rrggbb 实色，不靠透明度叠底，改任一档都不会改变另外两档的最终像素。
@@ -83,8 +90,9 @@ describe('足迹三档配色', () => {
     });
   });
 
-  it('两套旧默认三档整体迁移到新默认，改过任意一档则原样保留', () => {
-    for (const legacy of [LEGACY_FOOTPRINT_COLORS, PREVIOUS_FOOTPRINT_COLORS]) {
+  it('三套旧默认三档整体迁移到新默认，改过任意一档则原样保留', () => {
+    const legacySets = [LEGACY_FOOTPRINT_COLORS, PREVIOUS_FOOTPRINT_COLORS, BEIGE_FOOTPRINT_COLORS];
+    for (const legacy of legacySets) {
       expect(resolveFootprintColors(legacy)).toEqual(DEFAULT_FOOTPRINT_COLORS);
       expect(migrateFootprintColors(legacy)).toEqual(DEFAULT_FOOTPRINT_COLORS);
     }
@@ -94,7 +102,7 @@ describe('足迹三档配色', () => {
     expect(migrateFootprintColors(custom)).toBe(custom);
 
     // 只改了一档：其余两档虽与旧默认相同，也整体保留，不触发迁移。
-    for (const legacy of [LEGACY_FOOTPRINT_COLORS, PREVIOUS_FOOTPRINT_COLORS]) {
+    for (const legacy of legacySets) {
       const partiallyCustom = { ...legacy, unlit: '#d8d2c4' };
       expect(resolveFootprintColors(partiallyCustom)).toEqual(partiallyCustom);
       expect(migrateFootprintColors(partiallyCustom)).toBe(partiallyCustom);
@@ -177,5 +185,70 @@ describe('足迹地图位置', () => {
     const east = china([135, 30]);
     expect((west?.[0] ?? 0) + (east?.[0] ?? 0)).toBeCloseTo(width, 0);
     expect(east?.[0] ?? 0).toBeGreaterThan(west?.[0] ?? 0);
+  });
+});
+
+function readGeo(file: string): FeatureCollection<Geometry> {
+  return JSON.parse(
+    readFileSync(new URL(`../../public/geo/${file}`, import.meta.url), 'utf8'),
+  ) as FeatureCollection<Geometry>;
+}
+
+/** 用中国主图投影把轮廓跑一遍，收集投影后的像素范围。 */
+function projectedBounds(object: Feature<Geometry> | FeatureCollection<Geometry>) {
+  const box = { minX: Infinity, maxX: -Infinity, minY: Infinity, maxY: -Infinity };
+  const track = (x: number, y: number) => {
+    box.minX = Math.min(box.minX, x);
+    box.maxX = Math.max(box.maxX, x);
+    box.minY = Math.min(box.minY, y);
+    box.maxY = Math.max(box.maxY, y);
+  };
+  const context = {
+    beginPath: () => undefined,
+    moveTo: track,
+    lineTo: track,
+    arc: () => undefined,
+    closePath: () => undefined,
+  } satisfies GeoContext;
+  geoPath(createChinaProjection(1000, 640), context)(object);
+  return box;
+}
+
+describe('中国边界环向（d3 球面约定）', () => {
+  it('省份与城市轮廓经 rewind 后各自只覆盖有限面积，不再被当成“全球减去该区域”', () => {
+    for (const file of ['china-provinces.json', 'china-cities.json']) {
+      const raw = readGeo(file);
+      const rewound = rewindForD3(raw);
+      expect(rewound.features.length).toBe(raw.features.length);
+      for (const feature of rewound.features) {
+        const area = geoArea(feature);
+        expect(area).toBeGreaterThan(0);
+        expect(area).toBeLessThan(Math.PI);
+      }
+    }
+  });
+
+  it('投影后的中国轮廓落在画布范围内，整幅画布不会被子午线补片铺满', () => {
+    const china = rewindForD3(readGeo('china-provinces.json'));
+    const box = projectedBounds(china);
+    expect(box.minX).toBeGreaterThan(-100);
+    expect(box.maxX).toBeLessThan(1100);
+    expect(box.minY).toBeGreaterThan(-100);
+    expect(box.maxY).toBeLessThan(740);
+    // 城市轮廓同样必须落在主图内，否则点亮填充会盖住整块画布。
+    const cities = rewindForD3(readGeo('china-cities.json'));
+    const cityBox = projectedBounds(cities);
+    expect(cityBox.minX).toBeGreaterThan(-100);
+    expect(cityBox.maxX).toBeLessThan(1100);
+    expect(cityBox.minY).toBeGreaterThan(-100);
+    expect(cityBox.maxY).toBeLessThan(740);
+  });
+
+  it('rewind 幂等，且返回新对象、不改动原始数据', () => {
+    const raw = readGeo('china-provinces.json');
+    const once = rewindForD3(raw);
+    const twice = rewindForD3(once);
+    expect(twice.features[0].geometry).toEqual(once.features[0].geometry);
+    expect(once.features[0].geometry).not.toBe(raw.features[0].geometry);
   });
 });

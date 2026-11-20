@@ -1,4 +1,4 @@
-/* 足迹：全屏地图以米色为基调，点亮与边界只用同色系的深浅变化拉开层次 */
+/* 足迹：全屏地图以蓝色系为基调，海浅陆深，点亮与边界用同色系深浅拉开层次 */
 
 .footprint {
   position: relative;
@@ -6,7 +6,7 @@
   min-height: 520px;
   margin-top: var(--topbar-h);
   overflow: hidden;
-  background: #efe9de;
+  background: #dce8eb;
   color: #2b2c2a;
 }
 
@@ -229,14 +229,14 @@
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: #7d6450;
+  background: #0f2f45;
   box-shadow: 0 0 0 3px rgba(255, 253, 247, 0.9);
 }
 
 .fp-legend-swatch {
   width: 9px;
   height: 9px;
-  background: #ece5d8;
+  background: #4a8fa6;
   border: 1px solid rgba(43, 44, 42, 0.24);
 }
 
@@ -244,7 +244,7 @@
   width: 14px;
   height: 2px;
   border-radius: 1px;
-  background: #57483b;
+  background: #a9cfd9;
 }
 
 .fp-legend-ring {

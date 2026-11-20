@@ -240,12 +240,13 @@ describe('P1 地基：数据持久化 / 导入 / 首页', () => {
 
   it('恰好保存旧默认三档时迁移到新默认并写回磁盘', async () => {
     const appFile = path.join(dataDir, 'app.json');
-    // v1.99 与上一版两套旧默认都要迁移到当前米色系默认值。
+    // v1.99、灰绿与米色三套旧默认都要迁移到当前蓝色系默认值。
     const legacySets = [
       { lit: '#2f6f63', unlit: '#e7e6e0', border: '#24584e' },
       { lit: '#52705f', unlit: '#e9e2d5', border: '#3f5548' },
+      { lit: '#7d6450', unlit: '#ece5d8', border: '#57483b' },
     ];
-    const expected = { lit: '#7d6450', unlit: '#ece5d8', border: '#57483b' };
+    const expected = { lit: '#0f2f45', unlit: '#4a8fa6', border: '#a9cfd9' };
 
     for (const legacy of legacySets) {
       const app = JSON.parse(await readFile(appFile, 'utf8'));
