@@ -61,9 +61,9 @@ export const WALL_MAX_SHAPE_POINTS = 1200;
 export const WALL_MIN_SHAPE = 0.5;
 export const WALL_MAX_SHAPE = 2.4;
 
-/** 背景墙缩放范围 20%～300% */
-export const WALL_MIN_ZOOM = 0.2;
-export const WALL_MAX_ZOOM = 3;
+/** 背景墙缩放范围 5%～800% */
+export const WALL_MIN_ZOOM = 0.05;
+export const WALL_MAX_ZOOM = 8;
 /** 墙面平移的起拖阈值（像素）：移动超过它立刻开始平移，不用长按等待 */
 export const WALL_PAN_START_PX = 4;
 
