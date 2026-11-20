@@ -856,30 +856,6 @@ export default function AlbumEditor() {
               <p className="muted small">
                 拖动照片或文字改变位置；一页可以放多张照片，也可以只放文字。单击元素后可在左侧修改内容。
               </p>
-              <div className="field layout-text-flow">
-                <span>文字排列</span>
-                <div className="chips">
-                  {(['ltr', 'rtl'] as const).map((direction) => (
-                    <button
-                      key={direction}
-                      className={`chip ${(typo.textDirection ?? 'ltr') === direction ? 'active' : ''}`}
-                      onClick={() => setTypo((prev) => ({ ...prev, textDirection: direction }))}
-                    >
-                      {direction === 'ltr' ? '从左到右' : '从右到左'}
-                    </button>
-                  ))}
-                  {(['horizontal', 'vertical'] as const).map((orientation) => (
-                    <button
-                      key={orientation}
-                      className={`chip ${(typo.textOrientation ?? 'horizontal') === orientation ? 'active' : ''}`}
-                      onClick={() => setTypo((prev) => ({ ...prev, textOrientation: orientation }))}
-                    >
-                      {orientation === 'horizontal' ? '横排' : '竖排'}
-                    </button>
-                  ))}
-                </div>
-                <p className="muted small">写作方向与横/竖排列会同步到阅读页与 PDF。</p>
-              </div>
               {!layoutPages || !currentPage ? (
                 <button className="btn" onClick={resetLayout}>
                   生成可编辑排版
@@ -1124,6 +1100,30 @@ export default function AlbumEditor() {
                                 value={selectedElement.color ?? resolvedPaper.ink}
                                 onChange={(color) => updateElement(selectedElement.id, { color })}
                               />
+                            </div>
+                            <div className="field layout-text-flow">
+                              <span>文字排列</span>
+                              <div className="chips">
+                                {(['ltr', 'rtl'] as const).map((direction) => (
+                                  <button
+                                    key={direction}
+                                    className={`chip ${(typo.textDirection ?? 'ltr') === direction ? 'active' : ''}`}
+                                    onClick={() => setTypo((prev) => ({ ...prev, textDirection: direction }))}
+                                  >
+                                    {direction === 'ltr' ? '从左到右' : '从右到左'}
+                                  </button>
+                                ))}
+                                {(['horizontal', 'vertical'] as const).map((orientation) => (
+                                  <button
+                                    key={orientation}
+                                    className={`chip ${(typo.textOrientation ?? 'horizontal') === orientation ? 'active' : ''}`}
+                                    onClick={() => setTypo((prev) => ({ ...prev, textOrientation: orientation }))}
+                                  >
+                                    {orientation === 'horizontal' ? '横排' : '竖排'}
+                                  </button>
+                                ))}
+                              </div>
+                              <p className="muted small">写作方向与横/竖排列会同步到阅读页与 PDF。</p>
                             </div>
                           </>
                         ) : (

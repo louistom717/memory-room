@@ -602,6 +602,11 @@
   grid-column: 1 / -1;
 }
 
+/* 文字排列跟随选中文字，放在检查器底部整行 */
+.layout-inspector-inline .layout-text-flow {
+  grid-column: 1 / -1;
+}
+
 .layout-canvas-wrap {
   display: flex;
   flex-direction: column;

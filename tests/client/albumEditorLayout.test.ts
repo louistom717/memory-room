@@ -73,6 +73,13 @@ describe('影集排版：往本页加照片自动避让', () => {
 });
 
 describe('影集排版：文字排列', () => {
+  it('文字排列位于选中文字的检查器底部，而不是排版说明下方', () => {
+    expect(editor.indexOf('layout-inspect-style')).toBeLessThan(editor.indexOf('<span>文字排列</span>'));
+    expect(editor).toContain('className="field layout-text-flow"');
+    expect(css).toContain('.layout-inspector-inline .layout-text-flow');
+    expect(css).toContain('grid-column: 1 / -1;');
+  });
+
   it('排版步骤提供从左到右 / 从右到左 / 横排 / 竖排四个选项', () => {
     expect(editor).toContain('<span>文字排列</span>');
     expect(editor).toContain('textDirection: direction');
