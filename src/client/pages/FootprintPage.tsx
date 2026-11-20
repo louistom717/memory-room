@@ -369,12 +369,13 @@ export default function FootprintPage() {
       ctx.stroke(chinaPath);
       ctx.restore();
 
-      // 点亮城市的行政边界：整块填充 + 细描边，衬在分省界线之上、城市圆圈之下
+      // 点亮城市的行政边界：整块不透明填充 + 细描边，衬在分省界线之上、城市圆圈之下。
+      // 填充只由「已点亮」色决定，不再叠加底图，改「未点亮」不会影响已点亮区域的最终观感。
       if (lit.length > 0 && cityPaths.size > 0) {
         ctx.save();
         ctx.translate(view.x, view.y);
         ctx.scale(view.scale, view.scale);
-        ctx.fillStyle = footprintAlpha(litColor, 0.3);
+        ctx.fillStyle = litColor;
         ctx.strokeStyle = footprintAlpha(borderColor, 0.7);
         // 画布已按视图缩放：除以 scale 后，线宽在屏幕上保持恒定细线，
         // 城市被放大时相对轮廓自然变细，且不会随缩放变粗或糊边。
@@ -906,10 +907,22 @@ export default function FootprintPage() {
         </div>
 
         <div className="fp-legend">
-          <span className="fp-legend-dot" style={{ background: footprintColors.lit }} />
-          已点亮
-          <span className="fp-legend-ring" />
-          可点亮
+          <span className="fp-legend-item">
+            <span className="fp-legend-dot" style={{ background: footprintColors.lit }} />
+            已点亮
+          </span>
+          <span className="fp-legend-item">
+            <span className="fp-legend-swatch" style={{ background: footprintColors.unlit }} />
+            未点亮
+          </span>
+          <span className="fp-legend-item">
+            <span className="fp-legend-line" style={{ background: footprintColors.border }} />
+            边界线
+          </span>
+          <span className="fp-legend-item">
+            <span className="fp-legend-ring" />
+            可点亮
+          </span>
           {mode === 'china' && <em>南海诸岛见右下小图</em>}
         </div>
 

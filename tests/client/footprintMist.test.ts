@@ -43,6 +43,16 @@ describe('点亮城市更醒目且没有扩散效果', () => {
     expect(css).toMatch(/\.fp-legend-dot\s*\{[^}]*background:\s*#2f6f63/);
   });
 
+  it('图例为已点亮、未点亮、边界线各给出一个样本', () => {
+    expect(source).toMatch(/className="fp-legend-dot" style=\{\{ background: footprintColors\.lit \}\}/);
+    expect(source).toMatch(/className="fp-legend-swatch" style=\{\{ background: footprintColors\.unlit \}\}/);
+    expect(source).toMatch(/className="fp-legend-line" style=\{\{ background: footprintColors\.border \}\}/);
+    expect(source).toMatch(/已点亮[\s\S]{0,220}未点亮[\s\S]{0,220}边界线/);
+    // 未点亮样本需要描边才在米色图例底上可见；边界线样本是短横线。
+    expect(css).toMatch(/\.fp-legend-swatch\s*\{[^}]*border:\s*1px solid/);
+    expect(css).toMatch(/\.fp-legend-line\s*\{[^}]*height:\s*2px/);
+  });
+
   it('不再绘制圆形波纹与逐帧扩散动画', () => {
     expect(source).not.toMatch(/pulseRef/);
     expect(source).not.toMatch(/波纹/);

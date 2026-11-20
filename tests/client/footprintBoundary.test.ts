@@ -27,18 +27,22 @@ describe('点亮城市绘制行政边界', () => {
     expect(source).toMatch(/if \(!cityPaths\.has\(code\)\)/);
   });
 
-  it('点亮城市先整块填充并描边，再画城市圆圈与地区名', () => {
-    const fillAt = source.indexOf('ctx.fillStyle = footprintAlpha(litColor, 0.3)');
+  it('点亮城市先整块不透明填充并描边，再画城市圆圈与地区名', () => {
+    const fillAt = source.indexOf('ctx.fillStyle = litColor;');
     const dotsAt = source.indexOf('// 已点亮的城市');
     const labelsAt = source.indexOf('// 城市名');
     expect(fillAt).toBeGreaterThan(-1);
     expect(dotsAt).toBeGreaterThan(fillAt);
     expect(labelsAt).toBeGreaterThan(dotsAt);
-    // 填充由「已点亮」色派生，描边由独立的「边界线」色派生，改一个不会带走另一个。
+    // 填充只由「已点亮」色决定；描边由独立的「边界线」色控制，改一个不会带走另一个。
     expect(source).toMatch(/const litColor = footprintColors\.lit/);
     expect(source).toMatch(/const borderColor = footprintColors\.border/);
-    expect(source).toMatch(/ctx\.fillStyle = footprintAlpha\(litColor, 0\.3\)/);
+    expect(source).toMatch(/ctx\.fillStyle = litColor;/);
+    expect(source).not.toMatch(/footprintAlpha\(litColor/);
     expect(source).toMatch(/ctx\.strokeStyle = footprintAlpha\(borderColor, 0\.7\)/);
+    // 填充块内不出现未点亮色：改「未点亮」不会影响已点亮区域的最终观感。
+    const fillBlock = source.slice(fillAt, source.indexOf('ctx.restore()', fillAt));
+    expect(fillBlock).not.toMatch(/unlitColor/);
     expect(source).toMatch(/for \(const location of lit\) \{\s*const path = cityPaths\.get\(location\.cityCode\);/);
     expect(source).toMatch(/ctx\.fill\(path\);\s*ctx\.stroke\(path\);/);
   });

@@ -7,7 +7,7 @@ import {
   provinceFeatureByName,
   type CityBoundaryFeature,
 } from '../../src/shared/cityBoundary.ts';
-import { CITY_BOUNDARY_FILL, CITY_BOUNDARY_STROKE, CHINA_MAIN_BOUNDS } from '../../src/shared/footprintMap.ts';
+import { CITY_BOUNDARY_STROKE, CHINA_MAIN_BOUNDS } from '../../src/shared/footprintMap.ts';
 
 const boundariesRaw = JSON.parse(
   readFileSync(new URL('../../public/geo/china-cities.json', import.meta.url), 'utf8'),
@@ -311,23 +311,14 @@ describe('边界几何精度', () => {
   });
 });
 
-describe('点亮城市边界配色', () => {
-  it('填充与底色明显不同但仍是半透明，描边比填充更深', () => {
-    const alpha = Number(CITY_BOUNDARY_FILL.match(/,\s*([0-9.]+)\)$/)?.[1]);
-    expect(alpha).toBeGreaterThan(0.18);
-    expect(alpha).toBeLessThan(0.5);
-    // 填充与底图 '#dcd9d0' 的色相明显不同：绿色通道高于红色通道
-    const [r, g] = CITY_BOUNDARY_FILL.match(/(\d+),\s*(\d+),\s*(\d+)/)!.slice(1).map(Number);
-    expect(g).toBeGreaterThan(r);
+describe('点亮城市边界描边', () => {
+  it('描边由独立的边界线色控制，半透明、足够细，屏幕线宽保持不变', () => {
     const strokeAlpha = Number(CITY_BOUNDARY_STROKE.color.match(/,\s*([0-9.]+)\)$/)?.[1]);
-    expect(strokeAlpha).toBeGreaterThan(alpha);
+    expect(strokeAlpha).toBeGreaterThan(0.4);
+    expect(strokeAlpha).toBeLessThan(0.9);
     expect(CITY_BOUNDARY_STROKE.width).toBeGreaterThan(0.5);
     expect(CITY_BOUNDARY_STROKE.width).toBeLessThan(2);
-  });
-
-  it('描边比填充更深且足够细，屏幕线宽保持不变', () => {
-    expect(CITY_BOUNDARY_STROKE.width).toBeGreaterThan(0.5);
-    expect(CITY_BOUNDARY_STROKE.width).toBeLessThan(2);
+    // 不设置最小/最大像素宽度，放大时相对轮廓自然收细。
     expect(CITY_BOUNDARY_STROKE).not.toHaveProperty('minWidth');
     expect(CITY_BOUNDARY_STROKE).not.toHaveProperty('maxWidth');
   });

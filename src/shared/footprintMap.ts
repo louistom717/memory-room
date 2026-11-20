@@ -27,11 +27,9 @@ export const CHINA_MAIN_BOUNDS = {
 export const LIT_CITY_COLOR = '#2f6f63';
 
 /**
- * 已点亮城市的行政边界：整块填充与底色明显区分，又保持纸感色调；
- * 描边比填充深一档，边界线在缩放后仍然清晰。
+ * 已点亮城市的行政边界描边：由「边界线」色单独控制，与区域填充互不派生。
  * 边界数据按官方 adcode 取自 DataV GeoAtlas，见 public/geo/SOURCES.json。
  */
-export const CITY_BOUNDARY_FILL = 'rgba(47, 111, 99, 0.3)';
 export const CITY_BOUNDARY_STROKE = {
   color: 'rgba(36, 88, 78, 0.7)',
   width: 1.1,
