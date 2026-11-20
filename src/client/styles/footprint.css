@@ -281,11 +281,52 @@
   position: absolute;
   left: 0;
   bottom: 38px;
-  width: 198px;
-  padding: 10px;
+  width: 268px;
+  padding: 14px;
   background: rgba(250, 249, 245, 0.98);
   border: 1px solid rgba(43, 44, 42, 0.16);
   box-shadow: 0 14px 34px rgba(30, 30, 28, 0.16);
+}
+
+.fp-palette-title {
+  margin: 0 0 10px;
+  font-size: 11px;
+  letter-spacing: 0.16em;
+  color: #82837a;
+}
+
+/* 选色盘放大，拖动区域与色相条都更好点按 */
+.fp-palette-pop .color-picker-field {
+  height: 168px;
+}
+
+.fp-palette-pop .color-picker-cursor {
+  width: 18px;
+  height: 18px;
+}
+
+.fp-palette-pop .color-picker-hue {
+  height: 16px;
+}
+
+.fp-palette-pop .color-picker-hue::-webkit-slider-thumb {
+  width: 20px;
+  height: 20px;
+}
+
+.fp-palette-reset {
+  margin-top: 10px;
+  width: 100%;
+  padding: 8px 10px;
+  font-size: 12px;
+  letter-spacing: 0.12em;
+  color: #41423d;
+  border: 1px solid rgba(43, 44, 42, 0.24);
+  background: rgba(250, 249, 245, 0.9);
+}
+
+.fp-palette-reset:hover {
+  background: rgba(43, 44, 42, 0.07);
 }
 
 .fp-disclaimer {

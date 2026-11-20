@@ -28,16 +28,16 @@ describe('点亮城市绘制行政边界', () => {
   });
 
   it('点亮城市先整块填充并描边，再画城市圆圈与地区名', () => {
-    const fillAt = source.indexOf('ctx.fillStyle = footprintAlpha(litColor, 0.3)');
+    const fillAt = source.indexOf('ctx.fillStyle = footprintLitFill(litColor)');
     const dotsAt = source.indexOf('// 已点亮的城市');
     const labelsAt = source.indexOf('// 城市名');
     expect(fillAt).toBeGreaterThan(-1);
     expect(dotsAt).toBeGreaterThan(fillAt);
     expect(labelsAt).toBeGreaterThan(dotsAt);
-    // 填充与描边都由用户选定的「已点亮」色派生，改色后边界同步变化
+    // 填充与描边都由用户选定的「已点亮」色单独派生，且不透明，改背景色不受影响
     expect(source).toMatch(/const litColor = footprintColors\.lit/);
-    expect(source).toMatch(/ctx\.fillStyle = footprintAlpha\(litColor, 0\.3\)/);
-    expect(source).toMatch(/ctx\.strokeStyle = footprintAlpha\(footprintShade\(litColor, 0, 0\.2\), 0\.7\)/);
+    expect(source).toMatch(/ctx\.fillStyle = footprintLitFill\(litColor\)/);
+    expect(source).toMatch(/ctx\.strokeStyle = footprintLitStroke\(litColor\)/);
     expect(source).toMatch(/for \(const location of lit\) \{\s*const path = cityPaths\.get\(location\.cityCode\);/);
     expect(source).toMatch(/ctx\.fill\(path\);\s*ctx\.stroke\(path\);/);
   });

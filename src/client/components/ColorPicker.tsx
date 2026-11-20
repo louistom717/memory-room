@@ -51,6 +51,7 @@ export default function ColorPicker({
         className="color-picker-field"
         style={{ background: `hsl(${hsv.h} 100% 50%)` }}
         onPointerDown={(event) => {
+          event.preventDefault();
           event.currentTarget.setPointerCapture(event.pointerId);
           dragging.current = true;
           pickFromPointer(event);
@@ -63,6 +64,9 @@ export default function ColorPicker({
           event.currentTarget.releasePointerCapture(event.pointerId);
         }}
         onPointerCancel={() => {
+          dragging.current = false;
+        }}
+        onLostPointerCapture={() => {
           dragging.current = false;
         }}
       >

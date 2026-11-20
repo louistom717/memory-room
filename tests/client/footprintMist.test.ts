@@ -73,6 +73,16 @@ describe('足迹配色可自定义', () => {
     // 按钮改到左侧后，弹层也要跟着向左展开，不能还从右边伸出
     expect(css).toMatch(/\.fp-palette-pop\s*\{[^}]*left:\s*0/s);
   });
+
+  it('选色盘放大，补上自定义颜色提示与恢复初始配色的默认颜色按钮', () => {
+    expect(css).toMatch(/\.fp-palette-pop\s*\{[^}]*width:\s*268px/s);
+    // 选色区域与色相条加大，拖动更好点按
+    expect(css).toMatch(/\.fp-palette-pop \.color-picker-field\s*\{[^}]*height:\s*168px/s);
+    expect(css).toMatch(/\.fp-palette-pop \.color-picker-hue\s*\{[^}]*height:\s*16px/s);
+    expect(source).toContain('自定义颜色');
+    expect(source).toContain('默认颜色');
+    expect(source).toContain('commitFootprintColors(DEFAULT_FOOTPRINT_COLORS)');
+  });
 });
 
 describe('足迹地图渲染性能', () => {

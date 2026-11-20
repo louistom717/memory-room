@@ -9,7 +9,7 @@ import { useApp } from '../state.ts';
 import { excerpt, formatDateCN } from '../lib/format.ts';
 import { localDateKeyFromIso, todayKey } from '../../shared/dates.ts';
 import { cityByCode, isCityRecord, searchCities, type CityRecord } from '../../shared/cities.ts';
-import { chinaProvinceStroke, DEFAULT_FOOTPRINT_COLORS, footprintAlpha, footprintShade, resolveFootprintColors, createChinaProjection, createWorldProjection } from '../../shared/footprintMap.ts';
+import { chinaProvinceStroke, DEFAULT_FOOTPRINT_COLORS, footprintAlpha, footprintLitFill, footprintLitStroke, footprintShade, resolveFootprintColors, createChinaProjection, createWorldProjection } from '../../shared/footprintMap.ts';
 import ColorPicker from '../components/ColorPicker.tsx';
 import {
   REGION_PROVINCE_BY_CODE,
@@ -348,8 +348,9 @@ export default function FootprintPage() {
         ctx.save();
         ctx.translate(view.x, view.y);
         ctx.scale(view.scale, view.scale);
-        ctx.fillStyle = footprintAlpha(litColor, 0.3);
-        ctx.strokeStyle = footprintAlpha(footprintShade(litColor, 0, 0.2), 0.7);
+        // 填充与描边都由「已点亮」色单独派生且不透明，改背景色不会影响这里
+        ctx.fillStyle = footprintLitFill(litColor);
+        ctx.strokeStyle = footprintLitStroke(litColor);
         // 画布已按视图缩放：除以 scale 后，线宽在屏幕上保持恒定细线，
         // 城市被放大时相对轮廓自然变细，且不会随缩放变粗或糊边。
         ctx.lineWidth = 1.1 / view.scale;
@@ -908,6 +909,7 @@ export default function FootprintPage() {
           </button>
           {colorTarget && (
             <div className="fp-palette-pop">
+              <p className="fp-palette-title">自定义颜色</p>
               <ColorPicker
                 label={colorTarget === 'unlit' ? '未点亮区域（背景）' : '已点亮区域'}
                 value={colorTarget === 'unlit' ? footprintColors.unlit : footprintColors.lit}
@@ -919,6 +921,13 @@ export default function FootprintPage() {
                   )
                 }
               />
+              <button
+                type="button"
+                className="fp-palette-reset"
+                onClick={() => commitFootprintColors(DEFAULT_FOOTPRINT_COLORS)}
+              >
+                默认颜色
+              </button>
             </div>
           )}
         </div>

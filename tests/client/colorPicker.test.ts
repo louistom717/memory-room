@@ -22,6 +22,11 @@ describe('全局选色盘', () => {
     expect(picker).toContain('hexToHsv');
   });
 
+  it('按下时阻止选中页面文字，指针被系统抢走后能正确结束拖动', () => {
+    expect(picker).toContain('event.preventDefault()');
+    expect(picker).toContain('onLostPointerCapture');
+  });
+
   it('封面/内页文字颜色与随心贴纸色都用同一个选色盘', () => {
     expect(editor).toContain('<ColorPicker');
     expect(editor).toContain("label=\"文字颜色\"");

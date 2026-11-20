@@ -9,6 +9,8 @@ import {
   createChinaProjection,
   createWorldProjection,
   footprintAlpha,
+  footprintLitFill,
+  footprintLitStroke,
   footprintShade,
   normalizeFootprintColors,
   resolveFootprintColors,
@@ -86,6 +88,20 @@ describe('足迹配色', () => {
     // 越界比例会被夹到 0～1，避免生成非法颜色
     expect(footprintShade('#000000', 255, 5)).toBe('#ffffff');
     expect(footprintAlpha('#000000', -1)).toBe('rgba(0, 0, 0, 0)');
+  });
+
+  it('两色完全独立：已点亮填充/描边只由已点亮色派生，背景色怎么变都不受影响', () => {
+    const lit = '#8c5a3c';
+    const fill = footprintLitFill(lit);
+    const stroke = footprintLitStroke(lit);
+    // 不透明色，不会透出「未点亮」底色
+    expect(fill).toMatch(/^#[0-9a-f]{6}$/);
+    expect(stroke).toMatch(/^#[0-9a-f]{6}$/);
+    // 同一已点亮色重复计算结果固定；换已点亮色才变化
+    expect(footprintLitFill(lit)).toBe(fill);
+    expect(footprintLitStroke(lit)).toBe(stroke);
+    expect(footprintLitFill('#2f6f63')).not.toBe(fill);
+    expect(footprintLitStroke('#2f6f63')).not.toBe(stroke);
   });
 });
 

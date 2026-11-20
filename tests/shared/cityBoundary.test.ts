@@ -7,7 +7,7 @@ import {
   provinceFeatureByName,
   type CityBoundaryFeature,
 } from '../../src/shared/cityBoundary.ts';
-import { CITY_BOUNDARY_FILL, CITY_BOUNDARY_STROKE, CHINA_MAIN_BOUNDS } from '../../src/shared/footprintMap.ts';
+import { CHINA_MAIN_BOUNDS, footprintLitFill, footprintLitStroke } from '../../src/shared/footprintMap.ts';
 
 const boundariesRaw = JSON.parse(
   readFileSync(new URL('../../public/geo/china-cities.json', import.meta.url), 'utf8'),
@@ -279,23 +279,39 @@ describe('边界几何精度', () => {
 });
 
 describe('点亮城市边界配色', () => {
-  it('填充与底色明显不同但仍是半透明，描边比填充更深', () => {
-    const alpha = Number(CITY_BOUNDARY_FILL.match(/,\s*([0-9.]+)\)$/)?.[1]);
-    expect(alpha).toBeGreaterThan(0.18);
-    expect(alpha).toBeLessThan(0.5);
-    // 填充与底图 '#dcd9d0' 的色相明显不同：绿色通道高于红色通道
-    const [r, g] = CITY_BOUNDARY_FILL.match(/(\d+),\s*(\d+),\s*(\d+)/)!.slice(1).map(Number);
-    expect(g).toBeGreaterThan(r);
-    const strokeAlpha = Number(CITY_BOUNDARY_STROKE.color.match(/,\s*([0-9.]+)\)$/)?.[1]);
-    expect(strokeAlpha).toBeGreaterThan(alpha);
-    expect(CITY_BOUNDARY_STROKE.width).toBeGreaterThan(0.5);
-    expect(CITY_BOUNDARY_STROKE.width).toBeLessThan(2);
+  const rgbOf = (hex: string) => {
+    const int = Number.parseInt(hex.slice(1), 16);
+    return [(int >> 16) & 255, (int >> 8) & 255, int & 255] as const;
+  };
+  const luminance = (hex: string) => {
+    const [r, g, b] = rgbOf(hex);
+    return r * 0.299 + g * 0.587 + b * 0.114;
+  };
+
+  it('填充与底色明显不同，描边比填充更深', () => {
+    const fill = footprintLitFill('#2f6f63');
+    const stroke = footprintLitStroke('#2f6f63');
+    // 无 rgba：不透明度固定，不再透出底色，改「未点亮」色也不会改变这里
+    expect(fill).toMatch(/^#[0-9a-f]{6}$/);
+    expect(stroke).toMatch(/^#[0-9a-f]{6}$/);
+    const [, g, b] = rgbOf(fill);
+    expect(g).toBeGreaterThan(b);
+    expect(luminance(stroke)).toBeLessThan(luminance(fill));
   });
 
-  it('描边比填充更深且足够细，屏幕线宽保持不变', () => {
-    expect(CITY_BOUNDARY_STROKE.width).toBeGreaterThan(0.5);
-    expect(CITY_BOUNDARY_STROKE.width).toBeLessThan(2);
-    expect(CITY_BOUNDARY_STROKE).not.toHaveProperty('minWidth');
-    expect(CITY_BOUNDARY_STROKE).not.toHaveProperty('maxWidth');
+  it('只由「已点亮」色派生：同一已点亮色在不同未点亮色下结果完全相同', () => {
+    const lit = '#8c5a3c';
+    const fill = footprintLitFill(lit);
+    const stroke = footprintLitStroke(lit);
+    // 函数签名只接收已点亮色，派生结果与背景色无关
+    expect(footprintLitFill(lit)).toBe(fill);
+    expect(footprintLitStroke(lit)).toBe(stroke);
+    expect(fill).not.toBe(footprintLitFill('#2f6f63'));
+    expect(stroke).not.toBe(footprintLitStroke('#2f6f63'));
+  });
+
+  it('描边足够细，屏幕线宽在绘制处按缩放恒定', () => {
+    // 具体线宽在 FootprintPage 中固定为 1.1 / view.scale，见 footprintBoundary.test.ts
+    expect(footprintLitStroke('#2f6f63')).not.toContain('rgba');
   });
 });

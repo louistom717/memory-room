@@ -27,15 +27,18 @@ export const CHINA_MAIN_BOUNDS = {
 export const LIT_CITY_COLOR = '#2f6f63';
 
 /**
- * 已点亮城市的行政边界：整块填充与底色明显区分，又保持纸感色调；
- * 描边比填充深一档，边界线在缩放后仍然清晰。
+ * 已点亮城市的行政边界改为由「已点亮」色单独派生：
+ * 填充是整个色盘里最浅的一档、描边最深的一档，都不带透明度。
+ * 这样改「未点亮」色不会透过半透明填充改变已点亮区域的外观，两色完全独立。
  * 边界数据来自 geoBoundaries CHN ADM2（PDDL 1.0），见 public/geo/SOURCES.json。
  */
-export const CITY_BOUNDARY_FILL = 'rgba(47, 111, 99, 0.3)';
-export const CITY_BOUNDARY_STROKE = {
-  color: 'rgba(36, 88, 78, 0.7)',
-  width: 1.1,
-} as const;
+export function footprintLitFill(lit: string): string {
+  return footprintShade(lit, 255, 0.72);
+}
+
+export function footprintLitStroke(lit: string): string {
+  return footprintShade(lit, 0, 0.25);
+}
 
 /** 足迹默认配色：未点亮区域沿用原来的米灰纸色，已点亮沿用城市标记的深青绿。 */
 export const DEFAULT_UNLIT_COLOR = '#e7e6e0';
