@@ -598,6 +598,36 @@ export function findFreeBox(
   return null;
 }
 
+/**
+ * 给「往本页加照片」选一个完整落在页内的框：保持原图比例，
+ * 从大到小逐档尝试，任何一档都放不下时返回 null，由调用方提示而不是叠放。
+ */
+export function planPhotoPlacement(
+  obstacles: { x: number; y: number; w: number; h: number }[],
+  aspect: number,
+  pageRatio: number,
+  maxWidth = 0.56,
+  minWidth = 0.18,
+): LayoutBox | null {
+  const ratio = Number.isFinite(pageRatio) && pageRatio > 0 ? pageRatio : 1;
+  const safeAspect = Number.isFinite(aspect) && aspect > 0 ? aspect : 1;
+  const start = Math.min(1, Math.max(minWidth, maxWidth));
+  const floor = Math.min(start, Math.max(0.04, minWidth));
+  for (let width = start; width >= floor - 1e-9; width *= 0.82) {
+    let w = width;
+    let h = (w * ratio) / safeAspect;
+    // 过高的照片先压到页高的 92%，再反推宽度，保证完整展示。
+    if (h > 0.92) {
+      h = 0.92;
+      w = (h * safeAspect) / ratio;
+    }
+    if (w > 1 || h > 1 || w < floor - 1e-9) continue;
+    const slot = findFreeBox(obstacles, w, h);
+    if (slot) return { x: slot.x, y: slot.y, w, h };
+  }
+  return null;
+}
+
 function toFinite(value: unknown, fallback: number): number {
   const n = typeof value === 'number' ? value : Number(value);
   return Number.isFinite(n) ? n : fallback;

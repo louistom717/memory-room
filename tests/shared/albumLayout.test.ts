@@ -9,6 +9,7 @@ import {
   normalizeAlbumLayout,
   normalizeFontRuns,
   noteTextByPhoto,
+  planPhotoPlacement,
   findFreeBox,
   resizePhotoBoxAnchored,
   retargetFontRuns,
@@ -350,6 +351,54 @@ describe('往本页加照片：自动避让', () => {
     expect(findFreeBox([{ x: 0, y: 0, w: 0.9, h: 0.9 }], 0.56, 0.42)).toBeNull();
     // 下方仍有一整行空位时继续自动落位
     expect(findFreeBox([{ x: 0, y: 0, w: 0.9, h: 0.5 }], 0.56, 0.42)).not.toBeNull();
+  });
+});
+
+describe('加照片：完整展示且不重叠', () => {
+  it('空页面按原图比例给出完整落在页内的框', () => {
+    const slot = planPhotoPlacement([], 1.5, 0.75);
+    expect(slot).not.toBeNull();
+    expect(slot!.x).toBe(0);
+    expect(slot!.y).toBe(0);
+    expect(slot!.w).toBeLessThanOrEqual(1);
+    expect(slot!.h).toBeLessThanOrEqual(1);
+    // 视觉宽高比 = (w/h) * 页面比例，应与原图一致
+    expect((slot!.w / slot!.h) * 0.75).toBeCloseTo(1.5, 6);
+  });
+
+  it('竖长照片压到页高以内，比例仍然正确', () => {
+    const slot = planPhotoPlacement([], 0.3, 0.75);
+    expect(slot).not.toBeNull();
+    expect(slot!.h).toBeLessThanOrEqual(0.92 + 1e-9);
+    expect((slot!.w / slot!.h) * 0.75).toBeCloseTo(0.3, 6);
+  });
+
+  it('避免与已有照片和文字框重叠', () => {
+    const obstacles = [
+      { x: 0, y: 0, w: 0.6, h: 0.5 },
+      { x: 0.6, y: 0, w: 0.4, h: 0.5 },
+    ];
+    const slot = planPhotoPlacement(obstacles, 1.2, 0.75);
+    expect(slot).not.toBeNull();
+    for (const obstacle of obstacles) {
+      const overlapX = slot!.x < obstacle.x + obstacle.w && obstacle.x < slot!.x + slot!.w;
+      const overlapY = slot!.y < obstacle.y + obstacle.h && obstacle.y < slot!.y + slot!.h;
+      expect(overlapX && overlapY).toBe(false);
+    }
+  });
+
+  it('整页占满时返回 null，由界面提示而不是叠放', () => {
+    expect(planPhotoPlacement([{ x: 0, y: 0, w: 1, h: 1 }], 1, 0.75)).toBeNull();
+    expect(
+      planPhotoPlacement(
+        [
+          { x: 0, y: 0, w: 1, h: 0.5 },
+          { x: 0, y: 0.5, w: 1, h: 0.5 },
+        ],
+        1,
+        0.75,
+      ),
+    ).toBeNull();
   });
 });
 

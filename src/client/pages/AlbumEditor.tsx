@@ -21,7 +21,7 @@ import {
   applyFontToRange,
   clampPosition,
   defaultLayoutFor,
-  findFreeBox,
+  planPhotoPlacement,
   fitPhotoBoxAnchored,
   normalizePageRatio,
   pageRatioCss,
@@ -389,22 +389,21 @@ export default function AlbumEditor() {
   const addPhotoToPage = (photoId: string) => {
     if (!photoId) return;
     const page = layoutPages?.[layoutPageIndex];
-    const photos = page?.elements.filter((el) => el.kind === 'photo') ?? [];
-    const size = { w: 0.56, h: 0.42 };
-    // 先找不与页内已有照片重叠的空位；真的放不下时才按阶梯叠放并提示。
-    const slot = findFreeBox(photos, size.w, size.h);
-    const count = photos.length;
-    const fallback = 0.12 + Math.min(count, 3) * 0.06;
+    const photo = knownPhotos[photoId];
+    const aspect = photo && photo.width > 0 && photo.height > 0 ? photo.width / photo.height : 1;
+    // 所有元素都是障碍：照片用收框后的实际画面，文字用自身框，避免新照片压住文字。
+    const obstacles = (page?.elements ?? []).map((el) => boxOf(el));
+    const slot = planPhotoPlacement(obstacles, aspect, pageRatioValue);
+    if (!slot) {
+      toast('本页已排不下完整照片，请先挪动或缩小已有照片/文字，或换一页');
+      return;
+    }
     const element: AlbumLayoutElement = {
       id: newElementId('photo'),
       kind: 'photo',
       photoId,
-      x: slot?.x ?? fallback,
-      y: slot?.y ?? fallback,
-      w: size.w,
-      h: size.h,
+      ...slot,
     };
-    if (!slot) toast('本页已没有空位，新照片已叠放，可拖动调整位置');
     setLayoutPages((prev) =>
       prev
         ? prev.map((page, index) =>

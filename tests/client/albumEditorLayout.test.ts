@@ -78,9 +78,12 @@ describe('影集编辑器布局：按参考图重排', () => {
 });
 
 describe('影集排版：往本页加照片自动避让', () => {
-  it('先找空位，找不到才叠放并提示', () => {
-    expect(editor).toContain('findFreeBox(photos, size.w, size.h)');
-    expect(editor).toContain('本页已没有空位，新照片已叠放');
+  it('照片与文字都算障碍，排不下时只提示不叠放', () => {
+    expect(editor).toContain('(page?.elements ?? []).map((el) => boxOf(el))');
+    expect(editor).toContain('planPhotoPlacement(obstacles, aspect, pageRatioValue)');
+    expect(editor).toContain('本页已排不下完整照片');
+    expect(editor).not.toContain('新照片已叠放');
+    expect(editor).not.toContain('findFreeBox(photos, size.w, size.h)');
   });
 });
 
