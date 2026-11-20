@@ -4,6 +4,7 @@ import type { Feature, FeatureCollection, Geometry } from 'geojson';
 import { describe, expect, it } from 'vitest';
 import {
   BEIGE_FOOTPRINT_COLORS,
+  CHINA_CITY_STROKE,
   CHINA_MAIN_BOUNDS,
   CHINA_PROVINCE_STROKE,
   DEFAULT_FOOTPRINT_COLORS,
@@ -11,6 +12,7 @@ import {
   LIT_CITY_COLOR,
   PREVIOUS_FOOTPRINT_COLORS,
   WORLD_ROTATION,
+  chinaCityStroke,
   chinaProvinceStroke,
   createChinaProjection,
   createWorldProjection,
@@ -44,13 +46,46 @@ describe('中国地图省界', () => {
     expect(chinaProvinceStroke(3, '#abcdef').color).toBe('#abcdef');
   });
 
-  it('线宽随缩放收窄，但有上下限，全图与放大后都是细线', () => {
-    expect(chinaProvinceStroke(1, '#000').lineWidth).toBeCloseTo(0.7);
-    expect(chinaProvinceStroke(2, '#000').lineWidth).toBeCloseTo(0.35);
-    expect(chinaProvinceStroke(7, '#000').lineWidth).toBe(0.35);
-    expect(chinaProvinceStroke(0.2, '#000').lineWidth).toBeCloseTo(1);
-    expect(chinaProvinceStroke(Number.NaN, '#000').lineWidth).toBeCloseTo(0.7);
-    expect(chinaProvinceStroke(-3, '#000').lineWidth).toBeCloseTo(0.7);
+  it('线宽随缩放收窄，但有上下限，全图与放大后都比市界更粗', () => {
+    expect(chinaProvinceStroke(1, '#000').lineWidth).toBeCloseTo(1);
+    expect(chinaProvinceStroke(2, '#000').lineWidth).toBeCloseTo(0.55);
+    expect(chinaProvinceStroke(7, '#000').lineWidth).toBe(0.55);
+    expect(chinaProvinceStroke(0.2, '#000').lineWidth).toBeCloseTo(1.35);
+    expect(chinaProvinceStroke(Number.NaN, '#000').lineWidth).toBeCloseTo(1);
+    expect(chinaProvinceStroke(-3, '#000').lineWidth).toBeCloseTo(1);
+  });
+});
+
+describe('中国地图市界分层', () => {
+  it('已点亮城市比未点亮区域更浓、更粗，颜色仍是同一档「边界线」', () => {
+    const lit = chinaCityStroke(1, true);
+    const unlit = chinaCityStroke(1, false);
+    expect(lit.alpha).toBe(1);
+    expect(unlit.alpha).toBe(CHINA_CITY_STROKE.unlitAlpha);
+    expect(unlit.alpha).toBeLessThan(lit.alpha);
+    expect(lit.lineWidth).toBeGreaterThan(unlit.lineWidth);
+    expect(CHINA_CITY_STROKE).not.toHaveProperty('color');
+  });
+
+  it('线宽随缩放收敛，深度放大后两层仍保持粗细差', () => {
+    expect(chinaCityStroke(1, true).lineWidth).toBeCloseTo(0.9);
+    expect(chinaCityStroke(1, false).lineWidth).toBeCloseTo(0.34);
+    expect(chinaCityStroke(7, true).lineWidth).toBeCloseTo(0.45);
+    expect(chinaCityStroke(7, false).lineWidth).toBeCloseTo(0.18);
+    expect(chinaCityStroke(7, true).lineWidth).toBeGreaterThan(chinaCityStroke(7, false).lineWidth);
+    expect(chinaCityStroke(0.2, true).lineWidth).toBeCloseTo(1.2);
+    expect(chinaCityStroke(0.2, false).lineWidth).toBeCloseTo(0.4);
+    expect(chinaCityStroke(Number.NaN, true).lineWidth).toBeCloseTo(0.9);
+  });
+
+  it('省界始终比已点亮市界更粗，未点亮市界最细', () => {
+    for (const scale of [0.9, 1, 2, 7]) {
+      const province = chinaProvinceStroke(scale, '#000').lineWidth;
+      const lit = chinaCityStroke(scale, true).lineWidth;
+      const unlit = chinaCityStroke(scale, false).lineWidth;
+      expect(province).toBeGreaterThanOrEqual(lit);
+      expect(lit).toBeGreaterThan(unlit);
+    }
   });
 });
 

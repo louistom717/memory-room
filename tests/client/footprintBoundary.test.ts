@@ -24,7 +24,7 @@ describe('点亮城市绘制行政边界', () => {
     expect(source).toMatch(/boundaryIndex\.size/);
   });
 
-  it('全部市块合成一条市界路径，市界一次描完；台湾省级单元不重复描边', () => {
+  it('全部市块合成一条市界路径，未点亮市界一次描完；台湾省级单元不重复描边', () => {
     expect(source).toMatch(/cityOutline = new Path2D\(\)/);
     expect(source).toMatch(/for \(const feature of currentAssets\.prefectures\.features\)/);
     expect(source).toMatch(/cityOutline\.addPath\(path\)/);
@@ -65,14 +65,15 @@ describe('点亮城市绘制行政边界', () => {
     );
 
     const fillAt = source.indexOf('ctx.fillStyle = litColor;');
-    const provinceAt = source.indexOf('chinaProvinceStroke(view.scale, borderColor)');
-    const cityAt = source.indexOf('ctx.stroke(cityOutline)');
+    const unlitCityAt = source.indexOf('ctx.stroke(cityOutline)');
+    const provinceAt = source.indexOf('ctx.stroke(chinaPath);');
     const dotsAt = source.indexOf('// 已点亮的城市');
     const labelsAt = source.indexOf('// 城市名');
     expect(fillAt).toBeGreaterThan(-1);
-    expect(provinceAt).toBeGreaterThan(fillAt);
-    expect(cityAt).toBeGreaterThan(provinceAt);
-    expect(dotsAt).toBeGreaterThan(cityAt);
+    // 绘制顺序：点亮填充 → 未点亮市界（淡） → 省界/国境线（浓） → 标记点 → 城市名
+    expect(unlitCityAt).toBeGreaterThan(fillAt);
+    expect(provinceAt).toBeGreaterThan(unlitCityAt);
+    expect(dotsAt).toBeGreaterThan(provinceAt);
     expect(labelsAt).toBeGreaterThan(dotsAt);
     // 点亮区域在城市几何上整块填充，不描城市自己的轮廓（市界随后统一描）。
     expect(source).toMatch(
@@ -84,12 +85,21 @@ describe('点亮城市绘制行政边界', () => {
     expect(source).toMatch(/\/\/ 已点亮的城市[\s\S]{0,800}ctx\.fillStyle = litColor;/);
   });
 
-  it('描边细、屏幕线宽恒定，放大时相对轮廓收细，并保留圆角连接避免锯齿', () => {
-    expect(source).toMatch(/ctx\.lineWidth = CITY_BOUNDARY_STROKE\.width \/ view\.scale/);
+  it('市界分两层：未点亮更淡更细、已点亮更浓稍粗；颜色仍只取「边界线」一档', () => {
+    // 未点亮：低不透明度 + 细线；已点亮：不透明度 1 + 稍粗。
+    expect(source).toMatch(/const unlitCity = chinaCityStroke\(view\.scale, false\)/);
+    expect(source).toMatch(/const litCity = chinaCityStroke\(view\.scale, true\)/);
+    expect(source).toMatch(/ctx\.globalAlpha = unlitCity\.alpha;/);
+    expect(source).toMatch(/ctx\.lineWidth = unlitCity\.lineWidth \/ view\.scale/);
+    expect(source).toMatch(/ctx\.lineWidth = litCity\.lineWidth \/ view\.scale/);
+    // 市界不再使用旧的单一常量，也没有另起一档配色。
+    expect(source).not.toMatch(/CITY_BOUNDARY_STROKE\.width/);
+    expect(source).not.toMatch(/chinaCityStroke\([^)]*borderColor/);
+    // 省界/国境线同样按缩放收敛，颜色仍由 borderColor 传入。
+    expect(source).toMatch(/ctx\.strokeStyle = province\.color;/);
+    expect(source).toMatch(/ctx\.lineWidth = province\.lineWidth \/ view\.scale/);
     expect(source).toMatch(/ctx\.lineJoin = 'round'/);
     expect(source).toMatch(/ctx\.lineCap = 'round'/);
-    // 不再把线宽夹回变粗的区间，缩放后屏幕上始终是一条细线
-    expect(source).not.toMatch(/CITY_BOUNDARY_STROKE\.(minWidth|maxWidth)/);
   });
 
   it('边界数据到达后重新绘制，点亮状态变化也会重绘', () => {

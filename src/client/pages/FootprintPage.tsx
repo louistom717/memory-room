@@ -10,8 +10,8 @@ import { excerpt, formatDateCN } from '../lib/format.ts';
 import { localDateKeyFromIso, todayKey } from '../../shared/dates.ts';
 import { cityByCode, isCityRecord, searchCities, type CityRecord } from '../../shared/cities.ts';
 import {
-  CITY_BOUNDARY_STROKE,
   DEFAULT_FOOTPRINT_COLORS,
+  chinaCityStroke,
   chinaProvinceStroke,
   createChinaProjection,
   createWorldProjection,
@@ -358,20 +358,34 @@ export default function FootprintPage() {
         ctx.restore();
       }
 
-      // 省界与市界：线细、不糊进底色，颜色只由「边界线」控制，线宽随缩放收窄。
+      // 省界与市界：颜色仍只由「边界线」一档控制，不新增配色项。
+      // 未点亮的市界更淡更细；已点亮城市、省界与国境线更浓稍粗，突出点亮区域与整体轮廓。
       const province = chinaProvinceStroke(view.scale, borderColor);
+      const unlitCity = chinaCityStroke(view.scale, false);
+      const litCity = chinaCityStroke(view.scale, true);
+      const litCodes = new Set(lit.map((l) => l.cityCode));
       ctx.save();
       ctx.translate(view.x, view.y);
       ctx.scale(view.scale, view.scale);
       ctx.lineJoin = 'round';
       ctx.lineCap = 'round';
+      ctx.strokeStyle = borderColor;
+      if (cityOutline) {
+        ctx.globalAlpha = unlitCity.alpha;
+        ctx.lineWidth = unlitCity.lineWidth / view.scale;
+        ctx.stroke(cityOutline);
+        ctx.globalAlpha = 1;
+      }
+      // 已点亮城市的行政区界线单独加粗；直辖市与特别行政区由省界覆盖，避免重复描边。
+      ctx.lineWidth = litCity.lineWidth / view.scale;
+      for (const code of litCodes) {
+        if (code in REGION_PROVINCE_BY_CODE) continue;
+        const path = cityPaths.get(code);
+        if (path) ctx.stroke(path);
+      }
       ctx.strokeStyle = province.color;
       ctx.lineWidth = province.lineWidth / view.scale;
       ctx.stroke(chinaPath);
-      if (cityOutline) {
-        ctx.lineWidth = CITY_BOUNDARY_STROKE.width / view.scale;
-        ctx.stroke(cityOutline);
-      }
       ctx.restore();
     }
 

@@ -134,13 +134,40 @@ export function footprintShade(hex: string, target: 0 | 255, amount: number): st
 
 /**
  * 中国地图的省份分界线：只约定线宽，颜色由「边界线」这一档传入。
- * 细线不抢城市点位，放大时按比例收窄。
+ * 省界与国境线比分市界更浓、稍粗，突出整体轮廓；放大时按比例收窄。
  */
 export const CHINA_PROVINCE_STROKE = {
-  minWidth: 0.35,
-  maxWidth: 1,
-  baseWidth: 0.7,
+  minWidth: 0.55,
+  maxWidth: 1.35,
+  baseWidth: 1,
 } as const;
+
+/**
+ * 市界分两层，颜色仍只取「边界线」一档，不新增配色项：
+ *   - 未点亮区域：更淡（降低不透明度）、更细；
+ *   - 已点亮城市：更浓、稍粗，让点亮部分的轮廓更突出。
+ */
+export const CHINA_CITY_STROKE = {
+  litWidth: 0.9,
+  litMinWidth: 0.45,
+  litMaxWidth: 1.2,
+  unlitWidth: 0.34,
+  unlitMinWidth: 0.18,
+  unlitMaxWidth: 0.4,
+  unlitAlpha: 0.42,
+} as const;
+
+/** 按当前缩放换算市界线宽与不透明度；线宽始终收敛，避免放大后糊成一片。 */
+export function chinaCityStroke(scale: number, lit: boolean): { lineWidth: number; alpha: number } {
+  const safe = Number.isFinite(scale) && scale > 0 ? scale : 1;
+  const base = lit ? CHINA_CITY_STROKE.litWidth : CHINA_CITY_STROKE.unlitWidth;
+  const min = lit ? CHINA_CITY_STROKE.litMinWidth : CHINA_CITY_STROKE.unlitMinWidth;
+  const max = lit ? CHINA_CITY_STROKE.litMaxWidth : CHINA_CITY_STROKE.unlitMaxWidth;
+  return {
+    lineWidth: Math.min(max, Math.max(min, base / safe)),
+    alpha: lit ? 1 : CHINA_CITY_STROKE.unlitAlpha,
+  };
+}
 
 const RAD = Math.PI / 180;
 
