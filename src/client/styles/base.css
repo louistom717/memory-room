@@ -14,66 +14,68 @@
 
 /* 六款随应用打包的 OFL 英文字体：本地自托管，运行期不访问任何在线字体服务。
    与 PDF 导出使用 public/fonts/ofl 下的同一份文件。 */
+/* 打包字体使用独立族名（MR 前缀），避免本机同名字体抢先命中；
+   字重范围覆盖 300–800，界面用粗体时仍取同一份字形，不做额外回退。 */
 @font-face {
-  font-family: 'Inter';
+  font-family: 'MRInter';
   src: url('/fonts/ofl/Inter.ttf') format('truetype');
-  font-weight: 400;
+  font-weight: 300 800;
   font-display: swap;
 }
 
 @font-face {
-  font-family: 'Jost';
+  font-family: 'MRJost';
   src: url('/fonts/ofl/Jost.ttf') format('truetype');
-  font-weight: 400;
+  font-weight: 300 800;
   font-display: swap;
 }
 
 @font-face {
-  font-family: 'EB Garamond';
+  font-family: 'MREBGaramond';
   src: url('/fonts/ofl/EBGaramond.ttf') format('truetype');
-  font-weight: 400;
+  font-weight: 300 800;
   font-display: swap;
 }
 
 @font-face {
-  font-family: 'Libre Caslon Text';
+  font-family: 'MRLibreCaslonText';
   src: url('/fonts/ofl/LibreCaslonText.ttf') format('truetype');
-  font-weight: 400;
+  font-weight: 300 800;
   font-display: swap;
 }
 
 @font-face {
-  font-family: 'Archivo';
+  font-family: 'MRArchivo';
   src: url('/fonts/ofl/Archivo.ttf') format('truetype');
-  font-weight: 400;
+  font-weight: 300 800;
   font-display: swap;
 }
 
 @font-face {
-  font-family: 'Source Sans 3';
+  font-family: 'MRSourceSans3';
   src: url('/fonts/ofl/SourceSans3.ttf') format('truetype');
-  font-weight: 400;
+  font-weight: 300 800;
   font-display: swap;
 }
 
 @font-face {
-  font-family: 'Libre Bodoni';
+  font-family: 'MRLibreBodoni';
   src: url('/fonts/ofl/LibreBodoni.ttf') format('truetype');
-  font-weight: 400;
+  font-weight: 300 800;
   font-display: swap;
 }
 
 @font-face {
-  font-family: 'Roboto';
+  font-family: 'MRRoboto';
   src: url('/fonts/ofl/Roboto.ttf') format('truetype');
-  font-weight: 400;
+  font-weight: 300 800;
   font-display: swap;
 }
 
 @font-face {
-  font-family: 'Nunito Sans';
+  font-family: 'MRNunitoSans';
   src: url('/fonts/ofl/NunitoSans.ttf') format('truetype');
-  font-weight: 400;
+  font-weight: 300 800;
   font-display: swap;
 }
 
@@ -1003,6 +1005,7 @@ select {
   color: var(--ink);
   font-size: 13px;
 }
+
 
 /* 全局选色盘：色相滑杆 + 饱和度/明度区域 + 十六进制输入 */
 .color-picker {

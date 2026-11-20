@@ -414,13 +414,28 @@ export function normalizeFontFamily(value: unknown): string | undefined {
   return fontOption(value)?.id;
 }
 
-/** 生成可直接放进 style.fontFamily 的字体栈。 */
+/** 打包字体在 CSS 中的独立族名：MR + 字体名去空格，避免本机同名族抢先。 */
+export function bundledFontFamily(family: string): string {
+  const option = fontOption(family);
+  const first = (option?.bundledFile ? option.stack[0] : undefined) ?? option?.stack[0] ?? family;
+  return `MR${first.replace(/[^A-Za-z0-9]/g, '')}`;
+}
+
+/** 生成可直接放进 style.fontFamily 的字体栈；中文回退到应用自带的 Noto，避免各英文字体看起来一样。 */
 export function fontStack(family: string | undefined, fallback: FontFallback = 'serif'): string {
   if (family === 'serif') return 'var(--serif)';
   if (family === 'sans') return 'var(--sans)';
   const option = fontOption(family);
   if (!option) return fallback === 'sans' ? 'var(--sans)' : 'var(--serif)';
-  return option.stack.map((name) => (name.includes(' ') ? `"${name}"` : name)).join(', ');
+  const names = [...option.stack];
+  if (option.bundledFile) names[0] = bundledFontFamily(family ?? '');
+  return names
+    .map((name) => {
+      if (name === 'serif') return '"Noto Serif SC", serif';
+      if (name === 'sans-serif') return '"Noto Sans SC", sans-serif';
+      return name.includes(' ') ? `"${name}"` : name;
+    })
+    .join(', ');
 }
 
 /** PDF 找不到本机字体文件时的回退方向。 */

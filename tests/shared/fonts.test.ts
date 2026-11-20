@@ -3,6 +3,7 @@ import {
   EN_FONTS,
   TEXT_FONTS,
   ZH_FONTS,
+  bundledFontFamily,
   bundledFontFile,
   fontFallback,
   fontPickerItems,
@@ -75,6 +76,29 @@ describe('全局字体目录', () => {
     expect(fontStack('serif')).toBe('var(--serif)');
     expect(fontStack('sans')).toBe('var(--sans)');
     expect(fontStack('missing-font', 'sans')).toBe('var(--sans)');
+  });
+
+  it('打包字体使用独立 MR 族名，防止本机同名族抢先命中', () => {
+    for (const font of EN_FONTS.filter((entry) => entry.bundledFile)) {
+      const family = bundledFontFamily(font.id);
+      expect(family).toMatch(/^MR[A-Za-z0-9]+$/);
+      expect(fontStack(font.id).startsWith(family)).toBe(true);
+    }
+    // 同一份替代字体的条目仍指向同一个族名
+    expect(bundledFontFamily('helvetica')).toBe(bundledFontFamily('inter'));
+    expect(bundledFontFamily('univers')).toBe(bundledFontFamily('roboto'));
+    // 不同替代字体的族名必须不同，否则会看起来完全一样
+    const families = new Set(
+      ['inter', 'jost', 'eb-garamond', 'libre-caslon', 'archivo', 'source-sans', 'libre-bodoni', 'roboto', 'nunito-sans'].map(
+        (id) => bundledFontFamily(id),
+      ),
+    );
+    expect(families.size).toBe(9);
+  });
+
+  it('英文字体缺少中文字形时回退到应用自带 Noto，而不是各走各的系统字体', () => {
+    expect(fontStack('inter')).toContain('"Noto Sans SC", sans-serif');
+    expect(fontStack('eb-garamond')).toContain('"Noto Serif SC", serif');
   });
 
   it('PDF 回退方向按字体气质决定', () => {
