@@ -61,7 +61,6 @@ import {
 } from '../shared/exhibition.ts';
 import {
   activeWall,
-  clampTilt,
   clampPaperOpacity,
   clampWallLineWidth,
   clampWallScale,
@@ -1528,11 +1527,8 @@ function normalizeWallItem(item: Record<string, unknown>): WallItem {
     x: normalizeWallPoint(x),
     y: normalizeWallPoint(y),
     scale: clampWallScale(scale),
-    // 贴纸与图形支持整圈旋转；便签与拍立得仍保持 ±15° 的轻微倾斜
-    rotation:
-      type === 'sticker' || type === 'shape'
-        ? normalizeShapeRotation(rotation)
-        : clampTilt(rotation),
+    // 便签、拍立得、贴纸与图形都可以整圈旋转
+    rotation: normalizeShapeRotation(rotation),
     zIndex: Number.isFinite(Number(item.zIndex)) ? Number(item.zIndex) : 1,
   };
   if (type === 'shape') {

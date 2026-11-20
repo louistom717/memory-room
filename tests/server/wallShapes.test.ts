@@ -172,7 +172,7 @@ describe('随心贴：工具栏图形', () => {
     expect((after.items as { id: string }[]).some((item) => item.id === 'bad-color')).toBe(false);
   });
 
-  it('尺寸与线宽按范围校正，便签的倾斜角仍夹在 ±15°', async () => {
+  it('尺寸与线宽按范围校正，便签也能整圈旋转', async () => {
     const note = (
       await server.app.inject({ method: 'POST', url: '/api/notes', payload: { text: '旧物件仍在' } })
     ).json();
@@ -211,8 +211,8 @@ describe('随心贴：工具栏图形', () => {
       lineWidth: 24,
       fillEnabled: false,
     });
-    // 便签没有跟着图形一起放宽旋转
-    expect(saved.get('tilt-note')).toMatchObject({ rotation: 15 });
+    // 便签与图形一样支持整圈旋转
+    expect(saved.get('tilt-note')).toMatchObject({ rotation: 90 });
 
     // 旧墙面的便签与新图形可以一起落盘、一起重启恢复
     await server.close();
@@ -220,7 +220,7 @@ describe('随心贴：工具栏图形', () => {
     const after = new Map(
       ((await getWall()).items as Record<string, unknown>[]).map((item) => [item.id as string, item]),
     );
-    expect(after.get('tilt-note')).toMatchObject({ type: 'note', noteId: note.id, rotation: 15 });
+    expect(after.get('tilt-note')).toMatchObject({ type: 'note', noteId: note.id, rotation: 90 });
     expect(after.get('clamp-shape')).toMatchObject({
       type: 'shape',
       shape: 'rect',

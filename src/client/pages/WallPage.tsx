@@ -24,7 +24,6 @@ import {
   WALL_SHAPE_STROKE,
   WALL_STICKER_BASE,
   WALL_DEFAULT_LINE_WIDTH,
-  clampTilt,
   clampPaperOpacity,
   clampWallLineWidth,
   clampWallScale,
@@ -1543,36 +1542,20 @@ export default function WallPage() {
                     onChange={(event) => updateSelected({ scale: clampWallScale(Number(event.target.value) / 100) })}
                   />
                 </div>
-                {selected.type === 'sticker' || selected.type === 'shape' ? (
-                  <div className="wall-field">
-                    <span>
-                      旋转 <em>{selected.rotation.toFixed(1)}°</em>
-                    </span>
-                    {/* 整圈 -180°～180°：滑杆内不绕回，避免拖到端点时跳变；落盘时由服务端归一化 */}
-                    <input
-                      type="range"
-                      min={-180}
-                      max={180}
-                      step={0.5}
-                      value={selected.rotation}
-                      onChange={(event) => updateSelected({ rotation: Number(event.target.value) })}
-                    />
-                  </div>
-                ) : (
-                  <div className="wall-field">
-                    <span>
-                      歪一点 <em>{selected.rotation.toFixed(1)}°</em>
-                    </span>
-                    <input
-                      type="range"
-                      min={-15}
-                      max={15}
-                      step={0.5}
-                      value={selected.rotation}
-                      onChange={(event) => updateSelected({ rotation: clampTilt(Number(event.target.value)) })}
-                    />
-                  </div>
-                )}
+                <div className="wall-field">
+                  <span>
+                    旋转 <em>{selected.rotation.toFixed(1)}°</em>
+                  </span>
+                  {/* 所有物件都可整圈旋转 -180°～180°；滑杆内不绕回，落盘时由服务端归一化 */}
+                  <input
+                    type="range"
+                    min={-180}
+                    max={180}
+                    step={0.5}
+                    value={selected.rotation}
+                    onChange={(event) => updateSelected({ rotation: Number(event.target.value) })}
+                  />
+                </div>
 
                 <div className="wall-layer-row">
                   <button className="wall-ghost-btn" onClick={raise}>

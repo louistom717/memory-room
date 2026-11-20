@@ -55,12 +55,12 @@ describe('随心贴：工具栏图形', () => {
     expect(wallPage).toContain('clampWallLineWidth(Number(event.target.value))');
   });
 
-  it('图形可整圈旋转与调层级；便签/拍立得仍是 ±15°', () => {
-    expect(wallPage).toMatch(/selected\.type === 'sticker' \|\| selected\.type === 'shape'/);
+  it('图形、便签、拍立得都可整圈旋转与调层级', () => {
     expect(wallPage).toContain('min={-180}');
     expect(wallPage).toContain('max={180}');
-    expect(wallPage).toContain('min={-15}');
-    expect(wallPage).toContain('max={15}');
+    expect(wallPage).toContain('旋转 <em>{selected.rotation.toFixed(1)}°</em>');
+    expect(wallPage).not.toContain('min={-15}');
+    expect(wallPage).not.toContain('max={15}');
     expect(wallPage).toContain('置于上层');
     expect(wallPage).toContain('从墙上取下');
   });

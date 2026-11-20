@@ -96,7 +96,7 @@ describe('随心贴：贴纸上墙', () => {
     expect(after.items[0]).toMatchObject({ stickerId: sticker.id, y: 1.35, zIndex: 7 });
   });
 
-  it('贴纸整圈旋转归一化后落盘，重启保持；便签与拍立得仍只倾斜 ±15°', async () => {
+  it('贴纸、便签与拍立得都可整圈旋转，归一化后落盘并在重启后保持', async () => {
     const sticker = await createSticker('转一圈');
     const note = (
       await server.app.inject({ method: 'POST', url: '/api/notes', payload: { text: '保持轻微倾斜' } })
@@ -130,9 +130,9 @@ describe('随心贴：贴纸上墙', () => {
     expect(saved.get('spin-neg')).toBe(179);
     // 旧数据里的轻微角度原样保留
     expect(saved.get('spin-old')).toBe(-12.3);
-    // 便签与拍立得的夹取规则没有跟着放宽
-    expect(saved.get('tilt-note')).toBe(15);
-    expect(saved.get('tilt-polaroid')).toBe(-15);
+    // 便签与拍立得同样支持整圈旋转
+    expect(saved.get('tilt-note')).toBe(90);
+    expect(saved.get('tilt-polaroid')).toBe(-90);
 
     await server.close();
     server = await startServer(dir);
@@ -142,8 +142,8 @@ describe('随心贴：贴纸上墙', () => {
     expect(after.get('spin-270')).toBe(-90);
     expect(after.get('spin-neg')).toBe(179);
     expect(after.get('spin-old')).toBe(-12.3);
-    expect(after.get('tilt-note')).toBe(15);
-    expect(after.get('tilt-polaroid')).toBe(-15);
+    expect(after.get('tilt-note')).toBe(90);
+    expect(after.get('tilt-polaroid')).toBe(-90);
   });
 
   it('引用不存在的贴纸会被拒绝，墙面保持原样', async () => {

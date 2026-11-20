@@ -251,13 +251,10 @@ describe('贴纸整圈旋转', () => {
     expect(normalizeStickerRotation(-370)).toBe(normalizeStickerRotation(-10));
   });
 
-  it('旧数据的角度原样保留，便签/拍立得的 ±15° 夹取不变', () => {
-    for (const angle of [-15, -12.3, -3, 0, 4.5, 15]) {
+  it('旧数据的轻微角度原样保留，整圈角度不会被改写', () => {
+    for (const angle of [-15, -12.3, -3, 0, 4.5, 15, 90, -90, 179]) {
       expect(normalizeStickerRotation(angle)).toBe(angle);
     }
-    expect(clampTilt(90)).toBe(15);
-    expect(clampTilt(-90)).toBe(-15);
-    expect(clampTilt(Number.NaN)).toBe(0);
   });
 
   it('非法角度退回 0', () => {

@@ -82,14 +82,13 @@ describe('贴纸：上墙交互', () => {
     expect(shelf).toMatch(/贴上墙/);
   });
 
-  it('贴纸旋转覆盖整圈 -180°～180°，便签与拍立得仍是 ±15°', () => {
+  it('贴纸、便签与拍立得共用整圈 -180°～180° 旋转', () => {
     expect(wallPage).toContain('min={-180}');
     expect(wallPage).toContain('max={180}');
     expect(wallPage).toMatch(/旋转 <em>\{selected\.rotation\.toFixed\(1\)\}°<\/em>/);
-    // 非贴纸分支的轻微倾斜范围没有改变
-    expect(wallPage).toContain('min={-15}');
-    expect(wallPage).toContain('max={15}');
-    expect(wallPage).toMatch(/updateSelected\(\{ rotation: clampTilt\(Number\(event\.target\.value\)\) \}\)/);
+    expect(wallPage).not.toContain('min={-15}');
+    expect(wallPage).not.toContain('max={15}');
+    expect(wallPage).not.toContain('歪一点');
   });
 
   it('贴纸被删掉时墙上不留坏图，层级与信息栏可用', () => {
