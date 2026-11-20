@@ -40,6 +40,9 @@ describe('全局字体目录', () => {
       'Libre Caslon Text',
       'Archivo',
       'Source Sans 3',
+      'Libre Bodoni',
+      'Roboto',
+      'Nunito Sans',
       'Helvetica',
       'Futura',
       'Garamond',
@@ -100,7 +103,7 @@ describe('全局字体目录', () => {
     expect(called).toBe(0);
   });
 
-  it('打包字体带本地文件与许可，商业字体仍只给文件名提示', () => {
+  it('全部英文字体都带本地文件与许可，中文仍只给文件名提示', () => {
     for (const font of TEXT_FONTS) {
       expect(font.stack.length).toBeGreaterThan(1);
       expect(font.files.every((file) => /\.(ttf|otf|ttc)$/i.test(file))).toBe(true);
@@ -116,45 +119,99 @@ describe('全局字体目录', () => {
       'libre-caslon',
       'archivo',
       'source-sans',
+      'libre-bodoni',
+      'roboto',
+      'nunito-sans',
+      'helvetica',
+      'futura',
+      'garamond',
+      'frutiger',
+      'bodoni',
+      'univers',
+      'gill-sans',
+      'akzidenz',
+      'grotesk',
+      'avenir',
+      'caslon',
     ]);
     expect(ZH_FONTS.every((font) => !font.bundledFile)).toBe(true);
   });
 
-  it('六款打包字体各自替代一款商业字体', () => {
-    const bundled = EN_FONTS.filter((font) => font.bundledFile);
-    expect(bundled.map((font) => font.replaces)).toEqual([
+  it('九款开源字体各自替代一款商业字体，商业条目逐一对齐到替代字体', () => {
+    const opens = EN_FONTS.filter((font) => font.bundledFile && !font.aliasOf);
+    expect(opens.map((font) => font.replaces)).toEqual([
       'helvetica',
       'futura',
       'garamond',
       'caslon',
       'akzidenz',
       'frutiger',
+      'bodoni',
+      'univers',
+      'avenir',
     ]);
-    for (const font of bundled) {
+    for (const font of opens) {
       expect(EN_FONTS.some((entry) => entry.id === font.replaces)).toBe(true);
+    }
+
+    const aliases = EN_FONTS.filter((font) => font.aliasOf);
+    expect(aliases.map((font) => font.id)).toEqual([
+      'helvetica',
+      'futura',
+      'garamond',
+      'frutiger',
+      'bodoni',
+      'univers',
+      'gill-sans',
+      'akzidenz',
+      'grotesk',
+      'avenir',
+      'caslon',
+    ]);
+    for (const font of aliases) {
+      const target = EN_FONTS.find((entry) => entry.id === font.aliasOf);
+      expect(target?.bundledFile, `${font.id} 应指向已打包的替代字体`).toBeDefined();
+      expect(font.bundledFile).toBe(target?.bundledFile);
+      // 栈首就是替代字体，界面与 PDF 用同一份文件
+      expect(font.stack[0]).toBe(target?.stack[0]);
     }
   });
 
-  it('字体下拉：内置字体始终可选，商业字体仅在本机安装时可选', () => {
-    const items = fontPickerItems(EN_FONTS, new Set(['helvetica']));
+  it('字体下拉：英文字体全部可选，商业条目标注内置替代', () => {
+    const items = fontPickerItems(EN_FONTS, new Set());
     const byId = new Map(items.map((item) => [item.id, item]));
 
     expect(byId.get('inter')).toEqual({ id: 'inter', label: 'Inter（内置）', disabled: false });
-    expect(byId.get('source-sans')?.disabled).toBe(false);
-    // 本机已装的商业字体保持原样，未装的标注并禁用
-    expect(byId.get('helvetica')).toEqual({ id: 'helvetica', label: 'Helvetica', disabled: false });
-    expect(byId.get('futura')).toEqual({
-      id: 'futura',
-      label: 'Futura（本机未安装）',
-      disabled: true,
+    expect(byId.get('libre-bodoni')).toEqual({
+      id: 'libre-bodoni',
+      label: 'Libre Bodoni（内置）',
+      disabled: false,
     });
-    expect(byId.get('bodoni')?.disabled).toBe(true);
+    expect(byId.get('helvetica')).toEqual({
+      id: 'helvetica',
+      label: 'Helvetica（内置 Inter）',
+      disabled: false,
+    });
+    expect(byId.get('futura')).toEqual({ id: 'futura', label: 'Futura（内置 Jost）', disabled: false });
+    expect(byId.get('bodoni')).toEqual({
+      id: 'bodoni',
+      label: 'Bodoni（内置 Libre Bodoni）',
+      disabled: false,
+    });
+    expect(byId.get('univers')?.label).toBe('Univers（内置 Roboto）');
+    expect(byId.get('avenir')?.label).toBe('Avenir（内置 Nunito Sans）');
+    expect(items.every((item) => !item.disabled)).toBe(true);
+    expect(items.some((item) => item.label.includes('未安装'))).toBe(false);
   });
 
   it('打包字体 id 能映射到本地文件路径', () => {
     expect(bundledFontFile('inter')).toBe('ofl/Inter.ttf');
     expect(bundledFontFile('source-sans')).toBe('ofl/SourceSans3.ttf');
-    expect(bundledFontFile('helvetica')).toBeUndefined();
+    expect(bundledFontFile('libre-bodoni')).toBe('ofl/LibreBodoni.ttf');
+    expect(bundledFontFile('roboto')).toBe('ofl/Roboto.ttf');
+    expect(bundledFontFile('nunito-sans')).toBe('ofl/NunitoSans.ttf');
+    expect(bundledFontFile('helvetica')).toBe('ofl/Inter.ttf');
+    expect(bundledFontFile('univers')).toBe('ofl/Roboto.ttf');
     expect(bundledFontFile('serif')).toBeUndefined();
   });
 });

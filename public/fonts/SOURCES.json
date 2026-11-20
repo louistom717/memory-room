@@ -1,5 +1,5 @@
 {
-  "note": "随应用打包的六款 OFL 英文字体。开发期一次性下载并提交进仓库，运行期从 /fonts/ofl 本地自托管，不引用任何在线字体服务；字体选择列表与 PDF 导出共用这里的同一份文件。变量字体用 fontTools varLib.instancer 固定为 wght=400 的静态实例（Source Sans 3 使用 Adobe 官方静态 Regular，未修改）。",
+  "note": "随应用打包的九款开源英文字体。开发期一次性下载并提交进仓库，运行期从 /fonts/ofl 本地自托管，不引用任何在线字体服务；字体选择列表与 PDF 导出共用这里的同一份文件。变量字体用 fontTools varLib.instancer 固定为 wght=400 的静态实例（Source Sans 3 与 Roboto 使用官方静态 Regular，未修改）。",
   "fonts": [
     {
       "file": "public/fonts/ofl/Inter.ttf",
@@ -66,6 +66,39 @@
       "licenseUrl": "https://openfontlicense.org",
       "licenseFile": "public/fonts/ofl/LICENSE-SourceSans3.txt",
       "modifications": "未修改，直接使用官方静态 Regular 文件。"
+    },
+    {
+      "file": "public/fonts/ofl/LibreBodoni.ttf",
+      "title": "Libre Bodoni Regular（替代 Bodoni）",
+      "source": "Google Fonts 仓库 ofl/librebodoni/LibreBodoni[wght].ttf",
+      "url": "https://github.com/google/fonts/tree/main/ofl/librebodoni",
+      "version": "Libre Bodoni 2.005",
+      "license": "SIL Open Font License 1.1",
+      "licenseUrl": "https://openfontlicense.org",
+      "licenseFile": "public/fonts/ofl/LICENSE-LibreBodoni.txt",
+      "modifications": "fontTools varLib.instancer 固定 wght=400，并更新 name 表为 Regular；字形未改动。"
+    },
+    {
+      "file": "public/fonts/ofl/Roboto.ttf",
+      "title": "Roboto Regular（替代 Univers）",
+      "source": "googlefonts/roboto 仓库 src/hinted/Roboto-Regular.ttf",
+      "url": "https://github.com/googlefonts/roboto",
+      "version": "Roboto 2.001047",
+      "license": "Apache License 2.0",
+      "licenseUrl": "https://www.apache.org/licenses/LICENSE-2.0",
+      "licenseFile": "public/fonts/ofl/LICENSE-Roboto.txt",
+      "modifications": "未修改，直接使用 Apache-2.0 官方静态 Regular 文件。"
+    },
+    {
+      "file": "public/fonts/ofl/NunitoSans.ttf",
+      "title": "Nunito Sans Regular（替代 Avenir）",
+      "source": "Google Fonts 仓库 ofl/nunitosans/NunitoSans[YTLC,opsz,wdth,wght].ttf",
+      "url": "https://github.com/google/fonts/tree/main/ofl/nunitosans",
+      "version": "Nunito Sans 3.101",
+      "license": "SIL Open Font License 1.1",
+      "licenseUrl": "https://openfontlicense.org",
+      "licenseFile": "public/fonts/ofl/LICENSE-NunitoSans.txt",
+      "modifications": "fontTools varLib.instancer 固定 wght=400、wdth=100、opsz=12、YTLC=500，并更新 name 表为 Regular；字形未改动。"
     }
   ]
 }

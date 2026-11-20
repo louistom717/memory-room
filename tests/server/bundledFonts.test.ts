@@ -11,12 +11,15 @@ const root = process.cwd();
 const fontDir = path.join(root, 'public', 'fonts');
 
 const BUNDLED = [
-  { id: 'inter', file: 'ofl/Inter.ttf', family: 'Inter' },
-  { id: 'jost', file: 'ofl/Jost.ttf', family: 'Jost' },
-  { id: 'eb-garamond', file: 'ofl/EBGaramond.ttf', family: 'EB Garamond' },
-  { id: 'libre-caslon', file: 'ofl/LibreCaslonText.ttf', family: 'Libre Caslon Text' },
-  { id: 'archivo', file: 'ofl/Archivo.ttf', family: 'Archivo' },
-  { id: 'source-sans', file: 'ofl/SourceSans3.ttf', family: 'Source Sans 3' },
+  { id: 'inter', file: 'ofl/Inter.ttf', family: 'Inter', license: 'SIL Open Font License' },
+  { id: 'jost', file: 'ofl/Jost.ttf', family: 'Jost', license: 'SIL Open Font License' },
+  { id: 'eb-garamond', file: 'ofl/EBGaramond.ttf', family: 'EB Garamond', license: 'SIL Open Font License' },
+  { id: 'libre-caslon', file: 'ofl/LibreCaslonText.ttf', family: 'Libre Caslon Text', license: 'SIL Open Font License' },
+  { id: 'archivo', file: 'ofl/Archivo.ttf', family: 'Archivo', license: 'SIL Open Font License' },
+  { id: 'source-sans', file: 'ofl/SourceSans3.ttf', family: 'Source Sans 3', license: 'SIL Open Font License' },
+  { id: 'libre-bodoni', file: 'ofl/LibreBodoni.ttf', family: 'Libre Bodoni', license: 'SIL Open Font License' },
+  { id: 'roboto', file: 'ofl/Roboto.ttf', family: 'Roboto', license: 'Apache License' },
+  { id: 'nunito-sans', file: 'ofl/NunitoSans.ttf', family: 'Nunito Sans', license: 'SIL Open Font License' },
 ];
 
 function walk(dir: string, out: string[] = []): string[] {
@@ -28,8 +31,8 @@ function walk(dir: string, out: string[] = []): string[] {
   return out;
 }
 
-describe('内置 OFL 字体：打包、可用性、离线与 PDF 嵌入', () => {
-  it('六款字体文件与许可都已随仓库提交，且是可解析的 Regular', () => {
+describe('内置开源字体：打包、可用性、离线与 PDF 嵌入', () => {
+  it('九款字体文件与许可都已随仓库提交，且是可解析的 Regular', () => {
     for (const item of BUNDLED) {
       const file = path.join(fontDir, ...item.file.split('/'));
       expect(existsSync(file)).toBe(true);
@@ -46,7 +49,7 @@ describe('内置 OFL 字体：打包、可用性、离线与 PDF 嵌入', () => 
       expect(option?.bundledFile).toBe(item.file);
       const license = path.join(fontDir, ...(option?.bundledLicense ?? '').split('/'));
       expect(existsSync(license)).toBe(true);
-      expect(readFileSync(license, 'utf8')).toContain('SIL Open Font License');
+      expect(readFileSync(license, 'utf8')).toContain(item.license);
     }
   });
 
@@ -68,7 +71,7 @@ describe('内置 OFL 字体：打包、可用性、离线与 PDF 嵌入', () => 
       expect(entry?.source.length).toBeGreaterThan(0);
       expect(entry?.url).toMatch(/^https:\/\/github\.com\//);
       expect(entry?.version).toMatch(/\d+\.\d+/);
-      expect(entry?.license).toContain('SIL Open Font License');
+      expect(entry?.license).toContain(item.license);
       expect(existsSync(path.join(root, ...(entry?.licenseFile ?? '').split('/')))).toBe(true);
     }
   });
@@ -142,5 +145,60 @@ describe('内置 OFL 字体：打包、可用性、离线与 PDF 嵌入', () => 
       if (base) embedded.push(base.toString());
     }
     expect(embedded.some((name) => /^\/Inter-Regular/.test(name))).toBe(true);
+  });
+
+  it('映射的商业字体（Univers）导出时嵌入打包的 Roboto', async () => {
+    const fontOf = (family: string): Album => ({
+      id: `album-${family}`,
+      title: '字体',
+      coverPhotoId: null,
+      photoIds: [],
+      stylePreset: 'editorial',
+      typography: { titleFont: 'serif', bodyPosition: 'bottom', bodySize: 'md' },
+      layout: [
+        {
+          id: 'page-1',
+          template: 'free',
+          elements: [
+            {
+              id: 'text-1',
+              kind: 'text',
+              x: 0.1,
+              y: 0.2,
+              w: 0.8,
+              h: 0.3,
+              text: 'Univers typesetting 2026',
+              role: 'title',
+              fontFamily: family,
+              fontSize: 8,
+            },
+          ],
+        },
+      ],
+      pageRatio: 'portrait',
+      coverPreset: 'minimal',
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-01-01T00:00:00.000Z',
+      lastExportAt: null,
+    });
+
+    const bytes = await renderAlbumPdf({
+      album: fontOf('univers'),
+      photos: [],
+      notes: [],
+      includeNotes: false,
+      pagePreset: 'a4',
+      photosDir: root,
+    });
+    const parsed = await PDFDocument.load(bytes);
+    const embedded: string[] = [];
+    for (const [, obj] of parsed.context.enumerateIndirectObjects()) {
+      const dict = obj as unknown as { get?: (name: unknown) => { toString(): string } | undefined };
+      if (typeof dict.get !== 'function') continue;
+      if (dict.get(PDFName.of('Type'))?.toString() !== '/Font') continue;
+      const base = dict.get(PDFName.of('BaseFont'));
+      if (base) embedded.push(base.toString());
+    }
+    expect(embedded.some((name) => /^\/Roboto/.test(name))).toBe(true);
   });
 });

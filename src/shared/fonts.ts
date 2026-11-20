@@ -1,8 +1,8 @@
 /**
  * 全局字体目录：记录字体族名与回退顺序。
- * 英文侧有六款随应用打包的 OFL 字体（见 bundledFile），前台与 PDF 共用同一份本地文件；
- * 其余商业字体不打包，客户端按本机安装情况渲染，缺失时回退到相近字体，
- * 服务端导出 PDF 时从系统字体目录查找同名文件，找不到就用衬线/无衬线回退。
+ * 英文侧全部可用：OFL 开源字体随应用打包（见 bundledFile），
+ * 商业字体条目保留原名，但映射到对应的开源替代并以本地文件渲染，
+ * 前台与 PDF 共用同一份文件，不依赖本机安装。
  */
 export type FontLang = 'zh' | 'en';
 export type FontFallback = 'serif' | 'sans';
@@ -16,12 +16,14 @@ export interface FontOption {
   fallback: FontFallback;
   /** Windows / Office 常见的字体文件名，供 PDF 导出查找；.ttc 集合不参与嵌入 */
   files: string[];
-  /** 随应用打包的 OFL 字体文件（相对 public/fonts），存在时不依赖本机安装 */
+  /** 随应用打包的开源字体文件（相对 public/fonts），存在时不依赖本机安装 */
   bundledFile?: string;
   /** 打包字体随附的许可文件（相对 public/fonts） */
   bundledLicense?: string;
   /** 该开源字体替代的商业字体 id */
   replaces?: string;
+  /** 商业字体的开源替代 id；命中时渲染与 PDF 都使用替代字体 */
+  aliasOf?: string;
 }
 
 export const ZH_FONTS: FontOption[] = [
@@ -172,7 +174,7 @@ export const ZH_FONTS: FontOption[] = [
 ];
 
 export const EN_FONTS: FontOption[] = [
-  // 六款 OFL 开源字体随应用打包：文件、许可与来源清单都在 public/fonts，
+  // 九款开源字体随应用打包：文件、许可与来源清单都在 public/fonts，
   // 运行期完全离线，列表里始终可选，PDF 直接嵌入同一份文件。
   {
     id: 'inter',
@@ -241,92 +243,160 @@ export const EN_FONTS: FontOption[] = [
     replaces: 'frutiger',
   },
   {
+    id: 'libre-bodoni',
+    label: 'Libre Bodoni',
+    lang: 'en',
+    stack: ['Libre Bodoni', 'Bodoni MT', 'Didot', 'serif'],
+    fallback: 'serif',
+    files: ['LibreBodoni.ttf'],
+    bundledFile: 'ofl/LibreBodoni.ttf',
+    bundledLicense: 'ofl/LICENSE-LibreBodoni.txt',
+    replaces: 'bodoni',
+  },
+  {
+    id: 'roboto',
+    label: 'Roboto',
+    lang: 'en',
+    stack: ['Roboto', 'Univers', 'Helvetica Neue', 'sans-serif'],
+    fallback: 'sans',
+    files: ['Roboto.ttf'],
+    bundledFile: 'ofl/Roboto.ttf',
+    bundledLicense: 'ofl/LICENSE-Roboto.txt',
+    replaces: 'univers',
+  },
+  {
+    id: 'nunito-sans',
+    label: 'Nunito Sans',
+    lang: 'en',
+    stack: ['Nunito Sans', 'Avenir', 'Avenir Next', 'sans-serif'],
+    fallback: 'sans',
+    files: ['NunitoSans.ttf'],
+    bundledFile: 'ofl/NunitoSans.ttf',
+    bundledLicense: 'ofl/LICENSE-NunitoSans.txt',
+    replaces: 'avenir',
+  },
+  // 以下商业字体条目保留原名，但全部映射到上面的开源替代：
+  // 栈首是替代字体，界面与 PDF 都用同一份本地文件，不再依赖本机安装。
+  {
     id: 'helvetica',
     label: 'Helvetica',
     lang: 'en',
-    stack: ['Helvetica Neue', 'Helvetica', 'Arial', 'sans-serif'],
+    stack: ['Inter', 'Helvetica Neue', 'Helvetica', 'Arial', 'sans-serif'],
     fallback: 'sans',
     files: ['Helvetica.ttf', 'HelveticaNeue.ttf'],
+    bundledFile: 'ofl/Inter.ttf',
+    bundledLicense: 'ofl/LICENSE-Inter.txt',
+    aliasOf: 'inter',
   },
   {
     id: 'futura',
     label: 'Futura',
     lang: 'en',
-    stack: ['Futura', 'Century Gothic', 'sans-serif'],
+    stack: ['Jost', 'Futura', 'Century Gothic', 'sans-serif'],
     fallback: 'sans',
     files: ['Futura.ttf', 'Futura.ttc'],
+    bundledFile: 'ofl/Jost.ttf',
+    bundledLicense: 'ofl/LICENSE-Jost.txt',
+    aliasOf: 'jost',
   },
   {
     id: 'garamond',
     label: 'Garamond',
     lang: 'en',
-    stack: ['Garamond', 'EB Garamond', 'Georgia', 'serif'],
+    stack: ['EB Garamond', 'Garamond', 'Georgia', 'serif'],
     fallback: 'serif',
     files: ['GARA.TTF', 'Garamond.ttf'],
+    bundledFile: 'ofl/EBGaramond.ttf',
+    bundledLicense: 'ofl/LICENSE-EBGaramond.txt',
+    aliasOf: 'eb-garamond',
   },
   {
     id: 'frutiger',
     label: 'Frutiger',
     lang: 'en',
-    stack: ['Frutiger', 'Myriad Pro', 'sans-serif'],
+    stack: ['Source Sans 3', 'Frutiger', 'Myriad Pro', 'sans-serif'],
     fallback: 'sans',
     files: ['Frutiger.ttf', 'FrutigerLTStd-Roman.otf'],
+    bundledFile: 'ofl/SourceSans3.ttf',
+    bundledLicense: 'ofl/LICENSE-SourceSans3.txt',
+    aliasOf: 'source-sans',
   },
   {
     id: 'bodoni',
     label: 'Bodoni',
     lang: 'en',
-    stack: ['Bodoni MT', 'Didot', 'serif'],
+    stack: ['Libre Bodoni', 'Bodoni MT', 'Didot', 'serif'],
     fallback: 'serif',
     files: ['BOD_R.TTF', 'BodoniMT.ttf'],
+    bundledFile: 'ofl/LibreBodoni.ttf',
+    bundledLicense: 'ofl/LICENSE-LibreBodoni.txt',
+    aliasOf: 'libre-bodoni',
   },
   {
     id: 'univers',
     label: 'Univers',
     lang: 'en',
-    stack: ['Univers', 'Helvetica Neue', 'sans-serif'],
+    stack: ['Roboto', 'Univers', 'Helvetica Neue', 'sans-serif'],
     fallback: 'sans',
     files: ['Univers.ttf', 'UniversLTStd.otf'],
+    bundledFile: 'ofl/Roboto.ttf',
+    bundledLicense: 'ofl/LICENSE-Roboto.txt',
+    aliasOf: 'roboto',
   },
   {
     id: 'gill-sans',
     label: 'Gill Sans',
     lang: 'en',
-    stack: ['Gill Sans', 'Gill Sans MT', 'sans-serif'],
+    stack: ['Source Sans 3', 'Gill Sans', 'Gill Sans MT', 'sans-serif'],
     fallback: 'sans',
     files: ['GIL_____.TTF', 'GillSans.ttf'],
+    bundledFile: 'ofl/SourceSans3.ttf',
+    bundledLicense: 'ofl/LICENSE-SourceSans3.txt',
+    aliasOf: 'source-sans',
   },
   {
     id: 'akzidenz',
     label: 'Akzidenz',
     lang: 'en',
-    stack: ['Akzidenz-Grotesk', 'Helvetica Neue', 'sans-serif'],
+    stack: ['Archivo', 'Akzidenz-Grotesk', 'Helvetica Neue', 'sans-serif'],
     fallback: 'sans',
     files: ['AkzidenzGrotesk.ttf', 'Akzidenz-Grotesk.otf'],
+    bundledFile: 'ofl/Archivo.ttf',
+    bundledLicense: 'ofl/LICENSE-Archivo.txt',
+    aliasOf: 'archivo',
   },
   {
     id: 'grotesk',
     label: 'Grotesk',
     lang: 'en',
-    stack: ['Grotesk', 'Helvetica Neue', 'sans-serif'],
+    stack: ['Archivo', 'Grotesk', 'Helvetica Neue', 'sans-serif'],
     fallback: 'sans',
     files: ['Grotesk.ttf', 'Grotesk.otf'],
+    bundledFile: 'ofl/Archivo.ttf',
+    bundledLicense: 'ofl/LICENSE-Archivo.txt',
+    aliasOf: 'archivo',
   },
   {
     id: 'avenir',
     label: 'Avenir',
     lang: 'en',
-    stack: ['Avenir', 'Avenir Next', 'sans-serif'],
+    stack: ['Nunito Sans', 'Avenir', 'Avenir Next', 'sans-serif'],
     fallback: 'sans',
     files: ['Avenir.ttf', 'AvenirNext.ttf'],
+    bundledFile: 'ofl/NunitoSans.ttf',
+    bundledLicense: 'ofl/LICENSE-NunitoSans.txt',
+    aliasOf: 'nunito-sans',
   },
   {
     id: 'caslon',
     label: 'Caslon',
     lang: 'en',
-    stack: ['Adobe Caslon Pro', 'Caslon', 'Georgia', 'serif'],
+    stack: ['Libre Caslon Text', 'Adobe Caslon Pro', 'Caslon', 'Georgia', 'serif'],
     fallback: 'serif',
     files: ['ACaslonPro-Regular.otf', 'Caslon.ttf'],
+    bundledFile: 'ofl/LibreCaslonText.ttf',
+    bundledLicense: 'ofl/LICENSE-LibreCaslonText.txt',
+    aliasOf: 'libre-caslon',
   },
 ];
 
@@ -399,7 +469,8 @@ export interface FontPickerItem {
 
 /**
  * 字体下拉的一行：打包字体常亮可选并标「内置」；
- * 商业字体只有在系统已安装时才可选，未安装的标注并禁用。
+ * 商业字体的替代字体同样打包，标注「内置 替代名」并常亮；
+ * 只有既未打包、系统也未安装时才会禁用。
  */
 export function fontPickerItems(
   fonts: FontOption[],
@@ -407,7 +478,12 @@ export function fontPickerItems(
 ): FontPickerItem[] {
   return fonts.map((font) => {
     if (font.bundledFile) {
-      return { id: font.id, label: `${font.label}（内置）`, disabled: false };
+      const alias = font.aliasOf ? fontOption(font.aliasOf) : undefined;
+      return {
+        id: font.id,
+        label: alias ? `${font.label}（内置 ${alias.label}）` : `${font.label}（内置）`,
+        disabled: false,
+      };
     }
     const has = installed.has(font.id);
     return {

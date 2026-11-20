@@ -56,6 +56,27 @@
   font-display: swap;
 }
 
+@font-face {
+  font-family: 'Libre Bodoni';
+  src: url('/fonts/ofl/LibreBodoni.ttf') format('truetype');
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Roboto';
+  src: url('/fonts/ofl/Roboto.ttf') format('truetype');
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Nunito Sans';
+  src: url('/fonts/ofl/NunitoSans.ttf') format('truetype');
+  font-weight: 400;
+  font-display: swap;
+}
+
 :root {
   --paper: #f7f4ee;
   --paper-deep: #efe9df;

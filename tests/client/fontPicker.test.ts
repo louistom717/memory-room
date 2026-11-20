@@ -19,9 +19,10 @@ describe('全局字体：内置打包、本机优先、缺失回退', () => {
     expect(picker).not.toContain('@font-face');
   });
 
-  it('内置字体常亮可选，未安装的商业字体禁用', () => {
+  it('打包字体常亮可选，映射到的商业字体条目也不再禁用', () => {
     expect(picker).toContain('disabled={font.disabled}');
     expect(fonts).toContain('（内置）');
+    expect(fonts).toContain('（内置 ${alias.label}）');
     expect(fonts).toContain('disabled: !has');
   });
 
@@ -45,8 +46,18 @@ describe('全局字体：内置打包、本机优先、缺失回退', () => {
     expect(pdf).toContain('fontFallback(family)');
   });
 
-  it('六款打包字体全部本地自托管，CSS 不引用在线字体服务', () => {
-    for (const file of ['Inter', 'Jost', 'EBGaramond', 'LibreCaslonText', 'Archivo', 'SourceSans3']) {
+  it('九款打包字体全部本地自托管，CSS 不引用在线字体服务', () => {
+    for (const file of [
+      'Inter',
+      'Jost',
+      'EBGaramond',
+      'LibreCaslonText',
+      'Archivo',
+      'SourceSans3',
+      'LibreBodoni',
+      'Roboto',
+      'NunitoSans',
+    ]) {
       expect(css).toContain(`url('/fonts/ofl/${file}.ttf')`);
     }
     expect(css).not.toMatch(/fonts\.googleapis\.com|fonts\.gstatic\.com|use\.typekit\.net|fonts\.bunny\.net/);
