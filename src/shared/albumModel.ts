@@ -28,6 +28,8 @@ export const DEFAULT_ALBUM_TYPOGRAPHY: AlbumTypography = {
   titleFont: 'serif',
   bodyPosition: 'bottom',
   bodySize: 'md',
+  textDirection: 'ltr',
+  textOrientation: 'horizontal',
 };
 
 /** 书名是影集唯一的正式命名；为空时用统一的临时名。 */
@@ -49,6 +51,8 @@ export function normalizeAlbumTypography(input: unknown): AlbumTypography {
       value.bodySize === 'sm' || value.bodySize === 'md' || value.bodySize === 'lg'
         ? value.bodySize
         : DEFAULT_ALBUM_TYPOGRAPHY.bodySize,
+    textDirection: value.textDirection === 'rtl' ? 'rtl' : 'ltr',
+    textOrientation: value.textOrientation === 'vertical' ? 'vertical' : 'horizontal',
   };
 }
 

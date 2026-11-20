@@ -10,6 +10,7 @@ import {
   PAGE_RATIO_VALUES,
   SPINE_GAP_MM,
   normalizePageRatio,
+  textFlow,
   textFontSize,
   type AlbumPage,
   type PagePreset,
@@ -77,6 +78,60 @@ function wrapText(text: string, font: PDFFont, size: number, maxWidth: number): 
     if (current) lines.push(current);
   }
   return lines;
+}
+
+export interface TextRunPlacement {
+  text: string;
+  x: number;
+  y: number;
+}
+
+/**
+ * 按文字排列计算文字在文本框里的落位（PDF 坐标，y 向上）。
+ * 横排逐行向下、右对齐时贴右边缘；竖排逐字向下、列按写作方向生长。
+ */
+export function placeTextRuns(input: {
+  lines: string[];
+  chars: string[];
+  vertical: boolean;
+  rtl: boolean;
+  size: number;
+  boxLeft: number;
+  boxRight: number;
+  boxTop: number;
+  boxBottom: number;
+  lineWidth: (line: string) => number;
+}): TextRunPlacement[] {
+  const { lines, chars, vertical, rtl, size, boxLeft, boxRight, boxTop, boxBottom, lineWidth } = input;
+  const runs: TextRunPlacement[] = [];
+  if (vertical) {
+    const step = size * 1.15;
+    const columnStep = size * 1.35;
+    const columnCount = Math.max(1, Math.floor((boxRight - boxLeft) / columnStep));
+    const rowsPerColumn = Math.max(1, Math.floor((boxTop - boxBottom) / step));
+    for (let i = 0; i < chars.length; i += 1) {
+      const column = Math.floor(i / rowsPerColumn);
+      if (column >= columnCount) break;
+      const ch = chars[i];
+      if (!ch.trim()) continue;
+      const row = i % rowsPerColumn;
+      runs.push({
+        text: ch,
+        x: rtl
+          ? boxRight - column * columnStep - size * 0.9
+          : boxLeft + column * columnStep + size * 0.08,
+        y: boxTop - (row + 1) * step + size * 0.15,
+      });
+    }
+    return runs;
+  }
+  let y = boxTop - size * 1.1;
+  for (const line of lines) {
+    if (y < boxBottom) break;
+    runs.push({ text: line, x: rtl ? boxRight - lineWidth(line) : boxLeft, y });
+    y -= size * 1.6;
+  }
+  return runs;
 }
 
 interface PdfSheet {
@@ -217,6 +272,10 @@ export async function renderAlbumPdf(input: RenderInput): Promise<Uint8Array> {
   const coverBg = hexToRgb(resolveCoverTone(album));
   const captionSize = (captionFontCqw(album.typography.bodySize) / 100) * W;
   const sheets = buildPdfSheets(pages, W, H, SPINE_GAP_MM * MM);
+  // 与阅读页同一套文字排列：写作方向决定横排对齐，横/竖排决定行或列的生长方向。
+  const flow = textFlow(album.typography);
+  const verticalText = flow.orientation === 'vertical';
+  const rightToLeft = flow.direction === 'rtl';
 
   /** 把一页书页画进版面的某半边；左页从 0 起，右页从书脊间隙之后起。 */
   const drawFace = async (page: PDFPage, spec: AlbumPage | null, originX: number): Promise<void> => {
@@ -269,21 +328,29 @@ export async function renderAlbumPdf(input: RenderInput): Promise<Uint8Array> {
     for (const tb of spec.textBlocks ?? []) {
       const font = fontFor(tb.fontFamily ?? album.typography.titleFont);
       const size = (textFontSize(tb) / 100) * W;
-      const lines = wrapText(tb.text, font, size, tb.w * W);
       const textInk = tb.color ? hexToRgb(tb.color) : faceInk;
-      let ty = H - tb.y * H - size * 1.1;
+      const ink = rgb(textInk.r, textInk.g, textInk.b);
+      const boxLeft = originX + tb.x * W;
+      const boxRight = originX + (tb.x + tb.w) * W;
+      const boxTop = H - tb.y * H;
       // 与阅读页一样以文本框下边缘为界，框外的文字不画出来。
       const boxBottom = H - (tb.y + tb.h) * H;
-      for (const line of lines) {
-        if (ty < boxBottom) break;
-        page.drawText(line, {
-          x: originX + tb.x * W,
-          y: ty,
-          size,
-          font,
-          color: rgb(textInk.r, textInk.g, textInk.b),
-        });
-        ty -= size * 1.6;
+
+      // 竖排逐字成列，横排整行换行；对齐方向与编辑器、阅读页一致。
+      const runs = placeTextRuns({
+        lines: verticalText ? [] : wrapText(tb.text, font, size, tb.w * W),
+        chars: verticalText ? Array.from(tb.text.replace(/\r?\n/g, '')) : [],
+        vertical: verticalText,
+        rtl: rightToLeft,
+        size,
+        boxLeft,
+        boxRight,
+        boxTop,
+        boxBottom,
+        lineWidth: (line) => font.widthOfTextAtSize(line, size),
+      });
+      for (const run of runs) {
+        page.drawText(run.text, { x: run.x, y: run.y, size, font, color: ink });
       }
     }
 

@@ -9,6 +9,8 @@ import {
   noteTextByPhoto,
   resizePhotoBoxAnchored,
   scalePhotoBox,
+  textFlow,
+  textFlowStyle,
 } from '../../src/shared/albumLayout.ts';
 import type { Album, AlbumLayoutPage, Note, Photo } from '../../src/shared/types.ts';
 
@@ -294,5 +296,39 @@ describe('影集自由排版', () => {
 
     // 不开越界时仍维持原页面边界约束
     expect(scalePhotoBox(base, 2, 5, 0)).toEqual(scalePhotoBox(base, 2, 5, 0, undefined, 1, false));
+  });
+});
+
+describe('文字排列：写作方向与横竖排', () => {
+  it('缺省与非法值回落到从左到右、横排', () => {
+    expect(textFlow(null)).toEqual({ direction: 'ltr', orientation: 'horizontal' });
+    expect(textFlow({ textDirection: 'up' as never, textOrientation: 'flat' as never })).toEqual({
+      direction: 'ltr',
+      orientation: 'horizontal',
+    });
+  });
+
+  it('四种组合各有对应的 writing-mode、direction 与对齐', () => {
+    expect(textFlowStyle({ direction: 'ltr', orientation: 'horizontal' })).toEqual({
+      writingMode: 'horizontal-tb',
+      direction: 'ltr',
+      textAlign: 'left',
+    });
+    expect(textFlowStyle({ direction: 'rtl', orientation: 'horizontal' })).toEqual({
+      writingMode: 'horizontal-tb',
+      direction: 'rtl',
+      textAlign: 'right',
+    });
+    // 竖排：从左到右时列向右生长，从右到左时列向左生长
+    expect(textFlowStyle({ direction: 'ltr', orientation: 'vertical' })).toEqual({
+      writingMode: 'vertical-lr',
+      direction: 'ltr',
+      textAlign: 'start',
+    });
+    expect(textFlowStyle({ direction: 'rtl', orientation: 'vertical' })).toEqual({
+      writingMode: 'vertical-rl',
+      direction: 'rtl',
+      textAlign: 'start',
+    });
   });
 });

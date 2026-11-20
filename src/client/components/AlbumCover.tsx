@@ -1,9 +1,9 @@
 import { COVER_PRESETS, coverTexts } from '../../shared/coverPresets.ts';
-import { pageRatioCss, textFontSize, type AlbumTextBlock } from '../../shared/albumLayout.ts';
+import { pageRatioCss, textFlow, textFlowStyle, textFontSize, type AlbumTextBlock } from '../../shared/albumLayout.ts';
 import { fontStack } from '../../shared/fonts.ts';
 import CoverWash from './CoverWash.tsx';
 import type { CSSProperties } from 'react';
-import type { AlbumPageRatio, CoverPreset } from '../../shared/types.ts';
+import type { AlbumPageRatio, AlbumTypography, CoverPreset } from '../../shared/types.ts';
 
 export default function AlbumCover({
   preset,
@@ -15,6 +15,7 @@ export default function AlbumCover({
   photoSize = '1600',
   pageRatio,
   themeColor,
+  typography,
 }: {
   preset: CoverPreset;
   title: string;
@@ -29,10 +30,13 @@ export default function AlbumCover({
   pageRatio?: AlbumPageRatio;
   /** 封面主题色：覆盖版式默认底色，照片留白与占位一起跟随。 */
   themeColor?: string | null;
+  /** 文字排列：与阅读页、PDF 共用同一套写作方向与横竖排。 */
+  typography?: Pick<AlbumTypography, 'textDirection' | 'textOrientation'> | null;
 }) {
   const meta = COVER_PRESETS[preset];
   const text = coverTexts(preset, title, photoCount);
   const hasBlocks = Boolean(textBlocks && textBlocks.length > 0);
+  const flow = textFlowStyle(textFlow(typography));
   const style = {
     ...(pageRatio ? { aspectRatio: pageRatioCss(pageRatio) } : {}),
     ...(themeColor ? { '--cover-tone': themeColor } : {}),
@@ -69,6 +73,7 @@ export default function AlbumCover({
               color: block.color,
               fontFamily: fontStack(block.fontFamily ?? 'serif'),
               fontSize: `${textFontSize(block)}cqw`,
+              ...flow,
             }}
           >
             {block.text}

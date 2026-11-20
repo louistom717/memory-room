@@ -145,6 +145,7 @@ export default function AlbumsPage() {
                       textBlocks={coverTextBlocks(album)}
                       photoSize="640"
                       themeColor={album.coverColor}
+                      typography={album.typography}
                       className="shelf-cover-art"
                     />
                     <span className="album-spine" />

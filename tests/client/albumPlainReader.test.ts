@@ -29,7 +29,7 @@ describe('阅读器回到 v1.1 单页朴素翻页', () => {
     expect(reader).toContain('width: `${block.w * 100}%`');
     expect(reader).toContain('(page.textBlocks ?? []).map((block) => (');
     expect(reader).toContain('fontSize: `${textFontSize(block)}cqw`');
-    expect(reader).toContain('COVER_BACKGROUND[normalizeCoverPreset(album.coverPreset)]');
+    expect(reader).toContain('resolveCoverTone(album)');
     expect(reader).toContain('paper.background');
   });
 

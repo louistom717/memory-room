@@ -128,6 +128,8 @@ export const albumSchema = z
       titleFont: z.enum(['serif', 'sans']),
       bodyPosition: z.enum(['bottom', 'side', 'top']),
       bodySize: z.enum(['sm', 'md', 'lg']),
+      textDirection: z.enum(['ltr', 'rtl']).default('ltr'),
+      textOrientation: z.enum(['horizontal', 'vertical']).default('horizontal'),
     }),
     layout: z.array(albumLayoutPageSchema).nullable().default(null),
     pageRatio: z.enum(['portrait', 'square', 'landscape']).default('portrait'),

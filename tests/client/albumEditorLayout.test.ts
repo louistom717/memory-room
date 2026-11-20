@@ -3,6 +3,10 @@ import { describe, expect, it } from 'vitest';
 
 const editor = readFileSync(new URL('../../src/client/pages/AlbumEditor.tsx', import.meta.url), 'utf8');
 const css = readFileSync(new URL('../../src/client/styles/albums.css', import.meta.url), 'utf8');
+const reader = readFileSync(new URL('../../src/client/pages/AlbumReader.tsx', import.meta.url), 'utf8');
+const cover = readFileSync(new URL('../../src/client/components/AlbumCover.tsx', import.meta.url), 'utf8');
+const albumsPage = readFileSync(new URL('../../src/client/pages/AlbumsPage.tsx', import.meta.url), 'utf8');
+const pdf = readFileSync(new URL('../../src/server/media/pdf.ts', import.meta.url), 'utf8');
 
 describe('影集编辑器布局：照片可越出页边', () => {
   it('排版画布显示越界照片，阅读页仍裁到页边界', () => {
@@ -58,5 +62,33 @@ describe('影集编辑器布局：按参考图重排', () => {
   it('正文/标题的 4 号框已删除', () => {
     expect(editor).not.toContain("{ role: 'body' }");
     expect(editor).not.toContain("{ role: 'title' }");
+  });
+});
+
+describe('影集排版：文字排列', () => {
+  it('排版步骤提供从左到右 / 从右到左 / 横排 / 竖排四个选项', () => {
+    expect(editor).toContain('<span>文字排列</span>');
+    expect(editor).toContain('textDirection: direction');
+    expect(editor).toContain('textOrientation: orientation');
+    for (const label of ['从左到右', '从右到左', '横排', '竖排']) {
+      expect(editor).toContain(label);
+    }
+  });
+
+  it('画布、阅读页、书架封面与 PDF 共用同一套文字排列', () => {
+    // 编辑器画布
+    expect(editor).toContain('...textFlowStyle(textFlow(typo))');
+    // 阅读页文本框与封面
+    expect(reader).toContain('textFlowStyle(textFlow(album.typography))');
+    expect(reader).toContain('...flow');
+    expect(reader).toContain('typography={album.typography}');
+    // 书架缩略图
+    expect(albumsPage).toContain('typography={album.typography}');
+    expect(cover).toContain('textFlowStyle(textFlow(typography))');
+    expect(cover).toContain('...flow');
+    // PDF：右到左右对齐、竖排逐字成列
+    expect(pdf).toContain('textFlow(album.typography)');
+    expect(pdf).toContain('rtl: rightToLeft');
+    expect(pdf).toContain('vertical: verticalText');
   });
 });

@@ -57,10 +57,17 @@ export type TitleFont = 'serif' | 'sans';
 export type BodyPosition = 'bottom' | 'side' | 'top';
 export type BodySize = 'sm' | 'md' | 'lg';
 
+export type TextDirection = 'ltr' | 'rtl';
+export type TextOrientation = 'horizontal' | 'vertical';
+
 export interface AlbumTypography {
   titleFont: TitleFont;
   bodyPosition: BodyPosition;
   bodySize: BodySize;
+  /** 写作方向：从左到右 / 从右到左 */
+  textDirection?: TextDirection;
+  /** 排列方式：横排（行）/ 竖排（列） */
+  textOrientation?: TextOrientation;
 }
 
 /** 自由排版中的一个元素：照片或文字，坐标都是 0–1 的页面比例。 */

@@ -5,11 +5,14 @@ import type {
   AlbumPageRatio,
   AlbumPageTemplate,
   AlbumStyle,
+  AlbumTypography,
   BodyPosition,
   BodySize,
   CoverPreset,
   Note,
   Photo,
+  TextDirection,
+  TextOrientation,
 } from './types.ts';
 import { defaultCoverBlocks } from './coverLayout.ts';
 import { normalizePageTemplate, templatePhotoBoxes } from './albumTemplates.ts';
@@ -60,6 +63,49 @@ export function normalizeTextFontSize(value: unknown): number | undefined {
 
 export function normalizeTextFontFamily(value: unknown): string | undefined {
   return normalizeFontFamily(value);
+}
+
+export interface TextFlow {
+  direction: TextDirection;
+  orientation: TextOrientation;
+}
+
+export function normalizeTextDirection(value: unknown): TextDirection {
+  return value === 'rtl' ? 'rtl' : 'ltr';
+}
+
+export function normalizeTextOrientation(value: unknown): TextOrientation {
+  return value === 'vertical' ? 'vertical' : 'horizontal';
+}
+
+/** 文字排列：写作方向（从左到右 / 从右到左）与行/列（横排 / 竖排）。 */
+export function textFlow(
+  typography?: Pick<AlbumTypography, 'textDirection' | 'textOrientation'> | null,
+): TextFlow {
+  return {
+    direction: normalizeTextDirection(typography?.textDirection),
+    orientation: normalizeTextOrientation(typography?.textOrientation),
+  };
+}
+
+/**
+ * 阅读页、排版预览与 PDF 共用的文字排列样式。
+ * 横排跟随写作方向左右对齐；竖排用 vertical-rl / vertical-lr 决定列的生长方向。
+ */
+export function textFlowStyle(
+  flow: TextFlow,
+): {
+  writingMode: 'horizontal-tb' | 'vertical-rl' | 'vertical-lr';
+  direction: TextDirection;
+  textAlign: 'left' | 'right' | 'start';
+} {
+  const vertical = flow.orientation === 'vertical';
+  const rtl = flow.direction === 'rtl';
+  return {
+    writingMode: vertical ? (rtl ? 'vertical-rl' : 'vertical-lr') : 'horizontal-tb',
+    direction: rtl ? 'rtl' : 'ltr',
+    textAlign: vertical ? 'start' : rtl ? 'right' : 'left',
+  };
 }
 
 export function textFontSize(block: Pick<AlbumTextBlock, 'role' | 'fontSize'>): number {
