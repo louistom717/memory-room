@@ -1122,8 +1122,17 @@ export default function AlbumEditor() {
                                     {orientation === 'horizontal' ? '横排' : '竖排'}
                                   </button>
                                 ))}
+                                {(['top', 'bottom'] as const).map((align) => (
+                                  <button
+                                    key={align}
+                                    className={`chip ${(typo.textVerticalAlign ?? 'top') === align ? 'active' : ''}`}
+                                    onClick={() => setTypo((prev) => ({ ...prev, textVerticalAlign: align }))}
+                                  >
+                                    {align === 'top' ? '上对齐' : '下对齐'}
+                                  </button>
+                                ))}
                               </div>
-                              <p className="muted small">写作方向与横/竖排列会同步到阅读页与 PDF。</p>
+                              <p className="muted small">写作方向、横/竖排与上/下对齐会同步到阅读页与 PDF。</p>
                             </div>
                           </>
                         ) : (

@@ -13,6 +13,7 @@ import type {
   Photo,
   TextDirection,
   TextOrientation,
+  TextVerticalAlign,
 } from './types.ts';
 import { defaultCoverBlocks } from './coverLayout.ts';
 import { normalizePageTemplate, templatePhotoBoxes } from './albumTemplates.ts';
@@ -68,6 +69,7 @@ export function normalizeTextFontFamily(value: unknown): string | undefined {
 export interface TextFlow {
   direction: TextDirection;
   orientation: TextOrientation;
+  verticalAlign: TextVerticalAlign;
 }
 
 export function normalizeTextDirection(value: unknown): TextDirection {
@@ -78,13 +80,18 @@ export function normalizeTextOrientation(value: unknown): TextOrientation {
   return value === 'vertical' ? 'vertical' : 'horizontal';
 }
 
-/** 文字排列：写作方向（从左到右 / 从右到左）与行/列（横排 / 竖排）。 */
+export function normalizeTextVerticalAlign(value: unknown): TextVerticalAlign {
+  return value === 'bottom' ? 'bottom' : 'top';
+}
+
+/** 文字排列：写作方向（从左到右 / 从右到左）、行/列（横排 / 竖排）与上/下对齐。 */
 export function textFlow(
-  typography?: Pick<AlbumTypography, 'textDirection' | 'textOrientation'> | null,
+  typography?: Pick<AlbumTypography, 'textDirection' | 'textOrientation' | 'textVerticalAlign'> | null,
 ): TextFlow {
   return {
     direction: normalizeTextDirection(typography?.textDirection),
     orientation: normalizeTextOrientation(typography?.textOrientation),
+    verticalAlign: normalizeTextVerticalAlign(typography?.textVerticalAlign),
   };
 }
 
@@ -92,19 +99,31 @@ export function textFlow(
  * 阅读页、排版预览与 PDF 共用的文字排列样式。
  * 横排跟随写作方向左右对齐；竖排用 vertical-rl / vertical-lr 决定列的生长方向。
  */
-export function textFlowStyle(
-  flow: TextFlow,
-): {
+export function textFlowStyle(flow: TextFlow): {
   writingMode: 'horizontal-tb' | 'vertical-rl' | 'vertical-lr';
   direction: TextDirection;
-  textAlign: 'left' | 'right' | 'start';
+  textAlign: 'left' | 'right' | 'start' | 'end';
+  display?: 'flex';
+  flexDirection?: 'column';
+  justifyContent?: 'flex-start' | 'flex-end';
 } {
   const vertical = flow.orientation === 'vertical';
   const rtl = flow.direction === 'rtl';
+  const bottom = flow.verticalAlign === 'bottom';
+  if (vertical) {
+    // 竖排：line box 的 inline 轴是纵向，text-align 的 start/end 即上/下对齐。
+    return {
+      writingMode: rtl ? 'vertical-rl' : 'vertical-lr',
+      direction: rtl ? 'rtl' : 'ltr',
+      textAlign: bottom ? 'end' : 'start',
+    };
+  }
   return {
-    writingMode: vertical ? (rtl ? 'vertical-rl' : 'vertical-lr') : 'horizontal-tb',
+    writingMode: 'horizontal-tb',
     direction: rtl ? 'rtl' : 'ltr',
-    textAlign: vertical ? 'start' : rtl ? 'right' : 'left',
+    textAlign: rtl ? 'right' : 'left',
+    // 横排下对齐：把整段文字推到文本框底部；上对齐保持默认文档流。
+    ...(bottom ? { display: 'flex' as const, flexDirection: 'column' as const, justifyContent: 'flex-end' as const } : {}),
   };
 }
 

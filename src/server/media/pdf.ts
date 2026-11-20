@@ -95,6 +95,7 @@ export function placeTextRuns(input: {
   chars: string[];
   vertical: boolean;
   rtl: boolean;
+  valign: 'top' | 'bottom';
   size: number;
   boxLeft: number;
   boxRight: number;
@@ -102,8 +103,9 @@ export function placeTextRuns(input: {
   boxBottom: number;
   lineWidth: (line: string) => number;
 }): TextRunPlacement[] {
-  const { lines, chars, vertical, rtl, size, boxLeft, boxRight, boxTop, boxBottom, lineWidth } = input;
+  const { lines, chars, vertical, rtl, valign, size, boxLeft, boxRight, boxTop, boxBottom, lineWidth } = input;
   const runs: TextRunPlacement[] = [];
+  const bottom = valign === 'bottom';
   if (vertical) {
     const step = size * 1.15;
     const columnStep = size * 1.35;
@@ -115,21 +117,26 @@ export function placeTextRuns(input: {
       const ch = chars[i];
       if (!ch.trim()) continue;
       const row = i % rowsPerColumn;
+      // 下对齐时每列按实际字数贴到文本框底部
+      const rows = Math.min(rowsPerColumn, chars.length - column * rowsPerColumn);
+      const columnTop = bottom ? boxBottom + rows * step : boxTop;
       runs.push({
         text: ch,
         x: rtl
           ? boxRight - column * columnStep - size * 0.9
           : boxLeft + column * columnStep + size * 0.08,
-        y: boxTop - (row + 1) * step + size * 0.15,
+        y: columnTop - (row + 1) * step + size * 0.15,
       });
     }
     return runs;
   }
-  let y = boxTop - size * 1.1;
+  const lineGap = size * 1.6;
+  const visible = Math.min(lines.length, Math.max(0, Math.floor((boxTop - boxBottom) / lineGap)));
+  let y = bottom ? boxBottom + visible * lineGap - size * 1.1 : boxTop - size * 1.1;
   for (const line of lines) {
     if (y < boxBottom) break;
     runs.push({ text: line, x: rtl ? boxRight - lineWidth(line) : boxLeft, y });
-    y -= size * 1.6;
+    y -= lineGap;
   }
   return runs;
 }
@@ -342,6 +349,7 @@ export async function renderAlbumPdf(input: RenderInput): Promise<Uint8Array> {
         chars: verticalText ? Array.from(tb.text.replace(/\r?\n/g, '')) : [],
         vertical: verticalText,
         rtl: rightToLeft,
+        valign: flow.verticalAlign,
         size,
         boxLeft,
         boxRight,

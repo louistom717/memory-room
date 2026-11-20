@@ -59,6 +59,8 @@ export type BodySize = 'sm' | 'md' | 'lg';
 
 export type TextDirection = 'ltr' | 'rtl';
 export type TextOrientation = 'horizontal' | 'vertical';
+/** 文字在文本框内的上/下对齐；横排与竖排共用。 */
+export type TextVerticalAlign = 'top' | 'bottom';
 
 export interface AlbumTypography {
   titleFont: TitleFont;
@@ -68,6 +70,8 @@ export interface AlbumTypography {
   textDirection?: TextDirection;
   /** 排列方式：横排（行）/ 竖排（列） */
   textOrientation?: TextOrientation;
+  /** 文本框内的上/下对齐 */
+  textVerticalAlign?: TextVerticalAlign;
 }
 
 /** 自由排版中的一个元素：照片或文字，坐标都是 0–1 的页面比例。 */

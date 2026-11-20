@@ -84,9 +84,10 @@ describe('影集排版：文字排列', () => {
     expect(editor).toContain('<span>文字排列</span>');
     expect(editor).toContain('textDirection: direction');
     expect(editor).toContain('textOrientation: orientation');
-    for (const label of ['从左到右', '从右到左', '横排', '竖排']) {
+    for (const label of ['从左到右', '从右到左', '横排', '竖排', '上对齐', '下对齐']) {
       expect(editor).toContain(label);
     }
+    expect(editor).toContain('textVerticalAlign: align');
   });
 
   it('画布、阅读页、书架封面与 PDF 共用同一套文字排列', () => {

@@ -30,6 +30,7 @@ export const DEFAULT_ALBUM_TYPOGRAPHY: AlbumTypography = {
   bodySize: 'md',
   textDirection: 'ltr',
   textOrientation: 'horizontal',
+  textVerticalAlign: 'top',
 };
 
 /** 书名是影集唯一的正式命名；为空时用统一的临时名。 */
@@ -53,6 +54,7 @@ export function normalizeAlbumTypography(input: unknown): AlbumTypography {
         : DEFAULT_ALBUM_TYPOGRAPHY.bodySize,
     textDirection: value.textDirection === 'rtl' ? 'rtl' : 'ltr',
     textOrientation: value.textOrientation === 'vertical' ? 'vertical' : 'horizontal',
+    textVerticalAlign: value.textVerticalAlign === 'bottom' ? 'bottom' : 'top',
   };
 }
 

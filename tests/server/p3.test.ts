@@ -59,6 +59,7 @@ describe('P3 影集数据与编辑', () => {
       bodySize: 'lg',
       textDirection: 'ltr',
       textOrientation: 'horizontal',
+      textVerticalAlign: 'top',
     });
 
     const detail = (await server.app.inject({ method: 'GET', url: `/api/albums/${album.id}` })).json();

@@ -14,6 +14,7 @@ describe('PDF 文字排列：落位几何', () => {
       chars: [],
       vertical: false,
       rtl: false,
+      valign: 'top',
       size: 10,
       lineWidth,
       ...box,
@@ -25,6 +26,7 @@ describe('PDF 文字排列：落位几何', () => {
       chars: [],
       vertical: false,
       rtl: true,
+      valign: 'top',
       size: 10,
       lineWidth,
       ...box,
@@ -38,6 +40,7 @@ describe('PDF 文字排列：落位几何', () => {
       chars: [],
       vertical: false,
       rtl: false,
+      valign: 'top',
       size: 10,
       lineWidth: () => 10,
       ...box,
@@ -53,6 +56,7 @@ describe('PDF 文字排列：落位几何', () => {
       chars: ['一', '二', '三', '四'],
       vertical: true,
       rtl: false,
+      valign: 'top',
       size: 10,
       lineWidth: () => 10,
       ...narrow,
@@ -71,6 +75,7 @@ describe('PDF 文字排列：落位几何', () => {
       chars: ['一', '二', '三', '四'],
       vertical: true,
       rtl: true,
+      valign: 'top',
       size: 10,
       lineWidth: () => 10,
       ...narrow,
@@ -80,12 +85,48 @@ describe('PDF 文字排列：落位几何', () => {
     expect(rtl[0].y).toBe(290);
   });
 
+  it('下对齐时横排整段贴底、竖排每列贴底', () => {
+    const horizontal = placeTextRuns({
+      lines: ['第一行', '第二行'],
+      chars: [],
+      vertical: false,
+      rtl: false,
+      valign: 'bottom',
+      size: 10,
+      lineWidth: () => 30,
+      ...box,
+    });
+    expect(horizontal).toHaveLength(2);
+    // 两行共 20pt（行距 16），末行基线仍在框内且整体靠下
+    expect(horizontal[1].y).toBeGreaterThan(box.boxBottom);
+    expect(horizontal[0].y).toBeCloseTo(horizontal[1].y + 16, 6);
+    expect(horizontal[0].y).toBeLessThan(box.boxTop);
+
+    const vertical = placeTextRuns({
+      lines: [],
+      chars: ['一', '二', '三', '四'],
+      vertical: true,
+      rtl: false,
+      valign: 'bottom',
+      size: 10,
+      lineWidth: () => 10,
+      boxLeft: 20,
+      boxRight: 120,
+      boxTop: 300,
+      boxBottom: 270,
+    });
+    // 列内两字，整体贴到 270 的底边
+    expect(vertical[1].y).toBeCloseTo(270 + 0.15 * 10, 6);
+    expect(vertical[0].y).toBeCloseTo(vertical[1].y + 11.5, 6);
+  });
+
   it('竖排超出文本框宽度的列不落位', () => {
     const runs = placeTextRuns({
       lines: [],
       chars: ['一', '二', '三', '四', '五'],
       vertical: true,
       rtl: false,
+      valign: 'top',
       size: 10,
       lineWidth: () => 10,
       boxLeft: 20,

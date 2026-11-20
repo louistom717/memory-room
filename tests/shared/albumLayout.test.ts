@@ -327,35 +327,54 @@ describe('往本页加照片：自动避让', () => {
 });
 
 describe('文字排列：写作方向与横竖排', () => {
-  it('缺省与非法值回落到从左到右、横排', () => {
-    expect(textFlow(null)).toEqual({ direction: 'ltr', orientation: 'horizontal' });
-    expect(textFlow({ textDirection: 'up' as never, textOrientation: 'flat' as never })).toEqual({
-      direction: 'ltr',
-      orientation: 'horizontal',
-    });
+  it('缺省与非法值回落到从左到右、横排、上对齐', () => {
+    expect(textFlow(null)).toEqual({ direction: 'ltr', orientation: 'horizontal', verticalAlign: 'top' });
+    expect(
+      textFlow({
+        textDirection: 'up' as never,
+        textOrientation: 'flat' as never,
+        textVerticalAlign: 'middle' as never,
+      }),
+    ).toEqual({ direction: 'ltr', orientation: 'horizontal', verticalAlign: 'top' });
   });
 
   it('四种组合各有对应的 writing-mode、direction 与对齐', () => {
-    expect(textFlowStyle({ direction: 'ltr', orientation: 'horizontal' })).toEqual({
+    expect(textFlowStyle({ direction: 'ltr', orientation: 'horizontal', verticalAlign: 'top' })).toEqual({
       writingMode: 'horizontal-tb',
       direction: 'ltr',
       textAlign: 'left',
     });
-    expect(textFlowStyle({ direction: 'rtl', orientation: 'horizontal' })).toEqual({
+    expect(textFlowStyle({ direction: 'rtl', orientation: 'horizontal', verticalAlign: 'top' })).toEqual({
       writingMode: 'horizontal-tb',
       direction: 'rtl',
       textAlign: 'right',
     });
     // 竖排：从左到右时列向右生长，从右到左时列向左生长
-    expect(textFlowStyle({ direction: 'ltr', orientation: 'vertical' })).toEqual({
+    expect(textFlowStyle({ direction: 'ltr', orientation: 'vertical', verticalAlign: 'top' })).toEqual({
       writingMode: 'vertical-lr',
       direction: 'ltr',
       textAlign: 'start',
     });
-    expect(textFlowStyle({ direction: 'rtl', orientation: 'vertical' })).toEqual({
+    expect(textFlowStyle({ direction: 'rtl', orientation: 'vertical', verticalAlign: 'top' })).toEqual({
       writingMode: 'vertical-rl',
       direction: 'rtl',
       textAlign: 'start',
+    });
+  });
+
+  it('下对齐在横排推到底部，在竖排把每列贴到底边', () => {
+    expect(textFlowStyle({ direction: 'ltr', orientation: 'horizontal', verticalAlign: 'bottom' })).toEqual({
+      writingMode: 'horizontal-tb',
+      direction: 'ltr',
+      textAlign: 'left',
+      display: 'flex',
+      flexDirection: 'column',
+      justifyContent: 'flex-end',
+    });
+    expect(textFlowStyle({ direction: 'rtl', orientation: 'vertical', verticalAlign: 'bottom' })).toEqual({
+      writingMode: 'vertical-rl',
+      direction: 'rtl',
+      textAlign: 'end',
     });
   });
 });
