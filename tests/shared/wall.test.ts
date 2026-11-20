@@ -23,6 +23,7 @@ import {
   normalizeWallpaper,
   panWallView,
   patchWallNote,
+  polaroidShapeFor,
   resizeWallShape,
   upsertWallNote,
   wallBackdropVars,
@@ -213,6 +214,36 @@ describe('随心贴墙面数学与纸色', () => {
     expect(panWallView(start, 0.333, -0.337)).toEqual({ zoom: 1.5, panX: 10.33, panY: -4.34 });
     // 异常位移不会把墙面平移成 NaN
     expect(panWallView(start, Number.NaN, 5)).toEqual({ zoom: 1.5, panX: 10, panY: 1 });
+  });
+});
+
+describe('拍立得相纸形状', () => {
+  const innerWidth = 140; // 158 - 左右各 9
+  const frameChrome = 50; // 上下留白 + 底部写字区
+
+  it('新贴拍立得的相纸画面区正好是照片比例，完整显示不裁切', () => {
+    const landscape = polaroidShapeFor(4000, 3000);
+    expect(landscape.width).toBe(1);
+    const areaRatio = (landscape.height * 158 - frameChrome) / innerWidth;
+    expect(areaRatio).toBeCloseTo(0.75, 2);
+
+    const portrait = polaroidShapeFor(3000, 4000);
+    expect(portrait.height).toBeGreaterThan(1);
+    const portraitRatio = (portrait.height * 158 - frameChrome) / innerWidth;
+    expect(portraitRatio).toBeCloseTo(4 / 3, 2);
+  });
+
+  it('照片尺寸缺失或非法时退回正方形比例', () => {
+    expect(polaroidShapeFor(0, 0)).toEqual(polaroidShapeFor(1, 1));
+    expect(polaroidShapeFor(Number.NaN, -5)).toEqual(polaroidShapeFor(1, 1));
+  });
+
+  it('拖动右下角后宽高独立变化，并夹在允许范围内', () => {
+    const start = polaroidShapeFor(4000, 3000);
+    const wider = resizeWallShape(start.width, start.height, 0.4, 0.2);
+    expect(wider.width).toBeCloseTo(start.width + 0.4, 2);
+    expect(wider.height).toBeCloseTo(start.height + 0.2, 2);
+    expect(resizeWallShape(1, 1, 9, 9)).toEqual({ width: WALL_MAX_SHAPE, height: WALL_MAX_SHAPE });
   });
 });
 

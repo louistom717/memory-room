@@ -1384,6 +1384,8 @@ function normalizeWallItem(item: Record<string, unknown>): WallItem {
       photoId: asString(item.photoId, 'photoId'),
       noteId: typeof item.noteId === 'string' ? item.noteId : null,
       caption: typeof item.caption === 'string' ? item.caption.slice(0, 60) : '',
+      width: clampWallShape(Number(item.width ?? 1)),
+      height: clampWallShape(Number(item.height ?? 1)),
     };
   }
   return {

@@ -537,11 +537,44 @@
   opacity: 0.95;
 }
 
+/* 拍立得右下角把手：改变相纸大小与形状，照片始终完整显示 */
+.wall-polaroid-resize {
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  width: 24px;
+  height: 24px;
+  cursor: nwse-resize;
+  touch-action: none;
+  z-index: 2;
+}
+
+.wall-polaroid-resize::before {
+  content: '';
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  width: 8px;
+  height: 8px;
+  border-right: 2px solid rgba(90, 66, 34, 0.6);
+  border-bottom: 2px solid rgba(90, 66, 34, 0.6);
+  border-radius: 0 0 2px 0;
+  opacity: 0.4;
+  transition: opacity 160ms var(--ease);
+}
+
+.wall-polaroid:hover .wall-polaroid-resize::before,
+.wall-polaroid.is-selected .wall-polaroid-resize::before {
+  opacity: 0.95;
+}
+
 /* 拍立得 */
 .wall-polaroid {
   position: absolute;
   margin: 0;
   padding: 9px 9px 32px;
+  display: flex;
+  flex-direction: column;
   background: #fdfcf6;
   cursor: grab;
   box-shadow:
@@ -554,8 +587,11 @@
   cursor: grabbing;
 }
 
+/* 画面区随相纸一起拉伸，照片按原始比例完整显示，不裁切、不变形 */
 .wall-polaroid-photo {
-  aspect-ratio: 1 / 1;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
   background: #e8e2d4;
   overflow: hidden;
 }
@@ -563,7 +599,7 @@
 .wall-polaroid-photo img {
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
   display: block;
   filter: saturate(0.94) contrast(1.03);
 }

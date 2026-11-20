@@ -26,6 +26,7 @@ import {
   normalizeWallpaper,
   panWallView,
   patchWallNote,
+  polaroidShapeFor,
   resizeWallShape,
   upsertWallNote,
   wallBackdropVars,
@@ -285,7 +286,14 @@ export default function WallPage() {
     (
       draft:
         | { type: 'note'; noteId: string; paperColor: string; paperImage?: string | null }
-        | { type: 'polaroid'; photoId: string; noteId: null; caption: string },
+        | {
+            type: 'polaroid';
+            photoId: string;
+            noteId: null;
+            caption: string;
+            width?: number;
+            height?: number;
+          },
     ) => {
       const spot = nextWallPlacement(itemsRef.current);
       const item = {
@@ -337,7 +345,13 @@ export default function WallPage() {
       onConfirm: (photos) => {
         const photo = photos[0];
         if (!photo) return;
-        addItem({ type: 'polaroid', photoId: photo.id, noteId: null, caption: '' });
+        addItem({
+          type: 'polaroid',
+          photoId: photo.id,
+          noteId: null,
+          caption: '',
+          ...polaroidShapeFor(photo.width, photo.height),
+        });
         toast('拍立得贴好了，可以写一行字');
       },
     });
@@ -413,14 +427,14 @@ export default function WallPage() {
     window.addEventListener('pointerup', onUp);
   };
 
-  // 拖动便签右下角把手改变纸张宽高；缩放后按当前比例换算位移。
+  // 拖动右下角把手改变纸张 / 相纸宽高；缩放后按当前比例换算位移。
   const beginResize = (event: ReactPointerEvent<HTMLElement>, item: WallItem) => {
     event.stopPropagation();
     if (event.button !== 0) return;
-    if (item.type !== 'note') return;
     setSelectedId(item.id);
     const zoom = viewRef.current.zoom || 1;
-    const unit = WALL_NOTE_BASE * (item.scale || 1) * zoom;
+    const base = item.type === 'polaroid' ? WALL_POLAROID_BASE : WALL_NOTE_BASE;
+    const unit = base * (item.scale || 1) * zoom;
     if (unit <= 0) return;
     const startX = event.clientX;
     const startY = event.clientY;
@@ -435,11 +449,16 @@ export default function WallPage() {
       moved = true;
       const shaped = resizeWallShape(originWidth, originHeight, dx, dy);
       setItems((prev) => {
-        const next = prev.map((entry) =>
-          entry.id === item.id && entry.type === 'note'
-            ? { ...entry, width: shaped.width, height: shaped.height }
-            : entry,
-        );
+        const next = prev.map((entry) => {
+          if (entry.id !== item.id) return entry;
+          if (entry.type === 'note' && item.type === 'note') {
+            return { ...entry, width: shaped.width, height: shaped.height };
+          }
+          if (entry.type === 'polaroid' && item.type === 'polaroid') {
+            return { ...entry, width: shaped.width, height: shaped.height };
+          }
+          return entry;
+        });
         itemsRef.current = next;
         return next;
       });
@@ -915,7 +934,8 @@ export default function WallPage() {
                       style={{
                         left: `${item.x * 100}%`,
                         top: `${item.y * 100}%`,
-                        width: `${WALL_POLAROID_BASE * item.scale}px`,
+                        width: `${WALL_POLAROID_BASE * item.scale * (item.width ?? 1)}px`,
+                        height: `${WALL_POLAROID_BASE * item.scale * (item.height ?? 1)}px`,
                         transform: `translate(-50%, -50%) rotate(${item.rotation}deg)`,
                         zIndex: item.zIndex,
                       }}
@@ -925,6 +945,11 @@ export default function WallPage() {
                         {photo ? <img src={thumbUrl(photo, '640')} alt={photo.originalName} draggable={false} /> : null}
                       </div>
                       <figcaption>{item.caption || (photo ? '写一行字…' : '照片不在了')}</figcaption>
+                      <span
+                        className="wall-polaroid-resize"
+                        title="拖动改变相纸大小与形状"
+                        onPointerDown={(event) => beginResize(event, item)}
+                      />
                     </figure>
                   );
                 })}

@@ -98,6 +98,25 @@ export function resizeWallShape(
   return { width: clampWallShape(width + dx), height: clampWallShape(height + dy) };
 }
 
+/** 拍立得相纸内边距与底部留白（px），与 wall.css 的 padding 保持一致 */
+export const WALL_POLAROID_PAD = 9;
+export const WALL_POLAROID_CAPTION = 32;
+
+/**
+ * 新贴拍立得的相纸形状：让画面区刚好等于照片原始比例，
+ * 初始完整显示、不裁切，之后用户再拖动右下角改变大小与形状。
+ */
+export function polaroidShapeFor(
+  photoWidth: number,
+  photoHeight: number,
+): { width: number; height: number } {
+  const width = Number.isFinite(photoWidth) && photoWidth > 0 ? photoWidth : 1;
+  const height = Number.isFinite(photoHeight) && photoHeight > 0 ? photoHeight : 1;
+  const innerWidth = WALL_POLAROID_BASE - WALL_POLAROID_PAD * 2;
+  const frameHeight = WALL_POLAROID_PAD * 2 + WALL_POLAROID_CAPTION + (innerWidth * height) / width;
+  return { width: 1, height: clampWallShape(frameHeight / WALL_POLAROID_BASE) };
+}
+
 /** 背景墙视图：缩放倍数与平移像素。 */
 export interface WallView {
   zoom: number;

@@ -263,6 +263,9 @@ export interface WallPolaroidItem {
   scale: number;
   rotation: number;
   zIndex: number;
+  /** 相纸宽高相对基准尺寸的倍数；缺省时为 1，新贴的拍立得按照片比例初始化 */
+  width?: number;
+  height?: number;
 }
 
 export type WallItem = WallNoteItem | WallPolaroidItem;

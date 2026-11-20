@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { cleanupDir, startServer, tempDir, type TestServer } from './helpers.ts';
+import { cleanupDir, importOne, startServer, tempDir, type TestServer } from './helpers.ts';
 
 async function createWallNote(server: TestServer, text: string) {
   const created = await server.app.inject({
@@ -129,5 +129,54 @@ describe('随心贴便签形状', () => {
 
     const wall = (await server.app.inject({ method: 'GET', url: '/api/wall' })).json();
     expect(wall.wall.items[0]).toMatchObject({ x: 2.4, y: -1.5 });
+  });
+
+  it('拍立得相纸大小与形状随墙面保存，重启后仍然保持', async () => {
+    const photoA = await importOne(server.app, 'wide.jpg', '#9a5b3a');
+    const photoB = await importOne(server.app, 'old.jpg', '#3a6b9a');
+    const saved = await server.app.inject({
+      method: 'PUT',
+      url: '/api/wall',
+      payload: {
+        wallpaper: 'cork',
+        items: [
+          {
+            id: 'polaroid-wide',
+            type: 'polaroid',
+            photoId: photoA.id,
+            noteId: null,
+            caption: '宽一点的相纸',
+            x: 0.5,
+            y: 0.5,
+            scale: 1,
+            rotation: 0,
+            zIndex: 1,
+            width: 1.7,
+            height: 0.55,
+          },
+          {
+            id: 'polaroid-old',
+            type: 'polaroid',
+            photoId: photoB.id,
+            noteId: null,
+            caption: '',
+            x: 0.3,
+            y: 0.7,
+            scale: 1,
+            rotation: 0,
+            zIndex: 2,
+          },
+        ],
+      },
+    });
+    expect(saved.statusCode).toBe(200);
+
+    await server.close();
+    server = await startServer(dataDir);
+    const wall = (await server.app.inject({ method: 'GET', url: '/api/wall' })).json();
+    const byId = new Map(wall.wall.items.map((item: { id: string }) => [item.id, item]));
+    expect(byId.get('polaroid-wide')).toMatchObject({ width: 1.7, height: 0.55 });
+    // 老拍立得没有宽高时按 1:1 保存，外观不变
+    expect(byId.get('polaroid-old')).toMatchObject({ width: 1, height: 1 });
   });
 });
