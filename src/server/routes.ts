@@ -62,6 +62,7 @@ import {
 import {
   activeWall,
   clampTilt,
+  clampWallLineWidth,
   clampWallScale,
   clampWallShape,
   createWall,
@@ -69,11 +70,14 @@ import {
   normalizeCustomPapers,
   normalizePaperColor,
   normalizePaperImage,
-  normalizeStickerRotation,
+  normalizeShapeRotation,
   normalizeWall,
+  normalizeWallColor,
   normalizeWallpaper,
   normalizeWallPoint,
   WALL_MAX_ITEMS,
+  WALL_SHAPE_FILL,
+  WALL_SHAPE_STROKE,
 } from '../shared/wall.ts';
 
 export interface RouteContext {
@@ -1504,7 +1508,14 @@ export async function registerRoutes(app: FastifyInstance, ctx: RouteContext): P
 }
 
 function normalizeWallItem(item: Record<string, unknown>): WallItem {
-  const type = item.type === 'polaroid' ? 'polaroid' : item.type === 'sticker' ? 'sticker' : 'note';
+  const type =
+    item.type === 'polaroid'
+      ? 'polaroid'
+      : item.type === 'sticker'
+        ? 'sticker'
+        : item.type === 'shape'
+          ? 'shape'
+          : 'note';
   const x = Number(item.x);
   const y = Number(item.y);
   const scale = Number(item.scale);
@@ -1515,10 +1526,35 @@ function normalizeWallItem(item: Record<string, unknown>): WallItem {
     x: normalizeWallPoint(x),
     y: normalizeWallPoint(y),
     scale: clampWallScale(scale),
-    // 贴纸支持整圈旋转；便签与拍立得仍保持 ±15° 的轻微倾斜
-    rotation: type === 'sticker' ? normalizeStickerRotation(rotation) : clampTilt(rotation),
+    // 贴纸与图形支持整圈旋转；便签与拍立得仍保持 ±15° 的轻微倾斜
+    rotation:
+      type === 'sticker' || type === 'shape'
+        ? normalizeShapeRotation(rotation)
+        : clampTilt(rotation),
     zIndex: Number.isFinite(Number(item.zIndex)) ? Number(item.zIndex) : 1,
   };
+  if (type === 'shape') {
+    const kind = item.shape;
+    if (kind !== 'rect' && kind !== 'circle' && kind !== 'arrow') bad('图形类型不合法');
+    // 颜色必须是 #rrggbb；给了非法值就整批拒绝，由 store.update 之前抛错保证不落盘
+    const strokeColor =
+      item.strokeColor === undefined ? WALL_SHAPE_STROKE : normalizeWallColor(item.strokeColor);
+    if (!strokeColor) bad('图形边框色需为 #rrggbb');
+    const fillColor = item.fillColor === undefined ? WALL_SHAPE_FILL : normalizeWallColor(item.fillColor);
+    if (!fillColor) bad('图形填充色需为 #rrggbb');
+    return {
+      ...base,
+      type: 'shape',
+      shape: kind,
+      strokeColor,
+      fillColor,
+      fillEnabled:
+        item.fillEnabled === undefined ? kind !== 'arrow' : Boolean(item.fillEnabled),
+      lineWidth: clampWallLineWidth(Number(item.lineWidth ?? 3)),
+      width: clampWallShape(Number(item.width ?? 1)),
+      height: clampWallShape(Number(item.height ?? 1)),
+    };
+  }
   if (type === 'sticker') {
     return {
       ...base,

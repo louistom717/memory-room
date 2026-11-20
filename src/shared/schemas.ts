@@ -259,6 +259,23 @@ export const wallItemSchema = z.discriminatedUnion('type', [
       zIndex: z.number(),
     })
     .passthrough(),
+  z
+    .object({
+      id: z.string(),
+      type: z.literal('shape'),
+      shape: z.enum(['rect', 'circle', 'arrow']),
+      x: z.number(),
+      y: z.number(),
+      scale: z.number(),
+      rotation: z.number(),
+      zIndex: z.number(),
+      // 样式字段在旧数据里不存在，读取时保持宽松
+      strokeColor: z.string().optional(),
+      fillColor: z.string().optional(),
+      fillEnabled: z.boolean().optional(),
+      lineWidth: z.number().optional(),
+    })
+    .passthrough(),
 ]);
 
 export const wallSchema = z

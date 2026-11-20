@@ -268,7 +268,32 @@ export interface WallPolaroidItem {
   height?: number;
 }
 
-export type WallItem = WallNoteItem | WallPolaroidItem | WallStickerItem;
+/** 工具栏绘制的图形：矩形、圆形（椭圆）、箭头 */
+export type WallShapeKind = 'rect' | 'circle' | 'arrow';
+
+/** 墙上的独立图形物件：与便签、拍立得、贴纸共用世界层的坐标与视图。 */
+export interface WallShapeItem {
+  id: string;
+  type: 'shape';
+  shape: WallShapeKind;
+  x: number;
+  y: number;
+  scale: number;
+  /** 可整圈旋转，落盘时归一化到 (-180, 180] */
+  rotation: number;
+  zIndex: number;
+  /** 宽高相对基准尺寸的倍数，拖右下角改变形状 */
+  width?: number;
+  height?: number;
+  strokeColor: string;
+  fillColor: string;
+  /** 矩形与圆形可单独开关填充；箭头忽略此字段 */
+  fillEnabled: boolean;
+  /** 线宽（基准尺寸下的像素），与图形一起缩放 */
+  lineWidth: number;
+}
+
+export type WallItem = WallNoteItem | WallPolaroidItem | WallStickerItem | WallShapeItem;
 
 /** 贴在墙上的贴纸：引用贴纸库里的一张透明 PNG。 */
 export interface WallStickerItem {

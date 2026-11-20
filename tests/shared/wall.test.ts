@@ -11,6 +11,7 @@ import {
   WALL_MIN_ZOOM,
   WALL_PAN_START_PX,
   clampTilt,
+  clampWallLineWidth,
   clampWallScale,
   clampWallShape,
   clampWallZoom,
@@ -19,6 +20,8 @@ import {
   normalizePaperColor,
   normalizePaperImage,
   normalizeCustomPapers,
+  normalizeShapeRotation,
+  normalizeWallColor,
   normalizeWallPoint,
   normalizeStickerRotation,
   normalizeWallpaper,
@@ -258,6 +261,30 @@ describe('贴纸整圈旋转', () => {
   it('非法角度退回 0', () => {
     expect(normalizeStickerRotation(Number.NaN)).toBe(0);
     expect(normalizeStickerRotation(Number.POSITIVE_INFINITY)).toBe(0);
+  });
+});
+
+describe('工具栏图形样式', () => {
+  it('颜色只接受 #rrggbb，并统一成小写', () => {
+    expect(normalizeWallColor('#A1B2C3')).toBe('#a1b2c3');
+    expect(normalizeWallColor('  #ffffff ')).toBe('#ffffff');
+    expect(normalizeWallColor('red')).toBeNull();
+    expect(normalizeWallColor('#12345')).toBeNull();
+    expect(normalizeWallColor('#gggggg')).toBeNull();
+    expect(normalizeWallColor(123)).toBeNull();
+  });
+
+  it('线宽夹在 1～24，非法值退回默认', () => {
+    expect(clampWallLineWidth(3)).toBe(3);
+    expect(clampWallLineWidth(0)).toBe(1);
+    expect(clampWallLineWidth(99)).toBe(24);
+    expect(clampWallLineWidth(Number.NaN)).toBe(3);
+  });
+
+  it('图形与贴纸共用整圈旋转规则', () => {
+    expect(normalizeShapeRotation(270)).toBe(-90);
+    expect(normalizeShapeRotation(-180)).toBe(180);
+    expect(normalizeShapeRotation(370)).toBe(10);
   });
 });
 

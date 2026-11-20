@@ -38,6 +38,13 @@ export const WALL_NOTE_BASE = 150;
 export const WALL_POLAROID_BASE = 158;
 /** 墙上贴纸的基准边长（px），实际宽高 = 基准 × scale × width/height */
 export const WALL_STICKER_BASE = 160;
+/** 工具栏绘制的图形（矩形/圆形/箭头）的基准边长（px） */
+export const WALL_SHAPE_BASE = 160;
+export const WALL_SHAPE_STROKE = '#3a322a';
+export const WALL_SHAPE_FILL = '#c1743c';
+export const WALL_DEFAULT_LINE_WIDTH = 3;
+export const WALL_MIN_LINE_WIDTH = 1;
+export const WALL_MAX_LINE_WIDTH = 24;
 export const WALL_MIN_SHAPE = 0.5;
 export const WALL_MAX_SHAPE = 2.4;
 
@@ -94,6 +101,24 @@ export function normalizeStickerRotation(value: number): number {
   const wrapped = (((n + 180) % 360) + 360) % 360 - 180;
   const rounded = Math.round(wrapped * 10) / 10;
   return rounded === -180 ? 180 : rounded;
+}
+
+/** 图形（矩形/圆形/箭头）和贴纸一样可以整圈旋转 */
+export const normalizeShapeRotation = normalizeStickerRotation;
+
+const WALL_COLOR_PATTERN = /^#[0-9a-fA-F]{6}$/;
+
+/** 图形颜色只接受 #rrggbb；非法值返回 null，由调用方决定退回默认还是拒绝保存。 */
+export function normalizeWallColor(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const text = value.trim();
+  return WALL_COLOR_PATTERN.test(text) ? text.toLowerCase() : null;
+}
+
+/** 图形线宽夹在 1～24（基准尺寸下的像素）。 */
+export function clampWallLineWidth(value: number, fallback = WALL_DEFAULT_LINE_WIDTH): number {
+  const n = Number.isFinite(value) ? value : fallback;
+  return Math.round(Math.min(WALL_MAX_LINE_WIDTH, Math.max(WALL_MIN_LINE_WIDTH, n)) * 10) / 10;
 }
 
 /** 便签宽高倍数夹在 50%～240%。 */

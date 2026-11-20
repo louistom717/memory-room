@@ -18,8 +18,13 @@ import {
   WALL_NOTE_BASE,
   WALL_PAN_START_PX,
   WALL_POLAROID_BASE,
+  WALL_SHAPE_BASE,
+  WALL_SHAPE_FILL,
+  WALL_SHAPE_STROKE,
   WALL_STICKER_BASE,
+  WALL_DEFAULT_LINE_WIDTH,
   clampTilt,
+  clampWallLineWidth,
   clampWallScale,
   clampWallShape,
   inkForPaper,
@@ -39,8 +44,80 @@ import {
   zoomWallView,
 } from '../../shared/wall.ts';
 import type { WallNotePatch, WallView } from '../../shared/wall.ts';
-import type { Note, Photo, Sticker, Wall, WallItem } from '../../shared/types.ts';
+import type { Note, Photo, Sticker, Wall, WallItem, WallShapeItem, WallShapeKind } from '../../shared/types.ts';
 import '../styles/wall.css';
+
+const SHAPE_LABELS: Record<WallShapeKind, string> = { rect: '矩形', circle: '圆形', arrow: '箭头' };
+
+/** 图形用 SVG 绘制，缩放/旋转后仍是矢量，不会发虚或出现位图锯齿。 */
+function ShapeGraphic({
+  shape,
+  strokeColor,
+  fillColor,
+  fillEnabled,
+  lineWidth,
+  width = 100,
+  height = 100,
+}: Pick<WallShapeItem, 'shape' | 'strokeColor' | 'fillColor' | 'fillEnabled' | 'lineWidth'> & {
+  width?: number;
+  height?: number;
+}) {
+  // viewBox 与实际像素宽高一致，描边不会因为拉伸而一侧粗一侧细
+  const w = Math.max(2, width);
+  const h = Math.max(2, height);
+  const stroke = Math.max(0.5, lineWidth);
+  const pad = stroke / 2;
+  const fill = fillEnabled && shape !== 'arrow' ? fillColor : 'none';
+  const headLength = Math.min(w * 0.9, Math.min(w * 0.28, Math.max(10, h * 0.5)));
+  const headHalf = Math.min(h * 0.32, headLength * 0.8);
+  return (
+    <svg
+      className="wall-shape-svg"
+      viewBox={`0 0 ${w} ${h}`}
+      preserveAspectRatio="none"
+      shapeRendering="geometricPrecision"
+      aria-hidden="true"
+    >
+      {shape === 'rect' ? (
+        <rect
+          x={pad}
+          y={pad}
+          width={Math.max(0, w - stroke)}
+          height={Math.max(0, h - stroke)}
+          fill={fill}
+          stroke={strokeColor}
+          strokeWidth={stroke}
+        />
+      ) : shape === 'circle' ? (
+        <ellipse
+          cx={w / 2}
+          cy={h / 2}
+          rx={Math.max(0, w / 2 - pad)}
+          ry={Math.max(0, h / 2 - pad)}
+          fill={fill}
+          stroke={strokeColor}
+          strokeWidth={stroke}
+        />
+      ) : (
+        <>
+          <line
+            x1={pad}
+            y1={h / 2}
+            x2={Math.max(pad, w - headLength * 0.8)}
+            y2={h / 2}
+            stroke={strokeColor}
+            strokeWidth={stroke}
+            strokeLinecap="round"
+          />
+          <path
+            d={`M ${w - pad} ${h / 2} L ${w - headLength} ${h / 2 - headHalf} L ${w - headLength} ${h / 2 + headHalf} Z`}
+            fill={strokeColor}
+          />
+        </>
+      )}
+    </svg>
+  );
+}
 
 function todayMonthDay(): { month: number; day: number } {
   const now = new Date();
@@ -88,6 +165,16 @@ export default function WallPage() {
   const [view, setView] = useState<WallView>({ zoom: 1, panX: 0, panY: 0 });
   const [panning, setPanning] = useState(false);
   const [editing, setEditing] = useState<{ noteId: string; seq: number } | null>(null);
+  const [tool, setTool] = useState<WallShapeKind | null>(null);
+  const [toolMenuOpen, setToolMenuOpen] = useState(false);
+  // 正在拖拽绘制的图形预览（坐标是相对墙面的 0～1 比例）
+  const [shapeDraft, setShapeDraft] = useState<{
+    shape: WallShapeKind;
+    left: number;
+    top: number;
+    width: number;
+    height: number;
+  } | null>(null);
 
   const wallRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<WallView>(view);
@@ -461,7 +548,9 @@ export default function WallPage() {
         ? WALL_POLAROID_BASE
         : item.type === 'sticker'
           ? WALL_STICKER_BASE
-          : WALL_NOTE_BASE;
+          : item.type === 'shape'
+            ? WALL_SHAPE_BASE
+            : WALL_NOTE_BASE;
     const unit = base * (item.scale || 1) * zoom;
     if (unit <= 0) return;
     const startX = event.clientX;
@@ -488,6 +577,9 @@ export default function WallPage() {
           if (entry.type === 'sticker' && item.type === 'sticker') {
             return { ...entry, width: shaped.width, height: shaped.height };
           }
+          if (entry.type === 'shape' && item.type === 'shape') {
+            return { ...entry, width: shaped.width, height: shaped.height };
+          }
           return entry;
         });
         itemsRef.current = next;
@@ -505,9 +597,85 @@ export default function WallPage() {
     window.addEventListener('pointerup', onUp);
   };
 
+  // 工具栏选中一种图形后，在墙面空白处按住拖动即可画出对应图形。
+  const beginDraw = (event: ReactPointerEvent<HTMLDivElement>, kind: WallShapeKind) => {
+    const rect = wallRef.current?.getBoundingClientRect();
+    if (!rect || rect.width <= 0 || rect.height <= 0) return;
+    event.preventDefault();
+    const zoom = viewRef.current.zoom || 1;
+    const toPoint = (clientX: number, clientY: number) => ({
+      x: ((clientX - rect.left) - viewRef.current.panX) / (rect.width * zoom),
+      y: ((clientY - rect.top) - viewRef.current.panY) / (rect.height * zoom),
+    });
+    const start = toPoint(event.clientX, event.clientY);
+    let latest = start;
+    let moved = false;
+
+    const onMove = (moveEvent: PointerEvent) => {
+      latest = toPoint(moveEvent.clientX, moveEvent.clientY);
+      moved = true;
+      setShapeDraft({
+        shape: kind,
+        left: Math.min(start.x, latest.x),
+        top: Math.min(start.y, latest.y),
+        width: Math.abs(latest.x - start.x),
+        height: Math.abs(latest.y - start.y),
+      });
+    };
+
+    const finish = () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', finish);
+      window.removeEventListener('pointercancel', finish);
+      setShapeDraft(null);
+      const draggedWidth = Math.abs(latest.x - start.x) * rect.width * zoom;
+      const draggedHeight = Math.abs(latest.y - start.y) * rect.height * zoom;
+      const dragged = moved && (draggedWidth >= 8 || draggedHeight >= 8);
+      const fallback: [number, number] =
+        kind === 'rect' ? [180, 120] : kind === 'circle' ? [140, 140] : [220, 80];
+      const widthPx = dragged ? Math.max(32, draggedWidth) : fallback[0];
+      const heightPx = dragged ? Math.max(32, draggedHeight) : fallback[1];
+      const item: WallShapeItem = {
+        id: crypto.randomUUID(),
+        type: 'shape',
+        shape: kind,
+        x: normalizeWallPoint(dragged ? (start.x + latest.x) / 2 : start.x),
+        y: normalizeWallPoint(dragged ? (start.y + latest.y) / 2 : start.y),
+        scale: 1,
+        rotation: 0,
+        zIndex: zTop(itemsRef.current) + 1,
+        width: clampWallShape(widthPx / WALL_SHAPE_BASE),
+        height: clampWallShape(heightPx / WALL_SHAPE_BASE),
+        strokeColor: WALL_SHAPE_STROKE,
+        fillColor: WALL_SHAPE_FILL,
+        fillEnabled: kind !== 'arrow',
+        lineWidth: WALL_DEFAULT_LINE_WIDTH,
+      };
+      mutateItems((prev) => [...prev, item]);
+      setSelectedId(item.id);
+      toast(`${SHAPE_LABELS[kind]}画好了，拖右下角可以改大小和形状`);
+    };
+
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', finish);
+    window.addEventListener('pointercancel', finish);
+  };
+
+  const chooseTool = (kind: WallShapeKind) => {
+    setTool((current) => (current === kind ? null : kind));
+    setToolMenuOpen(false);
+    setSelectedId(null);
+  };
+
   // 在墙面空白处按住拖动即平移整面墙；移动超过阈值立刻响应，不再等长按。
   const beginCanvasPan = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (event.button !== 0) return;
+    if (tool) {
+      // 空墙提示层也当作墙面，选出工具栏后可以直接画
+      const target = event.target as HTMLElement;
+      if (target === event.currentTarget || target.closest('.wall-empty')) beginDraw(event, tool);
+      return;
+    }
     if (event.target !== event.currentTarget) return;
     const startX = event.clientX;
     const startY = event.clientY;
@@ -580,7 +748,15 @@ export default function WallPage() {
     mutateItems((prev) => prev.filter((item) => item.id !== selected.id));
     setSelectedId(null);
     setMenuOpen(false);
-    toast(selected.type === 'note' ? '便签已从墙上取下，随笔仍留在数据里' : '拍立得已从墙上取下');
+    toast(
+      selected.type === 'note'
+        ? '便签已从墙上取下，随笔仍留在数据里'
+        : selected.type === 'sticker'
+          ? '贴纸已从墙上取下'
+          : selected.type === 'shape'
+            ? '图形已从墙上取下'
+            : '拍立得已从墙上取下',
+    );
   };
 
   const raise = () => {
@@ -758,11 +934,19 @@ export default function WallPage() {
         setMenuOpen(false);
         return;
       }
+      if (toolMenuOpen) {
+        setToolMenuOpen(false);
+        return;
+      }
+      if (tool) {
+        setTool(null);
+        return;
+      }
       setSelectedId(null);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [composerOpen, menuOpen]);
+  }, [composerOpen, menuOpen, toolMenuOpen, tool]);
 
   return (
     <div className="wall-page">
@@ -779,12 +963,42 @@ export default function WallPage() {
             <div className="wall-save-state">
               {saving ? '保存中…' : savedAt ? `已保存 ${savedAt}` : '改动会自动保存'}
             </div>
-            <button className="wall-add-btn" onClick={() => setMenuOpen((open) => !open)}>
+            <button
+              className="wall-add-btn"
+              onClick={() => {
+                setMenuOpen((open) => !open);
+                setToolMenuOpen(false);
+              }}
+            >
               ＋ 贴一张
             </button>
             <button className="wall-add-btn" onClick={() => setShelfOpen(true)}>
               贴纸库
             </button>
+            <button
+              className={`wall-add-btn ${tool ? 'is-active' : ''}`}
+              aria-pressed={tool !== null}
+              onClick={() => {
+                setToolMenuOpen((open) => !open);
+                setMenuOpen(false);
+              }}
+            >
+              工具栏
+            </button>
+            {toolMenuOpen ? (
+              <div className="wall-menu wall-tool-menu">
+                {(['rect', 'circle', 'arrow'] as WallShapeKind[]).map((kind) => (
+                  <button
+                    key={kind}
+                    className={tool === kind ? 'is-active' : ''}
+                    onClick={() => chooseTool(kind)}
+                  >
+                    {SHAPE_LABELS[kind]}
+                  </button>
+                ))}
+                {tool ? <button onClick={() => setTool(null)}>退出绘制</button> : null}
+              </div>
+            ) : null}
             {menuOpen ? (
               <div className="wall-menu">
                 <button
@@ -888,7 +1102,7 @@ export default function WallPage() {
           <div
             className={`wall-canvas wallpaper-${wallpaper} ${backgroundImage ? 'has-custom-bg' : ''} ${
               panning ? 'is-panning' : ''
-            }`}
+            } ${tool ? 'is-drawing' : ''}`}
             ref={wallRef}
             style={{
               ...wallBackdropVars(view),
@@ -902,6 +1116,8 @@ export default function WallPage() {
                 pannedRef.current = false;
                 return;
               }
+              // 绘制工具启用时，这一次点击属于“放图形”，不要顺手取消选中
+              if (tool) return;
               if (event.target === event.currentTarget) setSelectedId(null);
             }}
           >
@@ -912,12 +1128,39 @@ export default function WallPage() {
               </div>
             ) : null}
 
+            {tool ? (
+              <div className="wall-draw-hint">
+                按住拖动绘制{SHAPE_LABELS[tool]}，点一下也可以放下默认大小 · Esc 退出
+              </div>
+            ) : null}
+
             <div
               className="wall-world"
               style={{
                 transform: `translate(${view.panX}px, ${view.panY}px) scale(${view.zoom})`,
               }}
             >
+              {shapeDraft ? (
+                <figure
+                  className="wall-shape wall-shape-preview"
+                  style={{
+                    left: `${(shapeDraft.left + shapeDraft.width / 2) * 100}%`,
+                    top: `${(shapeDraft.top + shapeDraft.height / 2) * 100}%`,
+                    width: `${shapeDraft.width * 100}%`,
+                    height: `${shapeDraft.height * 100}%`,
+                    transform: 'translate(-50%, -50%)',
+                    zIndex: zTop(items) + 1,
+                  }}
+                >
+                  <ShapeGraphic
+                    shape={shapeDraft.shape}
+                    strokeColor={WALL_SHAPE_STROKE}
+                    fillColor={WALL_SHAPE_FILL}
+                    fillEnabled={shapeDraft.shape !== 'arrow'}
+                    lineWidth={WALL_DEFAULT_LINE_WIDTH}
+                  />
+                </figure>
+              ) : null}
               {[...items]
                 .sort((a, b) => a.zIndex - b.zIndex)
                 .map((item) => {
@@ -955,6 +1198,32 @@ export default function WallPage() {
                         <span
                           className="wall-note-resize"
                           title="拖动改变便签形状"
+                          onPointerDown={(event) => beginResize(event, item)}
+                        />
+                      </figure>
+                    );
+                  }
+                  if (item.type === 'shape') {
+                    const shapeWidth = WALL_SHAPE_BASE * item.scale * (item.width ?? 1);
+                    const shapeHeight = WALL_SHAPE_BASE * item.scale * (item.height ?? 1);
+                    return (
+                      <figure
+                        key={item.id}
+                        className={`wall-shape wall-shape-${item.shape} ${selectedId === item.id ? 'is-selected' : ''}`}
+                        style={{
+                          left: `${item.x * 100}%`,
+                          top: `${item.y * 100}%`,
+                          width: `${shapeWidth}px`,
+                          height: `${shapeHeight}px`,
+                          transform: `translate(-50%, -50%) rotate(${item.rotation}deg)`,
+                          zIndex: item.zIndex,
+                        }}
+                        onPointerDown={(event) => beginDrag(event, item)}
+                      >
+                        <ShapeGraphic {...item} width={shapeWidth} height={shapeHeight} />
+                        <span
+                          className="wall-shape-resize"
+                          title="拖动改变图形大小与形状"
                           onPointerDown={(event) => beginResize(event, item)}
                         />
                       </figure>
@@ -1040,7 +1309,9 @@ export default function WallPage() {
               <>
                 <div className="wall-inspector-head">
                   <span>
-                    {selected.type === 'note' ? '便签' : selected.type === 'sticker' ? '贴纸' : '拍立得'}
+                    {selected.type === 'note'
+                      ? '便签'
+                      : selected.type === 'sticker' ? '贴纸' : selected.type === 'shape' ? SHAPE_LABELS[selected.shape] : '拍立得'}
                   </span>
                   <button className="wall-text-btn" onClick={() => setSelectedId(null)}>
                     完成
@@ -1162,6 +1433,58 @@ export default function WallPage() {
                   </>
                 ) : null}
 
+                {selected.type === 'shape' ? (
+                  <>
+                    <div className="wall-field">
+                      <span>边框色</span>
+                      <ColorPicker
+                        label="边框颜色"
+                        value={selected.strokeColor}
+                        onChange={(strokeColor) => updateSelected({ strokeColor } as Partial<WallItem>)}
+                      />
+                    </div>
+                    {selected.shape !== 'arrow' ? (
+                      <>
+                        <label className="wall-check">
+                          <input
+                            type="checkbox"
+                            checked={selected.fillEnabled}
+                            onChange={(event) =>
+                              updateSelected({ fillEnabled: event.target.checked } as Partial<WallItem>)
+                            }
+                          />
+                          填充内部
+                        </label>
+                        {selected.fillEnabled ? (
+                          <div className="wall-field">
+                            <span>填充色</span>
+                            <ColorPicker
+                              label="填充颜色"
+                              value={selected.fillColor}
+                              onChange={(fillColor) => updateSelected({ fillColor } as Partial<WallItem>)}
+                            />
+                          </div>
+                        ) : null}
+                      </>
+                    ) : null}
+                    <div className="wall-field">
+                      <span>
+                        线宽 <em>{selected.lineWidth.toFixed(1)}</em>
+                      </span>
+                      <input
+                        type="range"
+                        min={1}
+                        max={16}
+                        step={0.5}
+                        value={selected.lineWidth}
+                        onChange={(event) =>
+                          updateSelected({ lineWidth: clampWallLineWidth(Number(event.target.value)) } as Partial<WallItem>)
+                        }
+                      />
+                    </div>
+                  </>
+                ) : null}
+
                 <div className="wall-field">
                   <span>
                     大小 <em>{Math.round(selected.scale * 100)}%</em>
@@ -1175,7 +1498,7 @@ export default function WallPage() {
                     onChange={(event) => updateSelected({ scale: clampWallScale(Number(event.target.value) / 100) })}
                   />
                 </div>
-                {selected.type === 'sticker' ? (
+                {selected.type === 'sticker' || selected.type === 'shape' ? (
                   <div className="wall-field">
                     <span>
                       旋转 <em>{selected.rotation.toFixed(1)}°</em>
