@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
-import { copyFile, mkdir, readFile, rename, stat, unlink, writeFile as writeFileFs } from 'node:fs/promises';
+import { mkdir, readFile, stat, unlink, writeFile as writeFileFs } from 'node:fs/promises';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import exifr from 'exifr';
@@ -11,6 +11,7 @@ import { pad2 } from '../../shared/dates.ts';
 import type { Store } from '../store/store.ts';
 import { StoreError } from '../store/store.ts';
 import { toPosix } from '../store/paths.ts';
+import { linkOrCopy, type StorageMode } from './link.ts';
 
 const THUMB_SIZES = [240, 640, 1600] as const;
 const UNSUPPORTED_EXT = new Set([
@@ -23,6 +24,8 @@ export interface ImportOutcome {
   reason?: string;
   /** 拍摄坐标（EXIF GPS）；没有则为 null */
   gps?: { lng: number; lat: number } | null;
+  /** 原图进入数据目录的方式：link = 硬链接，copy = 回退复制 */
+  storage?: StorageMode;
 }
 
 function formatLocal(d: Date): string {
@@ -176,11 +179,11 @@ export async function importPhotoFile(
 
   try {
     await mkdir(path.dirname(absOriginal), { recursive: true });
-    try {
-      await rename(tempPath, absOriginal);
-    } catch {
-      await copyFile(tempPath, absOriginal);
-      await unlink(tempPath).catch(() => undefined);
+    // 优先硬链接（同一分区时零额外占用），跨分区 / 不支持 / 权限不足时自动回退复制
+    const transfer = await linkOrCopy(tempPath, absOriginal);
+    await unlink(tempPath).catch(() => undefined);
+    if (transfer.mode === 'copy') {
+      console.warn(`[import] 硬链接失败（${transfer.reason}），已回退为复制：${originalName}`);
     }
 
     const { takenAt, source, gps } = await readExif(absOriginal);
@@ -202,9 +205,10 @@ export async function importPhotoFile(
       hash,
       mimeType: mimeType || 'image/jpeg',
       accentColor: rendered.accentColor,
+      storage: transfer.mode,
       deletedAt: null,
     };
-    return { status: 'imported', photo, gps };
+    return { status: 'imported', photo, gps, storage: transfer.mode };
   } catch (err) {
     await unlink(absOriginal).catch(() => undefined);
     throw new StoreError('IMPORT_FAILED', `导入失败：${(err as Error).message}`, 500);

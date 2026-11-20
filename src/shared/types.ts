@@ -15,6 +15,8 @@ export interface Photo {
   hash: string;
   mimeType: string;
   accentColor: string;
+  /** 原图进入数据目录的方式：link = 硬链接（共享原文件数据），copy = 复制；旧数据可能没有该字段 */
+  storage?: 'link' | 'copy';
   deletedAt: string | null;
 }
 
