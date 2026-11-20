@@ -21,10 +21,10 @@ export const CHINA_MAIN_BOUNDS = {
 } as const;
 
 /**
- * 已点亮城市的标记色：深青绿在米灰底图上对比明显，
- * 又不会跳出纸感色调，比原来的浅棕色更醒目。
+ * 已点亮城市的标记色：低饱和灰绿，取自首页背景的亚麻纸/灰绿一组，
+ * 在暖纸色底图上对比清楚，又不会跳出低饱和的纸感色调。
  */
-export const LIT_CITY_COLOR = '#2f6f63';
+export const LIT_CITY_COLOR = '#52705f';
 
 /**
  * 中国模式下已点亮区域沿用的 v1.99 叠色比例：30% 点亮色叠在未点亮底图上，
@@ -37,18 +37,28 @@ export const CHINA_LIT_FILL_ALPHA = 0.3;
  * 边界数据按官方 adcode 取自 DataV GeoAtlas，见 public/geo/SOURCES.json。
  */
 export const CITY_BOUNDARY_STROKE = {
-  color: 'rgba(36, 88, 78, 0.7)',
+  color: 'rgba(63, 85, 72, 0.7)',
   width: 1.1,
 } as const;
 
 /**
- * 足迹默认配色 = 目前地图的观感：
- *   已点亮 #2f6f63（城市标记与区域填充）、未点亮 #e7e6e0（海面与雾层）、
- *   边界线 #24584e（点亮城市的行政区划描边）。
- * 三者独立保存，互不派生。
+ * 足迹默认配色，取首页背景的低饱和色调：
+ *   已点亮 #52705f（灰绿，城市标记与区域填充）、未点亮 #e9e2d5（亚麻纸，陆地与海面）、
+ *   边界线 #3f5548（深一档的灰绿，点亮城市的行政区划描边）。
+ * 两种地图共用这一套默认值；三者独立保存，互不派生。
  */
 export const DEFAULT_FOOTPRINT_COLORS: FootprintColors = {
   lit: LIT_CITY_COLOR,
+  unlit: '#e9e2d5',
+  border: '#3f5548',
+};
+
+/**
+ * v1.99 及更早版本的默认配色。仅在本地保存的三档颜色与旧默认完全一致时迁移到新默认；
+ * 用户改过任意一档都视为自定义配色，原样保留。
+ */
+export const LEGACY_FOOTPRINT_COLORS: FootprintColors = {
+  lit: '#2f6f63',
   unlit: '#e7e6e0',
   border: '#24584e',
 };
@@ -63,15 +73,38 @@ export function normalizeFootprintColors(input: unknown): FootprintColors | null
   return lit && unlit && border ? { lit, unlit, border } : null;
 }
 
+function isLegacyFootprintColors(colors: FootprintColors): boolean {
+  return (
+    colors.lit === LEGACY_FOOTPRINT_COLORS.lit &&
+    colors.unlit === LEGACY_FOOTPRINT_COLORS.unlit &&
+    colors.border === LEGACY_FOOTPRINT_COLORS.border
+  );
+}
+
+/**
+ * 把「恰好等于旧默认三档」的已保存配色迁移到新默认；其余情况原样返回，
+ * 用户改过任意一档都视为自定义配色，不会被覆盖。
+ */
+export function migrateFootprintColors(
+  input: FootprintColors | null | undefined,
+): FootprintColors | null | undefined {
+  if (!input) return input;
+  const normalized = normalizeFootprintColors(input);
+  if (normalized && isLegacyFootprintColors(normalized)) return { ...DEFAULT_FOOTPRINT_COLORS };
+  return input;
+}
+
 /** 读取展示用配色：每一档单独回退默认值，旧数据缺一档也能正常渲染。 */
 export function resolveFootprintColors(input: unknown): FootprintColors {
   if (!input || typeof input !== 'object') return DEFAULT_FOOTPRINT_COLORS;
   const value = input as Record<string, unknown>;
-  return {
+  const resolved: FootprintColors = {
     lit: normalizeHexColor(value.lit) ?? DEFAULT_FOOTPRINT_COLORS.lit,
     unlit: normalizeHexColor(value.unlit) ?? DEFAULT_FOOTPRINT_COLORS.unlit,
     border: normalizeHexColor(value.border) ?? DEFAULT_FOOTPRINT_COLORS.border,
   };
+  // 旧默认三档整体迁移到新默认；缺档或改过任意一档都保留用户值。
+  return isLegacyFootprintColors(resolved) ? DEFAULT_FOOTPRINT_COLORS : resolved;
 }
 
 /** 按比例混合到黑（target=0）或白（target=255），用于从底色派生海面与陆地。 */

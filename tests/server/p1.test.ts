@@ -238,6 +238,35 @@ describe('P1 地基：数据持久化 / 导入 / 首页', () => {
     });
   });
 
+  it('恰好保存旧默认三档时迁移到新默认并写回磁盘', async () => {
+    const appFile = path.join(dataDir, 'app.json');
+    const app = JSON.parse(await readFile(appFile, 'utf8'));
+    app.ui = {
+      ...app.ui,
+      footprintColors: { lit: '#2f6f63', unlit: '#e7e6e0', border: '#24584e' },
+    };
+    await writeFile(appFile, JSON.stringify(app), 'utf8');
+
+    await server.close();
+    server = await startServer(dataDir);
+
+    const boot = (await server.app.inject({ method: 'GET', url: '/api/bootstrap' })).json();
+    expect(boot.readOnly).toBe(false);
+    expect(boot.app.ui.footprintColors).toEqual({
+      lit: '#52705f',
+      unlit: '#e9e2d5',
+      border: '#3f5548',
+    });
+
+    // 迁移结果落盘，不是每次启动临时替换。
+    const onDisk = JSON.parse(await readFile(appFile, 'utf8'));
+    expect(onDisk.ui.footprintColors).toEqual({
+      lit: '#52705f',
+      unlit: '#e9e2d5',
+      border: '#3f5548',
+    });
+  });
+
   it('JSON 损坏时从 .bak 自动恢复；主备都损坏时进入只读且不清空数据', async () => {
     const photo = await importOne(server.app);
     const notesFile = path.join(dataDir, 'library', 'notes.json');

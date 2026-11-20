@@ -47,7 +47,7 @@ describe('点亮城市更醒目且没有扩散效果', () => {
     expect(source).toMatch(/const litColor = footprintColors\.lit/);
     expect(source).toMatch(/style=\{\{ background: footprintColors\.lit \}\}/);
     expect(source).not.toMatch(/#b8875a/);
-    expect(css).toMatch(/\.fp-legend-dot\s*\{[^}]*background:\s*#2f6f63/);
+    expect(css).toMatch(/\.fp-legend-dot\s*\{[^}]*background:\s*#52705f/);
   });
 
   it('图例为已点亮、未点亮、边界线各给出一个样本', () => {

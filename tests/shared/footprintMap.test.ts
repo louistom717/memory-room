@@ -5,6 +5,7 @@ import {
   CHINA_LIT_FILL_ALPHA,
   CITY_BOUNDARY_STROKE,
   DEFAULT_FOOTPRINT_COLORS,
+  LEGACY_FOOTPRINT_COLORS,
   LIT_CITY_COLOR,
   WORLD_ROTATION,
   chinaProvinceStroke,
@@ -12,6 +13,7 @@ import {
   createWorldProjection,
   footprintAlpha,
   footprintShade,
+  migrateFootprintColors,
   normalizeFootprintColors,
   resolveFootprintColors,
 } from '../../src/shared/footprintMap.ts';
@@ -50,24 +52,24 @@ describe('中国地图省界薄雾', () => {
 });
 
 describe('已点亮城市的标记色', () => {
-  it('与米灰底图反差明显，且比原来的浅棕色更醒目', () => {
-    expect(LIT_CITY_COLOR).toBe('#2f6f63');
-    const base = '#dcd9d0';
+  it('与暖纸色底图反差明显，且比原来的浅棕色更醒目', () => {
+    expect(LIT_CITY_COLOR).toBe('#52705f');
+    const base = footprintShade(DEFAULT_FOOTPRINT_COLORS.unlit, 0, 0.08);
     const distance = colorDistance(LIT_CITY_COLOR, base);
-    expect(distance).toBeGreaterThan(200);
+    expect(distance).toBeGreaterThan(180);
     expect(distance).toBeGreaterThan(colorDistance('#b8875a', base));
   });
 });
 
 describe('足迹三档配色', () => {
-  it('默认配色就是现在的观感：深青绿点亮、米灰底图、深一档的边界线', () => {
-    expect(DEFAULT_FOOTPRINT_COLORS).toEqual({ lit: '#2f6f63', unlit: '#e7e6e0', border: '#24584e' });
+  it('默认配色取首页背景的低饱和色调：灰绿点亮、亚麻纸底图、深灰绿边界线', () => {
+    expect(DEFAULT_FOOTPRINT_COLORS).toEqual({ lit: '#52705f', unlit: '#e9e2d5', border: '#3f5548' });
     // 中国模式沿用 v1.99 的 30% 叠色；点亮色本身仍是不透明色值。
     expect(alphaOf(DEFAULT_FOOTPRINT_COLORS.lit)).toBe(1);
     expect(CHINA_LIT_FILL_ALPHA).toBeGreaterThan(0.18);
     expect(CHINA_LIT_FILL_ALPHA).toBeLessThan(0.5);
     expect(footprintAlpha(DEFAULT_FOOTPRINT_COLORS.lit, CHINA_LIT_FILL_ALPHA)).toBe(
-      'rgba(47, 111, 99, 0.3)',
+      'rgba(82, 112, 95, 0.3)',
     );
     expect(footprintAlpha(DEFAULT_FOOTPRINT_COLORS.border, 0.7)).toBe(CITY_BOUNDARY_STROKE.color);
     expect(resolveFootprintColors(null)).toEqual(DEFAULT_FOOTPRINT_COLORS);
@@ -78,6 +80,23 @@ describe('足迹三档配色', () => {
       unlit: '#101010',
       border: DEFAULT_FOOTPRINT_COLORS.border,
     });
+  });
+
+  it('恰好保存旧默认三档时迁移到新默认，改过任意一档则原样保留', () => {
+    expect(resolveFootprintColors(LEGACY_FOOTPRINT_COLORS)).toEqual(DEFAULT_FOOTPRINT_COLORS);
+    expect(migrateFootprintColors(LEGACY_FOOTPRINT_COLORS)).toEqual(DEFAULT_FOOTPRINT_COLORS);
+
+    const custom = { lit: '#123456', unlit: '#abcdef', border: '#654321' };
+    expect(resolveFootprintColors(custom)).toEqual(custom);
+    expect(migrateFootprintColors(custom)).toBe(custom);
+
+    // 只改了一档：其余两档虽与旧默认相同，也整体保留，不触发迁移。
+    const partiallyCustom = { ...LEGACY_FOOTPRINT_COLORS, unlit: '#d8d2c4' };
+    expect(resolveFootprintColors(partiallyCustom)).toEqual(partiallyCustom);
+    expect(migrateFootprintColors(partiallyCustom)).toBe(partiallyCustom);
+
+    expect(migrateFootprintColors(null)).toBeNull();
+    expect(migrateFootprintColors(undefined)).toBeUndefined();
   });
 
   it('三档颜色各自校验、互不派生；任一非法或缺失都不保存', () => {

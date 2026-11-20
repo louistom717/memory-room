@@ -16,6 +16,7 @@ import type { AppConfig, DataState, FootprintColors } from '../../shared/types.t
 import { nowIso } from '../../shared/dates.ts';
 import { normalizeExhibition } from '../../shared/exhibition.ts';
 import { normalizeAlbumRecord } from '../../shared/albumModel.ts';
+import { migrateFootprintColors } from '../../shared/footprintMap.ts';
 import { createWall, normalizeWallState } from '../../shared/wall.ts';
 import { readJsonFile, writeJsonAtomic } from './atomic.ts';
 import { dataPaths, ensureDirs, type DataPaths } from './paths.ts';
@@ -162,6 +163,14 @@ export class Store {
       await this.failSafe(app.error);
     } else {
       await writeJsonAtomic(this.paths.app, this.state.app);
+    }
+
+    // 旧默认三档配色整体迁移到新默认并落盘；用户改过的配色原样保留。
+    const savedColors = this.state.app.ui.footprintColors;
+    const migratedColors = migrateFootprintColors(savedColors);
+    if (!this.readOnly && migratedColors !== savedColors) {
+      this.state.app.ui.footprintColors = migratedColors;
+      await this.writeKey('app');
     }
 
     const photos = await readJsonFile(this.paths.photos, photoFileSchema);

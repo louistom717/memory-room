@@ -237,14 +237,14 @@
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: #2f6f63;
+  background: #52705f;
   box-shadow: 0 0 0 3px rgba(255, 253, 247, 0.9);
 }
 
 .fp-legend-swatch {
   width: 9px;
   height: 9px;
-  background: #e7e6e0;
+  background: #e9e2d5;
   border: 1px solid rgba(43, 44, 42, 0.24);
 }
 
@@ -252,7 +252,7 @@
   width: 14px;
   height: 2px;
   border-radius: 1px;
-  background: #24584e;
+  background: #3f5548;
 }
 
 .fp-legend-ring {
