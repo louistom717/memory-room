@@ -332,7 +332,8 @@ export default function FootprintPage() {
       fctx.scale(view.scale, view.scale);
       fctx.clip(clipPath);
       fctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      fctx.fillStyle = footprintAlpha(unlitColor, mode === 'world' ? 0.93 : 0.84);
+      // 世界地图与中国地图共用同一个雾层基准（0.84），未点亮底色、陆地/海面与雾层观感一致。
+      fctx.fillStyle = footprintAlpha(unlitColor, 0.84);
       fctx.fillRect(0, 0, w, h);
       fctx.globalCompositeOperation = 'destination-out';
       for (const location of lit) {

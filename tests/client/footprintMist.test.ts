@@ -13,12 +13,17 @@ describe('中国地图省界画在雾层之上', () => {
     expect(source.slice(provinceAt, provinceAt + 360)).toMatch(/ctx\.stroke\(chinaPath\)/);
   });
 
-  it('中国模式的雾比世界模式更透，薄雾下仍能看见陆地轮廓', () => {
-    const chinaFog = source.match(/footprintAlpha\(unlitColor, mode === 'world' \? 0\.93 : ([\d.]+)\)/);
-    expect(chinaFog).not.toBeNull();
-    const alpha = Number(chinaFog?.[1]);
-    expect(alpha).toBeGreaterThan(0.65);
-    expect(alpha).toBeLessThan(0.93);
+  it('世界与中国共用同一个雾层基准，未点亮底色与雾层观感一致', () => {
+    expect(source).toMatch(/fctx\.fillStyle = footprintAlpha\(unlitColor, 0\.84\)/);
+    expect(source).not.toMatch(/mode === 'world' \? 0\.93/);
+    expect(source).not.toMatch(/footprintAlpha\(unlitColor, mode/);
+  });
+
+  it('海面与陆地都直接由未点亮色派生，两种模式没有各用一套底色', () => {
+    expect(source).toMatch(/ocean\.addColorStop\(0, footprintShade\(unlitColor, 255, 0\.45\)\)/);
+    expect(source).toMatch(/ocean\.addColorStop\(1, unlitColor\)/);
+    expect(source).toMatch(/ctx\.fillStyle = footprintShade\(unlitColor, 0, 0\.08\)/);
+    expect(source).not.toMatch(/mode === 'world' \? '#/);
   });
 });
 
@@ -72,6 +77,16 @@ describe('足迹配色可更改并持久化', () => {
     expect(source).toMatch(/resolveFootprintColors\(bootstrap\?\.app\.ui\.footprintColors\)/);
     expect(source).toMatch(/setQueryData<Bootstrap>\(\['bootstrap'\]/);
     expect(source).toMatch(/if \(colorSaveTimer\.current !== null\) window\.clearTimeout/);
+  });
+
+  it('切换世界/中国模式不会重置或改写自定义配色', () => {
+    const switchAt = source.indexOf('const switchMode = (next: ');
+    expect(switchAt).toBeGreaterThan(-1);
+    const switchBody = source.slice(switchAt, switchAt + 260);
+    expect(switchBody).toMatch(/setMode\(next\)/);
+    expect(switchBody).not.toMatch(/commitFootprintColors|setFootprintColors|DEFAULT_FOOTPRINT_COLORS/);
+    // 配色变化会触发重绘，两种模式都用同一份用户配色。
+    expect(source).toMatch(/\[mode, footprintColors\.lit, footprintColors\.unlit, footprintColors\.border\]/);
   });
 });
 
