@@ -1,26 +1,28 @@
 /**
- * 生成中国地图的省界与市界：两级共用同一套 geoBoundaries CHN ADM2 数据。
+ * 生成中国地图的省界与市界。
  *
- *   public/geo/china-provinces.json  省级轮廓 = 该省全部 ADM2 单元的并集
- *   public/geo/china-cities.json     应用内 164 个城市对应的 ADM2 单元
+ *   public/geo/china-provinces.json  省级轮廓 = 该省全部 ADM2 单元的并集（geoBoundaries PDDL）
+ *   public/geo/china-cities.json     应用内城市边界：按官方 adcode 从 DataV GeoAtlas 取，逐城核对
  *   public/geo/china-south-sea.json  南海诸岛小图（仅装饰，不参与省界/市界）
  *
- * 省界不再单独取一套省级边界，而是由市界同一批多边形按省合并得到，
- * 因此省界与市界必然共用同一条边：相邻单元共享完全相同的顶点，
- * 并集只删掉内部边，不会出现缝隙、重叠或跨省溢出。
+ * 省界来自 geoBoundaries CHN ADM2 并集；市界改为 DataV GeoAtlas 的官方 adcode 数据，
+ * 因为 ADM2 对中国的“地级市”常只给出城区/附郭县，直接匹配会画出错误轮廓。
+ * 每个城市的 adcode、行政级别与呈现方式登记在 scripts/data/city-boundaries.json：
+ *   - 名称能与官方行政区精确对应的，按该 adcode 取边界；
+ *   - 景区、镇、台湾城市等无法取得对应行政边界的，不画边界，只保留标记点。
+ * 因此市界不再由“最近质心/相邻单元”推断生成。
  *
- * 数据来源（PDDL 1.0）：
- *   https://github.com/wmgeolab/geoBoundaries/blob/9469f09/releaseData/gbOpen/CHN/ADM2/geoBoundaries-CHN-ADM2.geojson
- *
- * 省份名称 / adcode / centroid 与南海诸岛小图取自 DataV GeoAtlas，
- * 只用于命名、归属判断和小图装饰，不进入省界或市界几何。
+ * 数据来源：
+ *   省界：https://github.com/wmgeolab/geoBoundaries/blob/9469f09/releaseData/gbOpen/CHN/ADM2/geoBoundaries-CHN-ADM2.geojson （PDDL 1.0）
+ *   市界：https://geo.datav.aliyun.com/areas_v3/bound/{adcode}.json （阿里云 DataV GeoAtlas，数据来自高德开放平台；
+ *         按 DataV 说明仅供学习交流，版权归高德，非国家测绘主管部门发布的政府版标准边界）
  *
  * 用法：
  *   node scripts/build-china-cities.mjs
  *   ADM2_PATH=/path/to/geoBoundaries-CHN-ADM2.geojson node scripts/build-china-cities.mjs
  *
  * 首次生成会把清洗后的 ADM2 快照写到 scripts/data/china-adm2.json（带 province 属性），
- * 之后直接读快照即可离线复现；快照与生成脚本一并提交。
+ * 之后直接读快照即可离线复现省界；市界需要联网从 DataV 拉取，生成结果一并提交。
  */
 import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import os from 'node:os';
@@ -36,34 +38,14 @@ const LICENSE = 'PDDL 1.0';
 
 const ROOT = process.cwd();
 const DATA_DIR = path.join(ROOT, 'scripts', 'data');
-const CITIES_PATH = path.join(ROOT, 'public', 'cities', 'cities.json');
 const DATAV_PATH = path.join(DATA_DIR, 'china-provinces-datav.json');
 const SNAPSHOT_PATH = path.join(DATA_DIR, 'china-adm2.json');
+const CITY_MAPPING_PATH = path.join(DATA_DIR, 'city-boundaries.json');
 const PROVINCES_OUT = path.join(ROOT, 'public', 'geo', 'china-provinces.json');
 const CITIES_OUT = path.join(ROOT, 'public', 'geo', 'china-cities.json');
 const SOUTH_SEA_OUT = path.join(ROOT, 'public', 'geo', 'china-south-sea.json');
 const SOURCES_OUT = path.join(ROOT, 'public', 'geo', 'SOURCES.json');
 const CACHE_PATH = path.join(os.tmpdir(), 'geoBoundaries-CHN-ADM2.geojson');
-
-/** 直辖市与特别行政区在渲染时复用省级轮廓，不需要 ADM2 条目。 */
-const REGION_PROVINCE_BY_CODE = {
-  'CN-BEIJING': '北京市',
-  'CN-SHANGHAI': '上海市',
-  'CN-TIANJIN': '天津市',
-  'CN-CHONGQING': '重庆市',
-  'CN-HONGKONG': '香港特别行政区',
-  'CN-MACAU': '澳门特别行政区',
-};
-/** 台湾城市与三沙保持圆圈标记，不臆造城市边界。 */
-const SKIP_CODES = new Set([
-  'CN-SANSHA',
-  'CN-TAIPEI',
-  'CN-KAOHSIUNG',
-  'CN-TAICHUNG',
-  'CN-TAINAN',
-  'CN-HUALIEN',
-  'CN-KENTING',
-]);
 
 /** ADM2 里澳门是一个没有 shapeName 的单元，用范围兜底识别。 */
 const MACAU_BOUNDS = { west: 113.4, east: 113.7, south: 21.9, north: 22.3 };
@@ -171,37 +153,6 @@ function squaredDistance(a, b) {
   return dx * dx + dy * dy;
 }
 
-function normalizeName(value) {
-  return String(value ?? '').toLowerCase().replace(/[^a-z]/g, '');
-}
-
-const ADMIN_SUFFIXES = [
-  'zizhixian',
-  'zizhizhou',
-  'zizhiqi',
-  'zizhiqu',
-  'zizhi',
-  'diqu',
-  'meng',
-  'xian',
-  'shi',
-  'qu',
-  'zhou',
-  'qi',
-];
-
-/** geoBoundaries 的 shapeName 是无声调拼音 + 行政后缀，如 Shijiazhuangshi、Mohexian。 */
-function baseShapeName(shapeName) {
-  let name = normalizeName(shapeName);
-  for (const suffix of ADMIN_SUFFIXES) {
-    if (name.length > suffix.length + 1 && name.endsWith(suffix)) {
-      name = name.slice(0, -suffix.length);
-      break;
-    }
-  }
-  return name;
-}
-
 /** 清洗单个环：保留 6 位小数，去掉连续重复点，补上闭合点，丢弃退化环。 */
 function cleanRing(ring) {
   const points = [];
@@ -245,6 +196,134 @@ function countPositions(geometry) {
   let count = 0;
   forEachPosition(geometry.coordinates, () => { count += 1; });
   return count;
+}
+
+/* ---------- 市界：DataV GeoAtlas（GCJ-02）→ WGS84 + 轻量抽稀 ---------- */
+
+const PI = Math.PI;
+const GCJ_A = 6378245.0;
+const GCJ_EE = 0.00669342162296594323;
+
+function gcjTransformLat(x, y) {
+  let ret = -100 + 2 * x + 3 * y + 0.2 * y * y + 0.1 * x * y + 0.2 * Math.sqrt(Math.abs(x));
+  ret += (20 * Math.sin(6 * x * PI) + 20 * Math.sin(2 * x * PI)) * 2 / 3;
+  ret += (20 * Math.sin(y * PI) + 40 * Math.sin(y / 3 * PI)) * 2 / 3;
+  ret += (160 * Math.sin(y / 12 * PI) + 320 * Math.sin(y * PI / 30)) * 2 / 3;
+  return ret;
+}
+
+function gcjTransformLng(x, y) {
+  let ret = 300 + x + 2 * y + 0.1 * x * x + 0.1 * x * y + 0.1 * Math.sqrt(Math.abs(x));
+  ret += (20 * Math.sin(6 * x * PI) + 20 * Math.sin(2 * x * PI)) * 2 / 3;
+  ret += (20 * Math.sin(x * PI) + 40 * Math.sin(x / 3 * PI)) * 2 / 3;
+  ret += (150 * Math.sin(x / 12 * PI) + 300 * Math.sin(x / 30 * PI)) * 2 / 3;
+  return ret;
+}
+
+/** DataV 边界是 GCJ-02（高德底图），底图与城市坐标是 WGS84，逐点换算。 */
+function gcjToWgs([lng, lat]) {
+  let wgsLng = lng;
+  let wgsLat = lat;
+  for (let i = 0; i < 3; i += 1) {
+    const dLat = gcjTransformLat(wgsLng - 105, wgsLat - 35);
+    const dLng = gcjTransformLng(wgsLng - 105, wgsLat - 35);
+    const radLat = (wgsLat / 180) * PI;
+    let magic = Math.sin(radLat);
+    magic = 1 - GCJ_EE * magic * magic;
+    const sqrtMagic = Math.sqrt(magic);
+    const deltaLat = (dLat * 180) / (((GCJ_A * (1 - GCJ_EE)) / (magic * sqrtMagic)) * PI);
+    const deltaLng = (dLng * 180) / ((GCJ_A / sqrtMagic) * Math.cos(radLat) * PI);
+    wgsLat -= deltaLat;
+    wgsLng -= deltaLng;
+  }
+  return [round6(wgsLng), round6(wgsLat)];
+}
+
+function squaredSegmentDistance(point, start, end) {
+  let x = start[0];
+  let y = start[1];
+  let dx = end[0] - x;
+  let dy = end[1] - y;
+  if (dx !== 0 || dy !== 0) {
+    const t = ((point[0] - x) * dx + (point[1] - y) * dy) / (dx * dx + dy * dy);
+    if (t > 1) { x = end[0]; y = end[1]; }
+    else if (t > 0) { x += dx * t; y += dy * t; }
+  }
+  dx = point[0] - x;
+  dy = point[1] - y;
+  return dx * dx + dy * dy;
+}
+
+function douglasPeucker(points, tolerance) {
+  if (points.length <= 2) return points;
+  const first = points[0];
+  const last = points[points.length - 1];
+  let index = 0;
+  let max = 0;
+  for (let i = 1; i < points.length - 1; i += 1) {
+    const distance = squaredSegmentDistance(points[i], first, last);
+    if (distance > max) { max = distance; index = i; }
+  }
+  if (max <= tolerance * tolerance) return [first, last];
+  return [
+    ...douglasPeucker(points.slice(0, index + 1), tolerance).slice(0, -1),
+    ...douglasPeucker(points.slice(index), tolerance),
+  ];
+}
+
+/** 闭合环以最远两点为锚抽稀，避免首尾同点导致整环被压成一条线。 */
+function simplifyRing(ring, tolerance) {
+  if (ring.length < 6) return ring;
+  const closed = ring[0][0] === ring[ring.length - 1][0] && ring[0][1] === ring[ring.length - 1][1];
+  const points = closed ? ring.slice(0, -1) : ring;
+  if (points.length < 4) return ring;
+  let far = 1;
+  let max = -1;
+  for (let i = 1; i < points.length; i += 1) {
+    const distance = (points[i][0] - points[0][0]) ** 2 + (points[i][1] - points[0][1]) ** 2;
+    if (distance > max) { max = distance; far = i; }
+  }
+  const head = douglasPeucker(points.slice(0, far + 1), tolerance);
+  const tail = douglasPeucker([...points.slice(far), points[0]], tolerance);
+  const simplified = [...head.slice(0, -1), ...tail];
+  return simplified.length >= 4 ? simplified : ring;
+}
+
+function simplifyGeometry(geometry, tolerance) {
+  if (geometry.type === 'Polygon') {
+    return { type: 'Polygon', coordinates: geometry.coordinates.map((ring) => simplifyRing(ring, tolerance)) };
+  }
+  return {
+    type: 'MultiPolygon',
+    coordinates: geometry.coordinates.map((polygon) => polygon.map((ring) => simplifyRing(ring, tolerance))),
+  };
+}
+
+function convertGeometry(geometry) {
+  if (geometry.type === 'Polygon') {
+    return { type: 'Polygon', coordinates: geometry.coordinates.map((ring) => ring.map(gcjToWgs)) };
+  }
+  return {
+    type: 'MultiPolygon',
+    coordinates: geometry.coordinates.map((polygon) => polygon.map((ring) => ring.map(gcjToWgs))),
+  };
+}
+
+const wait = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
+
+async function fetchDataVCity(adcode, attempt = 1) {
+  const url = `https://geo.datav.aliyun.com/areas_v3/bound/${adcode}.json`;
+  try {
+    const response = await fetch(url, {
+      headers: { 'User-Agent': 'Mozilla/5.0 memory-room-build/1.0', Referer: 'https://datav.aliyun.com/' },
+    });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    return await response.json();
+  } catch (error) {
+    if (attempt >= 4) throw new Error(`拉取 ${adcode} 失败：${error.message}`);
+    await wait(800 * attempt);
+    return fetchDataVCity(adcode, attempt + 1);
+  }
 }
 
 async function readJson(file) {
@@ -407,39 +486,8 @@ function unionProvince(features) {
   return cleanGeometry({ type: 'MultiPolygon', coordinates: merged });
 }
 
-function bboxDistance(a, b) {
-  return Math.abs(a.minLng - b.minLng)
-    + Math.abs(a.maxLng - b.maxLng)
-    + Math.abs(a.minLat - b.minLat)
-    + Math.abs(a.maxLat - b.maxLat);
-}
-
-async function loadReference() {
-  try {
-    const raw = await readJson(CITIES_OUT);
-    if (raw?.type !== 'FeatureCollection' || !Array.isArray(raw.features)) return new Map();
-    const byCode = new Map();
-    for (const feature of raw.features) {
-      const codes = Array.isArray(feature?.properties?.codes) ? feature.properties.codes : [];
-      for (const code of codes) {
-        if (!byCode.has(code) && feature.geometry) {
-          byCode.set(code, { geometry: feature.geometry, bbox: bboxOf(feature.geometry.coordinates) });
-        }
-      }
-    }
-    return byCode;
-  } catch {
-    return new Map();
-  }
-}
-
 async function main() {
-  const [cities, datav, reference] = await Promise.all([
-    readJson(CITIES_PATH),
-    readJson(DATAV_PATH),
-    loadReference(),
-  ]);
-  if (!Array.isArray(cities)) throw new Error('cities.json 格式异常');
+  const datav = await readJson(DATAV_PATH);
   if (!Array.isArray(datav?.features)) throw new Error('缺少 scripts/data/china-provinces-datav.json');
 
   const adm2 = await loadAdm2(datav);
@@ -490,164 +538,38 @@ async function main() {
   const provinceOutput = { type: 'FeatureCollection', features: provinceFeatures };
   await writeFile(PROVINCES_OUT, JSON.stringify(provinceOutput), 'utf8');
 
-  // 城市边界：只保留应用内城市对应的单元；直辖市与特别行政区继续复用省级轮廓。
-  const targets = cities.filter(
-    (city) => city.country === '中国'
-      && !(city.code in REGION_PROVINCE_BY_CODE)
-      && !SKIP_CODES.has(city.code),
-  );
-  console.log(`目标城市：${targets.length}`);
-
-  const candidates = adm2.map((feature) => {
-    const point = representativePoint(feature.geometry);
-    const shapeName = String(feature.properties?.name ?? '');
-    return {
-      feature,
-      shapeName,
-      base: baseShapeName(shapeName),
-      point,
-      province: feature.properties?.province,
-      bbox: bboxOf(feature.geometry.coordinates),
-    };
-  });
-  const candidatesByProvince = new Map();
-  for (const candidate of candidates) {
-    if (!candidatesByProvince.has(candidate.province)) candidatesByProvince.set(candidate.province, []);
-    candidatesByProvince.get(candidate.province).push(candidate);
-  }
-
-  const chosen = new Map();
-  const methods = [];
-  for (const city of targets) {
-    const name = normalizeName(city.nameEn);
-    const pool = candidatesByProvince.get(city.province) ?? [];
-    const cityPoint = [city.lng, city.lat];
-
-    let picked = null;
-    let method = '';
-
-    // 旧文件里已有的人工核对结果优先：同一份 ADM2 数据里常有同名单位
-    // （例如市区与周边县、旧译名与新译名），用包围盒最接近的要素保持历次生成结果一致。
-    const ref = reference.get(city.code);
-    if (ref) {
-      let bestRef = null;
-      let bestRefDistance = 0.02;
-      for (const candidate of pool) {
-        const distance = bboxDistance(candidate.bbox, ref.bbox);
-        if (distance < bestRefDistance) {
-          bestRef = candidate;
-          bestRefDistance = distance;
-        }
-      }
-      if (bestRef) {
-        picked = bestRef;
-        method = 'reference-match';
-      }
-    }
-
-    let exact = null;
-    let prefix = null;
-    let contained = null;
-    let nearest = null;
-    let exactDistance = Infinity;
-    let prefixDistance = Infinity;
-    let containedDistance = Infinity;
-    let nearestDistance = Infinity;
-
-    if (!picked) {
-      for (const candidate of pool) {
-        const distance = squaredDistance(cityPoint, candidate.point);
-        if (name.length >= 3 && candidate.base === name) {
-          if (distance < exactDistance) {
-            exact = candidate;
-            exactDistance = distance;
-          }
-        } else if (
-          candidate.base.length >= 3
-          && name.length >= 3
-          && (name.startsWith(candidate.base) || candidate.base.startsWith(name))
-        ) {
-          if (distance < prefixDistance) {
-            prefix = candidate;
-            prefixDistance = distance;
-          }
-        }
-        if (distance < nearestDistance) {
-          nearest = candidate;
-          nearestDistance = distance;
-        }
-        if (distance < containedDistance && distance < 4) {
-          if (pointInGeometry(cityPoint, candidate.feature.geometry)) {
-            contained = candidate;
-            containedDistance = distance;
-          }
-        }
-      }
-    }
-
-    if (!picked) {
-      picked = exact;
-      method = 'name-exact';
-    }
-    if (!picked && prefix) {
-      picked = prefix;
-      method = 'name-prefix';
-    }
-    if (!picked && contained) {
-      picked = contained;
-      method = 'centroid-inside';
-    }
-    if (!picked && nearest) {
-      picked = nearest;
-      method = 'nearest-centroid';
-    }
-    if (!picked) {
-      // 省份归属可能因要素大部分在海上而缺失，最后在全部要素里找包含点或最近质心。
-      for (const candidate of candidates) {
-        const distance = squaredDistance(cityPoint, candidate.point);
-        if (distance < nearestDistance) {
-          nearest = candidate;
-          nearestDistance = distance;
-        }
-        if (distance < containedDistance && distance < 4 && pointInGeometry(cityPoint, candidate.feature.geometry)) {
-          contained = candidate;
-          containedDistance = distance;
-        }
-      }
-      picked = contained ?? nearest;
-      method = contained ? 'centroid-inside-global' : 'nearest-centroid-global';
-    }
-    if (!picked) throw new Error(`无法为 ${city.code} ${city.nameZh} 找到 ADM2 边界`);
-    if (!chosen.has(picked)) chosen.set(picked, []);
-    chosen.get(picked).push({ code: city.code, nameZh: city.nameZh });
-    methods.push({ city, picked, method });
-  }
-
-  const order = new Map(targets.map((city, index) => [city.code, index]));
+  // 城市边界：逐城按官方 adcode 从 DataV 取，无法精确对应的城市只保留标记点。
+  const mapping = await readJson(CITY_MAPPING_PATH);
   const cityFeatures = [];
   let cityPositions = 0;
-  for (const [candidate, entries] of chosen) {
-    const geometry = candidate.feature.geometry;
-    const codes = entries.map((entry) => entry.code);
-    codes.sort((a, b) => (order.get(a) ?? 0) - (order.get(b) ?? 0));
-    const names = [...new Set(entries.map((entry) => entry.nameZh))];
+  for (const entry of mapping.cities) {
+    const geojson = await fetchDataVCity(entry.adcode);
+    const feature = geojson.features?.find((item) => String(item.properties?.adcode) === entry.adcode)
+      ?? geojson.features?.[0];
+    if (!feature?.geometry) throw new Error(`DataV 没有返回 ${entry.code}（${entry.adcode}）的边界`);
+    const geometry = simplifyGeometry(convertGeometry(feature.geometry), mapping.simplifyTolerance);
     cityFeatures.push({
       type: 'Feature',
       properties: {
-        codes,
-        names,
-        province: candidate.province,
-        provinceAdcode: candidate.feature.properties?.provinceAdcode ?? '',
+        codes: [entry.code],
+        names: [entry.nameZh],
+        province: entry.province,
+        provinceAdcode: entry.provinceCode,
+        adcode: entry.adcode,
+        officialName: entry.officialName,
+        level: entry.level,
+        source: 'DataV GeoAtlas',
+        license: 'DataV 学习交流（版权归高德开放平台）',
       },
       geometry,
     });
     cityPositions += countPositions(geometry);
   }
-  cityFeatures.sort(
-    (a, b) => (order.get(a.properties.codes[0]) ?? 0) - (order.get(b.properties.codes[0]) ?? 0),
-  );
 
   await writeFile(CITIES_OUT, JSON.stringify({ type: 'FeatureCollection', features: cityFeatures }), 'utf8');
+  console.log(
+    `写出 ${CITIES_OUT}：${cityFeatures.length} 个城市边界（${mapping.unavailable.length} 个仅标记点），${cityPositions} 个点`,
+  );
 
   const southSea = datav.features.find((feature) => feature.properties?.adcode === '100000_JD');
   if (!southSea) throw new Error('DataV 数据里没有南海诸岛要素');
@@ -663,35 +585,28 @@ async function main() {
     'utf8',
   );
 
-  const fallbacks = methods.filter(
-    (entry) => !['name-exact', 'name-prefix', 'reference-match'].includes(entry.method),
-  );
   const provinceSize = (await stat(PROVINCES_OUT)).size;
   const citySize = (await stat(CITIES_OUT)).size;
   const southSeaSize = (await stat(SOUTH_SEA_OUT)).size;
   console.log(`写出 ${PROVINCES_OUT}：${provinceFeatures.length} 个省，${provincePositions} 个点，${(provinceSize / 1024 / 1024).toFixed(2)} MB`);
-  console.log(`写出 ${CITIES_OUT}：${cityFeatures.length} 个边界，${methods.length} 个编码，${cityPositions} 个点，${(citySize / 1024).toFixed(1)} KB`);
+  console.log(`写出 ${CITIES_OUT}：${cityFeatures.length} 个边界，${cityPositions} 个点，${(citySize / 1024).toFixed(1)} KB`);
   console.log(`写出 ${SOUTH_SEA_OUT}：${(southSeaSize / 1024).toFixed(1)} KB`);
-  console.log(`匹配：名称 ${methods.filter((m) => m.method.startsWith('name-')).length}，沿用旧映射 ${methods.filter((m) => m.method === 'reference-match').length}，回退 ${fallbacks.length}`);
-  for (const entry of fallbacks) {
-    console.log(`  回退 ${entry.city.code} ${entry.city.nameZh} → ${entry.picked.shapeName}（${entry.method}）`);
-  }
 
   const sources = {
     files: [
       {
         file: 'public/geo/china-cities.json',
-        title: 'China city boundaries (geoBoundaries CHN ADM2, same source as province boundaries)',
-        source: 'geoBoundaries gbOpen, CHN ADM2, build 2023-12-12 (boundaries represented 2017)',
-        url: `https://github.com/wmgeolab/geoBoundaries/blob/${SOURCE_COMMIT}/releaseData/gbOpen/CHN/ADM2/geoBoundaries-CHN-ADM2.geojson`,
-        downloadUrl: 'https://www.geoboundaries.org/api/current/gbOpen/CHN/ADM2/',
-        license: 'Open Data Commons Public Domain Dedication and License (PDDL) v1.0',
-        licenseUrl: 'https://opendatacommons.org/licenses/pddl/1-0/',
+        title: 'China city boundaries per official adcode (DataV GeoAtlas)',
+        source: '阿里云 DataV GeoAtlas / 高德开放平台；逐城按官方 6 位 adcode 取边界',
+        url: 'https://geo.datav.aliyun.com/areas_v3/bound/{adcode}.json',
+        license: 'DataV.GeoAtlas 数据仅供学习和交流使用，版权归高德开放平台；非国家测绘主管部门发布的政府版标准边界',
+        licenseUrl: 'https://help.aliyun.com/zh/datav/datav-7-0/user-guide/datav-geoatlas-widgets/',
         modifications:
-          '由 scripts/build-china-cities.mjs 生成。以 public/cities/cities.json 为城市清单，逐城匹配同一份 geoBoundaries CHN ADM2 单元（Pinned commit '
-          + `${SOURCE_COMMIT}）：优先沿用旧文件已核对的要素（按包围盒对应），否则用 nameEn 与 shapeName 的无声调拼音做精确/前缀匹配，再以点落在要素内或省内最近质心兜底。`
-          + '直辖市、特别行政区、三沙与台湾城市保持原有圆圈/省级轮廓处理。坐标保留 6 位小数，去除连续重复点与退化环；每个要素新增 province / provinceAdcode，'
-          + '与 china-provinces.json 来自同一批 ADM2 单元。未做任何简化或抽稀。',
+          '由 scripts/build-china-cities.mjs 生成。城市清单与逐城核对结果见 scripts/data/city-boundaries.json：'
+          + '名称能与官方行政区精确对应的城市，按该 6 位 adcode 从 DataV 取边界；景区、镇、台湾城市等没有可对应行政边界的，'
+          + '不画边界、只保留标记点，不再使用最近质心或相邻单元推断。DataV 原始坐标为 GCJ-02，已逐点换算为 WGS84；'
+          + `坐标保留 6 位小数，并用 Douglas–Peucker 以 ${mapping.simplifyTolerance}° 容差抽稀（约为图面 1px 以下）。`
+          + '直辖市与特别行政区仍复用省级轮廓。',
       },
       {
         file: 'public/geo/china-provinces.json',
