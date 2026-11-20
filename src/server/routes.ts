@@ -9,6 +9,7 @@ import type { Store } from './store/store.ts';
 import { StoreError } from './store/store.ts';
 import { importPhotoFile } from './media/images.ts';
 import { relinkPhotos } from './media/relink.ts';
+import { cutoutImage, mattingStatus } from './media/matting.ts';
 import { loadCityGeoIndex } from './geoIndex.ts';
 import { collectPhotoRefs, removePhotoReferences } from './media/refs.ts';
 import { renderAlbumPdf, pdfSuggestedName } from './media/pdf.ts';
@@ -79,6 +80,8 @@ export interface RouteContext {
 
 const SOURCE_MODULES: SourceModule[] = ['album', 'exhibition', 'wall', 'footprint', 'home', 'drawer'];
 const ALBUM_STYLES: AlbumStyle[] = ['editorial', 'gallery', 'diary', 'cinema'];
+/** 贴纸抠图的单张图片上限：再大的图缩到 1600 长边也不会更清晰，只会白白吃内存。 */
+const CUTOUT_MAX_BYTES = 24 * 1024 * 1024;
 
 function bad(message: string, code = 'BAD_REQUEST'): never {
   throw new StoreError(code, message, 400);
@@ -880,6 +883,32 @@ export async function registerRoutes(app: FastifyInstance, ctx: RouteContext): P
       targetHall.updatedAt = nowIso();
     });
     return store.state.exhibitions.find((entry) => entry.id === hallId);
+  });
+
+  // ---------------- 贴纸（本地抠图） ----------------
+  // 抠图只读、不写数据目录，只读模式下同样可用。
+  app.get('/api/stickers/matting', async () => mattingStatus());
+
+  app.post('/api/stickers/cutout', async (req) => {
+    const part = await req.file();
+    if (!part) bad('没有收到图片');
+    if (!part.mimetype.startsWith('image/')) bad('只能处理图片文件');
+    const buffer = await part.toBuffer();
+    if (buffer.byteLength === 0) bad('图片是空的');
+    if (buffer.byteLength > CUTOUT_MAX_BYTES) {
+      throw new StoreError('FILE_TOO_LARGE', `图片超过 ${CUTOUT_MAX_BYTES / 1024 / 1024} MB 上限`, 413);
+    }
+    const result = await cutoutImage(buffer);
+    return {
+      ok: result.ok,
+      reason: result.reason ?? null,
+      width: result.width,
+      height: result.height,
+      coverage: Math.round(result.coverage * 10000) / 10000,
+      durationMs: result.durationMs,
+      inferenceMs: result.inferenceMs,
+      png: `data:image/png;base64,${result.png.toString('base64')}`,
+    };
   });
 
   // ---------------- 随心贴 ----------------

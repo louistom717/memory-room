@@ -126,6 +126,7 @@ async function main() {
     'geo/china-prefectures.json',
     'geo/china-cities.json',
     'cities/cities.json',
+    'models/u2netp.onnx',
   ];
   for (const rel of required) {
     for (const base of ['public', 'dist']) {
@@ -143,7 +144,25 @@ async function main() {
   if (!Array.isArray(cities) || cities.length < 250) fail(`城市库数量不足：${Array.isArray(cities) ? cities.length : 0}`);
   ok(`离线资源齐全：字体 ${required.filter((rel) => rel.startsWith('fonts/')).length} 个文件、地图 ${required.filter((rel) => rel.startsWith('geo/')).length} 个、城市库 ${cities.length} 条（public 与 dist 各一份）`);
 
-  // 5. 前端源码无外部地址
+  // 5. 本地抠图模型与推理运行时（贴纸功能）
+  const modelInfo = await stat(path.join(root, 'public', 'models', 'u2netp.onnx')).catch(() => null);
+  if (!modelInfo) fail('缺少抠图模型 public/models/u2netp.onnx');
+  else ok(`抠图模型 u2netp 本地就绪（${(modelInfo.size / 1024 / 1024).toFixed(2)} MB），运行期不下载权重`);
+
+  const ortRoot = path.join(root, 'node_modules', 'onnxruntime-node');
+  const ortEntry = await stat(path.join(ortRoot, 'package.json')).catch(() => null);
+  if (!ortEntry) fail('缺少本地推理依赖 onnxruntime-node，请先 npm install');
+  const binding = path.join(ortRoot, 'bin', 'napi-v3', process.platform, process.arch, 'onnxruntime_binding.node');
+  const bindingInfo = await stat(binding).catch(() => null);
+  if (!bindingInfo) fail(`缺少 onnxruntime-node 原生二进制：bin/napi-v3/${process.platform}/${process.arch}`);
+  else ok(`ONNX Runtime 原生二进制已就位（${process.platform}/${process.arch}），推理全程离线`);
+
+  const mattingSource = await readFile(path.join(root, 'src', 'server', 'media', 'matting.ts'), 'utf8').catch(() => '');
+  if (!mattingSource) fail('缺少抠图模块 src/server/media/matting.ts');
+  else if (/https?:\/\//.test(mattingSource)) fail('src/server/media/matting.ts 含外部 http(s) 地址');
+  else ok('抠图模块只读本地文件，源码里没有任何外部地址');
+
+  // 6. 前端源码无外部地址
   const sourceFiles = [
     ...(await listFiles(path.join(root, 'src', 'client'), '.ts')),
     ...(await listFiles(path.join(root, 'src', 'client'), '.tsx')),
