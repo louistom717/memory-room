@@ -8,6 +8,18 @@ const cover = readFileSync(new URL('../../src/client/components/AlbumCover.tsx',
 const albumsPage = readFileSync(new URL('../../src/client/pages/AlbumsPage.tsx', import.meta.url), 'utf8');
 const pdf = readFileSync(new URL('../../src/server/media/pdf.ts', import.meta.url), 'utf8');
 
+describe('文字检查器留白', () => {
+  it('文字内容跨两行、字体与颜色叠在右栏，文字排列独占整行', () => {
+    expect(css).toMatch(
+      /\.layout-inspector-inline\s*\{[^}]*grid-template-areas:\s*"text font"\s*"text style"\s*"flow flow"/s,
+    );
+    // 旧的三列并排会让颜色盘撑高整行，留下大片空白
+    expect(css).not.toMatch(/grid-template-columns:\s*minmax\(0,\s*1\.4fr\)/);
+    expect(css).toMatch(/\.layout-inspector-inline \.layout-text-flow\s*\{[^}]*grid-area:\s*flow/s);
+    expect(css).toMatch(/\.layout-inspector-inline \.layout-inspect-text \.textarea\s*\{[^}]*flex:\s*1/s);
+  });
+});
+
 describe('影集编辑器布局：照片可越出页边', () => {
   it('排版画布显示越界照片，阅读页仍裁到页边界', () => {
     expect(css).toMatch(/\.layout-canvas\s*\{[^}]*overflow:\s*visible/s);

@@ -580,17 +580,34 @@
   border-top: 1px dashed var(--line);
 }
 
-/* 文字内容 / 字体 / 字号与颜色：在预览图下方从左到右一字排开 */
+/* 文字内容 / 字体 / 字号与颜色：左栏文字通栏两行，右栏字体与颜色上下排 */
 .layout-inspector-inline {
   display: grid;
-  grid-template-columns: minmax(0, 1.4fr) minmax(0, 0.8fr) minmax(0, 1.2fr);
-  gap: 18px;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.8fr);
+  grid-template-areas:
+    "text font"
+    "text style"
+    "flow flow";
+  gap: 14px 18px;
   width: 100%;
-  align-items: start;
+  align-items: stretch;
+}
+
+.layout-inspector-inline .layout-inspect-text {
+  grid-area: text;
 }
 
 .layout-inspector-inline .layout-inspect-text .textarea {
+  flex: 1;
   min-height: 84px;
+}
+
+.layout-inspector-inline .layout-inspect-font {
+  grid-area: font;
+}
+
+.layout-inspector-inline .layout-inspect-style {
+  grid-area: style;
 }
 
 .layout-inspector-inline > .btn {
@@ -604,7 +621,7 @@
 
 /* 文字排列跟随选中文字，放在检查器底部整行 */
 .layout-inspector-inline .layout-text-flow {
-  grid-column: 1 / -1;
+  grid-area: flow;
 }
 
 .layout-canvas-wrap {
