@@ -123,11 +123,15 @@ describe('点亮城市绘制行政边界', () => {
     expect(source).not.toMatch(/\[105, 2\]/);
   });
 
-  it('主图用虚线把南海诸岛指引到右下小图，标注与小图标题一致', () => {
-    expect(source).toMatch(/ctx\.setLineDash\(\[4, 4\]\)/);
+  it('主图保留「南海诸岛」标注，但不再画虚线箭头', () => {
+    expect(source).not.toMatch(/ctx\.setLineDash\(\[4, 4\]\)/);
+    expect(source).not.toMatch(/leaderColor/);
+    // 标注文字、小图标题与图例保持原样。
     expect(source).toMatch(/ctx\.strokeText\('南海诸岛'/);
+    expect(source).toMatch(/ctx\.fillText\('南海诸岛'/);
     expect(source).toMatch(/ctx\.fillText\('含海上国境线'/);
-    // 指引从小图外侧起笔，anchor 必须在小图左边，避免虚线压在小图上。
+    expect(source).toMatch(/南海诸岛与海上国境线见右下小图/);
+    // 标注仍只在海南附近、小图左侧出现，避免压在小图上。
     expect(source).toMatch(/anchor\.x < insetX - 56/);
   });
 });

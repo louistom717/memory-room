@@ -480,31 +480,9 @@ export default function FootprintPage() {
       const insetX = w - insetWidth - 22;
       const insetY = h - insetHeight - 52;
 
-      // 主图指引：从海南岛南侧画一条虚线到小图左上角，避免小图看起来只是装饰。
-      // 虚线压在海面上，用「边界线」加深后的颜色保证对比度。
+      // 主图标注：海南南侧的「南海诸岛」小字，指向右下小图；不画虚线箭头。
       const anchor = toScreen(110.4, 18.35);
-      const leaderColor = footprintShade(borderColor, 0, 0.6);
       if (anchor && anchor.x > 12 && anchor.x < insetX - 56 && anchor.y > 12 && anchor.y < h - 8) {
-        const targetX = insetX - 5;
-        const targetY = insetY + 20;
-        ctx.save();
-        ctx.strokeStyle = leaderColor;
-        ctx.globalAlpha = 0.78;
-        ctx.lineWidth = 1.2;
-        ctx.setLineDash([4, 4]);
-        ctx.beginPath();
-        ctx.moveTo(anchor.x, anchor.y);
-        ctx.lineTo(targetX, targetY);
-        ctx.stroke();
-        ctx.setLineDash([]);
-        ctx.beginPath();
-        ctx.moveTo(targetX, targetY);
-        ctx.lineTo(targetX - 7, targetY - 2.5);
-        ctx.lineTo(targetX - 6, targetY + 5);
-        ctx.closePath();
-        ctx.fillStyle = leaderColor;
-        ctx.fill();
-        ctx.restore();
         ctx.font = '11px "Noto Sans SC", sans-serif';
         ctx.textBaseline = 'alphabetic';
         ctx.lineWidth = 3;
