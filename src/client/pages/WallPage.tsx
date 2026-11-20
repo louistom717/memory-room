@@ -28,6 +28,7 @@ import {
   clampWallScale,
   clampWallShape,
   inkForPaper,
+  keepWallSelection,
   nextWallPlacement,
   normalizeCustomPapers,
   normalizeWallPoint,
@@ -229,7 +230,8 @@ export default function WallPage() {
     customPapersRef.current = normalizeCustomPapers(wall.customPapers);
     setCustomWallpapers(wall.customWallpapers ?? []);
     customWallpapersRef.current = wall.customWallpapers ?? [];
-    setSelectedId(null);
+    // 编辑设置会触发自动保存并回灌墙面数据；这里保留选中项，面板不会调完一项就消失
+    setSelectedId((current) => keepWallSelection(current, wall.items));
   }, []);
 
   useEffect(() => {
@@ -947,6 +949,20 @@ export default function WallPage() {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [composerOpen, menuOpen, toolMenuOpen, tool]);
+
+  // 面板内部的操作不收起；点墙面物件由它自己切换选中；其余外侧区域点击才收起
+  useEffect(() => {
+    if (!selectedId) return;
+    const onPointerDown = (event: PointerEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (!target) return;
+      if (target.closest('.wall-inspector')) return;
+      if (target.closest('.wall-note, .wall-polaroid, .wall-sticker, .wall-shape')) return;
+      setSelectedId(null);
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    return () => document.removeEventListener('pointerdown', onPointerDown);
+  }, [selectedId]);
 
   return (
     <div className="wall-page">

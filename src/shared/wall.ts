@@ -27,6 +27,17 @@ export function normalizeWallPoint(value: number, fallback = 0.5): number {
   return Math.round(n * 10000) / 10000;
 }
 
+/**
+ * 保存回灌墙面数据时保留当前选中项。
+ * 只有选中物件已经不在墙上（被删掉或换了墙面）时才收起右侧编辑面板。
+ */
+export function keepWallSelection<T extends { id: string }>(
+  selectedId: string | null,
+  items: readonly T[],
+): string | null {
+  return selectedId && items.some((item) => item.id === selectedId) ? selectedId : null;
+}
+
 export const WALL_MIN_SCALE = 0.4;
 export const WALL_MAX_SCALE = 3;
 export const WALL_MAX_TILT = 15;

@@ -35,6 +35,12 @@ describe('贴纸：抠图预览、手动补救与贴纸库', () => {
     expect(studio).toContain("source: useOriginal ? 'original' : 'cutout'");
   });
 
+  it('保存后回灌墙面数据不会收起编辑面板，只有选中项消失或点外侧才收起', () => {
+    expect(wallPage).toMatch(/setSelectedId\(\(current\) => keepWallSelection\(current, wall\.items\)\)/);
+    expect(wallPage).toMatch(/target\.closest\('\.wall-inspector'\)/);
+    expect(wallPage).toMatch(/document\.addEventListener\('pointerdown', onPointerDown\)/);
+  });
+
   it('命名后保存进贴纸库，库里能改名与删除', () => {
     expect(studio).toMatch(/api\s*\.createSticker\(/);
     expect(studio).toMatch(/value=\{name\}/);

@@ -16,6 +16,7 @@ import {
   clampWallShape,
   clampWallZoom,
   inkForPaper,
+  keepWallSelection,
   nextWallPlacement,
   normalizePaperColor,
   normalizePaperImage,
@@ -261,6 +262,16 @@ describe('贴纸整圈旋转', () => {
   it('非法角度退回 0', () => {
     expect(normalizeStickerRotation(Number.NaN)).toBe(0);
     expect(normalizeStickerRotation(Number.POSITIVE_INFINITY)).toBe(0);
+  });
+});
+
+describe('右侧编辑面板的选中保持', () => {
+  it('保存回灌时保留选中物件，物件没了才收起', () => {
+    const items = [{ id: 'note-1' }, { id: 'sticker-1' }];
+    expect(keepWallSelection('note-1', items)).toBe('note-1');
+    expect(keepWallSelection('sticker-1', items)).toBe('sticker-1');
+    expect(keepWallSelection('removed', items)).toBeNull();
+    expect(keepWallSelection(null, items)).toBeNull();
   });
 });
 
