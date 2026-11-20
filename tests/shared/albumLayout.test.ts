@@ -7,6 +7,7 @@ import {
   fitPhotoBox,
   normalizeAlbumLayout,
   noteTextByPhoto,
+  findFreeBox,
   resizePhotoBoxAnchored,
   scalePhotoBox,
   textFlow,
@@ -296,6 +297,32 @@ describe('影集自由排版', () => {
 
     // 不开越界时仍维持原页面边界约束
     expect(scalePhotoBox(base, 2, 5, 0)).toEqual(scalePhotoBox(base, 2, 5, 0, undefined, 1, false));
+  });
+});
+
+describe('往本页加照片：自动避让', () => {
+  const overlaps = (
+    a: { x: number; y: number; w: number; h: number },
+    b: { x: number; y: number; w: number; h: number },
+  ) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+
+  it('空页面落在左上角', () => {
+    expect(findFreeBox([], 0.56, 0.42)).toEqual({ x: 0, y: 0 });
+  });
+
+  it('已有照片时落到空白处且不与任何照片重叠', () => {
+    const obstacles = [{ x: 0, y: 0, w: 0.56, h: 0.42 }];
+    const slot = findFreeBox(obstacles, 0.56, 0.42);
+    expect(slot).not.toBeNull();
+    expect(obstacles.some((o) => overlaps({ ...slot!, w: 0.56, h: 0.42 }, o))).toBe(false);
+  });
+
+  it('整页被占满时返回 null，交给界面叠放并提示', () => {
+    expect(findFreeBox([{ x: 0, y: 0, w: 1, h: 1 }], 0.56, 0.42)).toBeNull();
+    // 只剩一条窄边放不下时也算满页
+    expect(findFreeBox([{ x: 0, y: 0, w: 0.9, h: 0.9 }], 0.56, 0.42)).toBeNull();
+    // 下方仍有一整行空位时继续自动落位
+    expect(findFreeBox([{ x: 0, y: 0, w: 0.9, h: 0.5 }], 0.56, 0.42)).not.toBeNull();
   });
 });
 

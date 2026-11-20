@@ -404,6 +404,40 @@ export function clampPosition(
   };
 }
 
+/**
+ * 在页面里找一块不与已有元素重叠的空位，供「往本页加照片」自动落位。
+ * 按网格从左上到右下扫描，容忍贴边（接触不算重叠）；找不到返回 null。
+ */
+export function findFreeBox(
+  obstacles: { x: number; y: number; w: number; h: number }[],
+  w: number,
+  h: number,
+  step = 0.04,
+): { x: number; y: number } | null {
+  const width = Math.min(Math.max(w, 0.02), 1);
+  const height = Math.min(Math.max(h, 0.02), 1);
+  const eps = 1e-4;
+  const xs: number[] = [];
+  const ys: number[] = [];
+  for (let x = 0; x <= 1 - width + eps; x += step) xs.push(Math.min(x, 1 - width));
+  for (let y = 0; y <= 1 - height + eps; y += step) ys.push(Math.min(y, 1 - height));
+  if (xs[xs.length - 1] < 1 - width - eps) xs.push(1 - width);
+  if (ys[ys.length - 1] < 1 - height - eps) ys.push(1 - height);
+  for (const y of ys) {
+    for (const x of xs) {
+      const free = obstacles.every(
+        (o) =>
+          x + width <= o.x + eps ||
+          o.x + o.w <= x + eps ||
+          y + height <= o.y + eps ||
+          o.y + o.h <= y + eps,
+      );
+      if (free) return { x, y };
+    }
+  }
+  return null;
+}
+
 function toFinite(value: unknown, fallback: number): number {
   const n = typeof value === 'number' ? value : Number(value);
   return Number.isFinite(n) ? n : fallback;

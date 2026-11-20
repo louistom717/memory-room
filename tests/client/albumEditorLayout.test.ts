@@ -65,6 +65,13 @@ describe('影集编辑器布局：按参考图重排', () => {
   });
 });
 
+describe('影集排版：往本页加照片自动避让', () => {
+  it('先找空位，找不到才叠放并提示', () => {
+    expect(editor).toContain('findFreeBox(photos, size.w, size.h)');
+    expect(editor).toContain('本页已没有空位，新照片已叠放');
+  });
+});
+
 describe('影集排版：文字排列', () => {
   it('排版步骤提供从左到右 / 从右到左 / 横排 / 竖排四个选项', () => {
     expect(editor).toContain('<span>文字排列</span>');
