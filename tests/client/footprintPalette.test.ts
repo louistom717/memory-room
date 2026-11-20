@@ -5,11 +5,15 @@ const source = readFileSync(new URL('../../src/client/pages/FootprintPage.tsx', 
 const css = readFileSync(new URL('../../src/client/styles/footprint.css', import.meta.url), 'utf8');
 
 describe('两套渲染分支', () => {
-  it('中国模式用 v1.99 的 30% 叠色，世界模式点位保持不透明纯色', () => {
-    expect(source).toMatch(/mode === 'china' \? footprintAlpha\(litColor, CHINA_LIT_FILL_ALPHA\) : litColor/);
-    // 世界模式不套用叠色：发光点填充直接是 litColor。
+  it('两种地图共用同一套不透明配色，不再按模式分叉', () => {
+    // 点亮填充与边界描边都直接取用户色，不叠底、不半透明。
     expect(source).toMatch(/ctx\.fillStyle = litColor;/);
-    expect(source).not.toMatch(/ctx\.fillStyle = footprintAlpha\(litColor/);
+    expect(source).toMatch(/ctx\.strokeStyle = borderColor;/);
+    expect(source).not.toMatch(/CHINA_LIT_FILL_ALPHA|litAreaFill|footprintAlpha/);
+    // 模式分支只在几何缓存与按钮上，不再用来切换颜色。
+    expect(source).not.toMatch(
+      /mode === 'china' \? (?:footprintAlpha|litColor|borderColor|litAreaFill)/,
+    );
   });
 
   it('海面与陆地都直接由未点亮色派生，两种模式没有各用一套底色', () => {
@@ -17,6 +21,30 @@ describe('两套渲染分支', () => {
     expect(source).toMatch(/ocean\.addColorStop\(1, unlitColor\)/);
     expect(source).toMatch(/ctx\.fillStyle = footprintShade\(unlitColor, 0, 0\.08\)/);
     expect(source).not.toMatch(/mode === 'world' \? '#/);
+  });
+});
+
+describe('米色基调与三档解耦', () => {
+  it('页面底色与图例默认值与地图默认三档一致，统一是米色系', () => {
+    expect(css).toMatch(/\.footprint\s*\{[^}]*background:\s*#efe9de/);
+    expect(css).toMatch(/\.fp-legend-dot\s*\{[^}]*background:\s*#7d6450/);
+    expect(css).toMatch(/\.fp-legend-swatch\s*\{[^}]*background:\s*#ece5d8/);
+    expect(css).toMatch(/\.fp-legend-line\s*\{[^}]*background:\s*#57483b/);
+  });
+
+  it('底图只由未点亮色派生，点亮只用于填充与标记，边界只用于描边', () => {
+    expect(source).toMatch(/ocean\.addColorStop\(0, footprintShade\(unlitColor, 255, 0\.45\)\)/);
+    expect(source).toMatch(/ctx\.fillStyle = footprintShade\(unlitColor, 0, 0\.08\)/);
+    // 底图阶段（海面、陆地、轮廓）完全不引用点亮色与边界色。
+    const baseBlock = source.slice(
+      source.indexOf('ctx.setTransform(dpr'),
+      source.indexOf('// 底图直接绘制'),
+    );
+    expect(baseBlock.length).toBeGreaterThan(0);
+    expect(baseBlock).not.toMatch(/\blitColor\b|borderColor/);
+    // 点亮色与边界色不会被拿去派生底图，改任一档都不影响底图。
+    expect(source).not.toMatch(/footprintShade\(litColor/);
+    expect(source).not.toMatch(/footprintShade\(borderColor/);
   });
 });
 
@@ -50,7 +78,7 @@ describe('点亮城市更醒目且没有扩散效果', () => {
     expect(source).toMatch(/const litColor = footprintColors\.lit/);
     expect(source).toMatch(/style=\{\{ background: footprintColors\.lit \}\}/);
     expect(source).not.toMatch(/#b8875a/);
-    expect(css).toMatch(/\.fp-legend-dot\s*\{[^}]*background:\s*#52705f/);
+    expect(css).toMatch(/\.fp-legend-dot\s*\{[^}]*background:\s*#7d6450/);
   });
 
   it('图例为已点亮、未点亮、边界线各给出一个样本', () => {

@@ -2,16 +2,14 @@ import { describe, expect, it } from 'vitest';
 import {
   CHINA_MAIN_BOUNDS,
   CHINA_PROVINCE_STROKE,
-  CHINA_LIT_FILL_ALPHA,
-  CITY_BOUNDARY_STROKE,
   DEFAULT_FOOTPRINT_COLORS,
   LEGACY_FOOTPRINT_COLORS,
   LIT_CITY_COLOR,
+  PREVIOUS_FOOTPRINT_COLORS,
   WORLD_ROTATION,
   chinaProvinceStroke,
   createChinaProjection,
   createWorldProjection,
-  footprintAlpha,
   footprintShade,
   migrateFootprintColors,
   normalizeFootprintColors,
@@ -53,7 +51,7 @@ describe('中国地图省界', () => {
 
 describe('已点亮城市的标记色', () => {
   it('与暖纸色底图反差明显，且比原来的浅棕色更醒目', () => {
-    expect(LIT_CITY_COLOR).toBe('#52705f');
+    expect(LIT_CITY_COLOR).toBe('#7d6450');
     const base = footprintShade(DEFAULT_FOOTPRINT_COLORS.unlit, 0, 0.08);
     const distance = colorDistance(LIT_CITY_COLOR, base);
     expect(distance).toBeGreaterThan(180);
@@ -62,16 +60,19 @@ describe('已点亮城市的标记色', () => {
 });
 
 describe('足迹三档配色', () => {
-  it('默认配色取首页背景的低饱和色调：灰绿点亮、亚麻纸底图、深灰绿边界线', () => {
-    expect(DEFAULT_FOOTPRINT_COLORS).toEqual({ lit: '#52705f', unlit: '#e9e2d5', border: '#3f5548' });
-    // 中国模式沿用 v1.99 的 30% 叠色；点亮色本身仍是不透明色值。
+  it('默认配色是一套米色系：暖褐点亮、米色底图、深褐边界线，三档都是不透明实色', () => {
+    expect(DEFAULT_FOOTPRINT_COLORS).toEqual({
+      lit: '#7d6450',
+      unlit: '#ece5d8',
+      border: '#57483b',
+    });
+    expect(DEFAULT_FOOTPRINT_COLORS.lit).toBe(LIT_CITY_COLOR);
+    // 三档全部是 #rrggbb 实色，不靠透明度叠底，改任一档都不会改变另外两档的最终像素。
+    for (const value of Object.values(DEFAULT_FOOTPRINT_COLORS)) {
+      expect(value).toMatch(/^#[0-9a-f]{6}$/);
+    }
     expect(alphaOf(DEFAULT_FOOTPRINT_COLORS.lit)).toBe(1);
-    expect(CHINA_LIT_FILL_ALPHA).toBeGreaterThan(0.18);
-    expect(CHINA_LIT_FILL_ALPHA).toBeLessThan(0.5);
-    expect(footprintAlpha(DEFAULT_FOOTPRINT_COLORS.lit, CHINA_LIT_FILL_ALPHA)).toBe(
-      'rgba(82, 112, 95, 0.3)',
-    );
-    expect(footprintAlpha(DEFAULT_FOOTPRINT_COLORS.border, 0.7)).toBe(CITY_BOUNDARY_STROKE.color);
+    expect(alphaOf(DEFAULT_FOOTPRINT_COLORS.border)).toBe(1);
     expect(resolveFootprintColors(null)).toEqual(DEFAULT_FOOTPRINT_COLORS);
     expect(resolveFootprintColors('nope')).toEqual(DEFAULT_FOOTPRINT_COLORS);
     // 旧数据只有两档颜色时，缺失的边界线回退默认值，不影响启动。
@@ -82,18 +83,22 @@ describe('足迹三档配色', () => {
     });
   });
 
-  it('恰好保存旧默认三档时迁移到新默认，改过任意一档则原样保留', () => {
-    expect(resolveFootprintColors(LEGACY_FOOTPRINT_COLORS)).toEqual(DEFAULT_FOOTPRINT_COLORS);
-    expect(migrateFootprintColors(LEGACY_FOOTPRINT_COLORS)).toEqual(DEFAULT_FOOTPRINT_COLORS);
+  it('两套旧默认三档整体迁移到新默认，改过任意一档则原样保留', () => {
+    for (const legacy of [LEGACY_FOOTPRINT_COLORS, PREVIOUS_FOOTPRINT_COLORS]) {
+      expect(resolveFootprintColors(legacy)).toEqual(DEFAULT_FOOTPRINT_COLORS);
+      expect(migrateFootprintColors(legacy)).toEqual(DEFAULT_FOOTPRINT_COLORS);
+    }
 
     const custom = { lit: '#123456', unlit: '#abcdef', border: '#654321' };
     expect(resolveFootprintColors(custom)).toEqual(custom);
     expect(migrateFootprintColors(custom)).toBe(custom);
 
     // 只改了一档：其余两档虽与旧默认相同，也整体保留，不触发迁移。
-    const partiallyCustom = { ...LEGACY_FOOTPRINT_COLORS, unlit: '#d8d2c4' };
-    expect(resolveFootprintColors(partiallyCustom)).toEqual(partiallyCustom);
-    expect(migrateFootprintColors(partiallyCustom)).toBe(partiallyCustom);
+    for (const legacy of [LEGACY_FOOTPRINT_COLORS, PREVIOUS_FOOTPRINT_COLORS]) {
+      const partiallyCustom = { ...legacy, unlit: '#d8d2c4' };
+      expect(resolveFootprintColors(partiallyCustom)).toEqual(partiallyCustom);
+      expect(migrateFootprintColors(partiallyCustom)).toBe(partiallyCustom);
+    }
 
     expect(migrateFootprintColors(null)).toBeNull();
     expect(migrateFootprintColors(undefined)).toBeUndefined();
@@ -114,13 +119,16 @@ describe('足迹三档配色', () => {
     });
   });
 
-  it('由未点亮色派生海面/陆地，由点亮色与边界色派生半透明填充和描边', () => {
+  it('海面与陆地只从未点亮色派生，点亮与边界不参与底图', () => {
     expect(footprintShade('#808080', 255, 0.5)).toBe('#c0c0c0');
     expect(footprintShade('#808080', 0, 0.5)).toBe('#404040');
-    expect(footprintAlpha('#2f6f63', 0.3)).toBe('rgba(47, 111, 99, 0.3)');
     // 越界比例会被夹到 0～1，避免生成非法颜色。
     expect(footprintShade('#000000', 255, 5)).toBe('#ffffff');
-    expect(footprintAlpha('#000000', -1)).toBe('rgba(0, 0, 0, 0)');
+    expect(footprintShade('#ffffff', 0, -1)).toBe('#ffffff');
+    // 点亮色与底图派生色不同，不会因为底图变化被“叠”成另一种颜色。
+    const land = footprintShade(DEFAULT_FOOTPRINT_COLORS.unlit, 0, 0.08);
+    expect(DEFAULT_FOOTPRINT_COLORS.lit).not.toBe(land);
+    expect(DEFAULT_FOOTPRINT_COLORS.border).not.toBe(land);
   });
 });
 

@@ -312,10 +312,9 @@ describe('边界几何精度', () => {
 });
 
 describe('点亮城市边界描边', () => {
-  it('描边由独立的边界线色控制，半透明、足够细，屏幕线宽保持不变', () => {
-    const strokeAlpha = Number(CITY_BOUNDARY_STROKE.color.match(/,\s*([0-9.]+)\)$/)?.[1]);
-    expect(strokeAlpha).toBeGreaterThan(0.4);
-    expect(strokeAlpha).toBeLessThan(0.9);
+  it('只保留线宽，颜色完全交给「边界线」色，足够细且屏幕线宽保持不变', () => {
+    // 不再内置写死半透明颜色，描边颜色由用户选择的边界线色直接决定。
+    expect(CITY_BOUNDARY_STROKE).not.toHaveProperty('color');
     expect(CITY_BOUNDARY_STROKE.width).toBeGreaterThan(0.5);
     expect(CITY_BOUNDARY_STROKE.width).toBeLessThan(2);
     // 不设置最小/最大像素宽度，放大时相对轮廓自然收细。

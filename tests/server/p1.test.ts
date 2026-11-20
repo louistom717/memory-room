@@ -240,31 +240,29 @@ describe('P1 地基：数据持久化 / 导入 / 首页', () => {
 
   it('恰好保存旧默认三档时迁移到新默认并写回磁盘', async () => {
     const appFile = path.join(dataDir, 'app.json');
-    const app = JSON.parse(await readFile(appFile, 'utf8'));
-    app.ui = {
-      ...app.ui,
-      footprintColors: { lit: '#2f6f63', unlit: '#e7e6e0', border: '#24584e' },
-    };
-    await writeFile(appFile, JSON.stringify(app), 'utf8');
+    // v1.99 与上一版两套旧默认都要迁移到当前米色系默认值。
+    const legacySets = [
+      { lit: '#2f6f63', unlit: '#e7e6e0', border: '#24584e' },
+      { lit: '#52705f', unlit: '#e9e2d5', border: '#3f5548' },
+    ];
+    const expected = { lit: '#7d6450', unlit: '#ece5d8', border: '#57483b' };
 
-    await server.close();
-    server = await startServer(dataDir);
+    for (const legacy of legacySets) {
+      const app = JSON.parse(await readFile(appFile, 'utf8'));
+      app.ui = { ...app.ui, footprintColors: legacy };
+      await writeFile(appFile, JSON.stringify(app), 'utf8');
 
-    const boot = (await server.app.inject({ method: 'GET', url: '/api/bootstrap' })).json();
-    expect(boot.readOnly).toBe(false);
-    expect(boot.app.ui.footprintColors).toEqual({
-      lit: '#52705f',
-      unlit: '#e9e2d5',
-      border: '#3f5548',
-    });
+      await server.close();
+      server = await startServer(dataDir);
 
-    // 迁移结果落盘，不是每次启动临时替换。
-    const onDisk = JSON.parse(await readFile(appFile, 'utf8'));
-    expect(onDisk.ui.footprintColors).toEqual({
-      lit: '#52705f',
-      unlit: '#e9e2d5',
-      border: '#3f5548',
-    });
+      const boot = (await server.app.inject({ method: 'GET', url: '/api/bootstrap' })).json();
+      expect(boot.readOnly).toBe(false);
+      expect(boot.app.ui.footprintColors).toEqual(expected);
+
+      // 迁移结果落盘，不是每次启动临时替换。
+      const onDisk = JSON.parse(await readFile(appFile, 'utf8'));
+      expect(onDisk.ui.footprintColors).toEqual(expected);
+    }
   });
 
   it('JSON 损坏时从 .bak 自动恢复；主备都损坏时进入只读且不清空数据', async () => {

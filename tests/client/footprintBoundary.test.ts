@@ -27,30 +27,35 @@ describe('点亮城市绘制行政边界', () => {
     expect(source).toMatch(/if \(!cityPaths\.has\(code\)\)/);
   });
 
-  it('中国模式回到 v1.99 半透明叠色，世界模式保持不透明纯色', () => {
-    // 模式分支：中国用 30% 叠色，世界用纯色。
-    expect(source).toMatch(
-      /const litAreaFill =\s*mode === 'china' \? footprintAlpha\(litColor, CHINA_LIT_FILL_ALPHA\) : litColor/,
+  it('两模式共用同一套不透明填充与描边，不再有 30% 叠色分支', () => {
+    // 填充只取「已点亮」、描边只取「边界线」，都是不透明实色。
+    expect(source).toMatch(/const litColor = footprintColors\.lit/);
+    expect(source).toMatch(/const unlitColor = footprintColors\.unlit/);
+    expect(source).toMatch(/const borderColor = footprintColors\.border/);
+    expect(source).toMatch(/ctx\.fillStyle = litColor;/);
+    expect(source).toMatch(/ctx\.strokeStyle = borderColor;/);
+    // 旧的按模式叠色、半透明工具与写死颜色全部移除，避免再次耦合。
+    expect(source).not.toMatch(/CHINA_LIT_FILL_ALPHA|litAreaFill|footprintAlpha/);
+    // 模式分支只在几何缓存与按钮上，不再用来切换颜色。
+    expect(source).not.toMatch(
+      /mode === 'china' \? (?:footprintAlpha|litColor|borderColor|litAreaFill)/,
     );
-    const fillAt = source.indexOf('ctx.fillStyle = litAreaFill;');
+
+    const fillAt = source.indexOf('ctx.fillStyle = litColor;');
     const dotsAt = source.indexOf('// 已点亮的城市');
     const labelsAt = source.indexOf('// 城市名');
     expect(fillAt).toBeGreaterThan(-1);
     expect(dotsAt).toBeGreaterThan(fillAt);
     expect(labelsAt).toBeGreaterThan(dotsAt);
-    // 城市区域填充块只在 China 分支内，世界模式不会用到这块叠色。
+    // 城市区域填充块只在 China 分支内（世界模式没有市级几何，只画点位），
+    // 但配色规则不再按模式分支。
     const chinaAt = source.lastIndexOf("if (mode === 'china')", fillAt);
     const blockEnd = source.indexOf('ctx.restore()', fillAt);
     expect(chinaAt).toBeGreaterThan(-1);
-    expect(source.slice(chinaAt, blockEnd)).toContain('ctx.fillStyle = litAreaFill;');
-    // 世界模式的点亮标记仍是 100% 不透明的 litColor。
+    expect(source.slice(chinaAt, blockEnd)).toContain('ctx.fillStyle = litColor;');
+    expect(source.slice(chinaAt, blockEnd)).toContain('ctx.strokeStyle = borderColor;');
+    // 世界模式的点亮标记同样是不透明的 litColor。
     expect(source.indexOf('ctx.fillStyle = litColor;', blockEnd)).toBeGreaterThan(blockEnd);
-    // 不再直接写死某一种模式的填充，避免以后两条分支互相污染。
-    expect(source).not.toMatch(/ctx\.fillStyle = footprintAlpha\(litColor/);
-    // 填充与描边仍各自取色：描边只由「边界线」色控制。
-    expect(source).toMatch(/const litColor = footprintColors\.lit/);
-    expect(source).toMatch(/const borderColor = footprintColors\.border/);
-    expect(source).toMatch(/ctx\.strokeStyle = footprintAlpha\(borderColor, 0\.7\)/);
     expect(source).toMatch(/for \(const location of lit\) \{\s*const path = cityPaths\.get\(location\.cityCode\);/);
     expect(source).toMatch(/ctx\.fill\(path\);\s*ctx\.stroke\(path\);/);
   });
