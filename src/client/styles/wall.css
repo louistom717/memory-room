@@ -908,3 +908,271 @@
     font-size: 28px;
   }
 }
+
+/* ---------- 贴纸库 ---------- */
+.sticker-shelf {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: min(430px, 94vw);
+  background: #f7f0e3;
+  border-left: 1px solid rgba(90, 72, 50, 0.18);
+  box-shadow: -18px 0 40px -30px rgba(50, 36, 20, 0.65);
+  z-index: 85;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 22px 20px;
+  overflow: auto;
+  animation: sticker-shelf-in 220ms var(--ease);
+}
+
+@keyframes sticker-shelf-in {
+  from {
+    transform: translateX(26px);
+    opacity: 0;
+  }
+}
+
+.sticker-shelf-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.sticker-shelf-head h3 {
+  font-family: var(--serif);
+  font-size: 20px;
+  letter-spacing: 0.06em;
+  color: #3a322a;
+}
+
+.sticker-shelf-close,
+.sticker-card-delete {
+  border: none;
+  background: none;
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+  color: rgba(58, 50, 42, 0.5);
+}
+
+.sticker-shelf-close:hover,
+.sticker-card-delete:hover {
+  color: #a4402f;
+}
+
+.sticker-shelf-actions {
+  display: flex;
+  gap: 10px;
+}
+
+.sticker-shelf-file {
+  display: none;
+}
+
+.sticker-shelf-empty {
+  font-size: 13px;
+  line-height: 1.8;
+  color: rgba(58, 50, 42, 0.6);
+}
+
+.sticker-shelf-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.sticker-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  background: #fffdf7;
+  border: 1px solid rgba(90, 72, 50, 0.16);
+}
+
+.sticker-card-image {
+  height: 112px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: repeating-conic-gradient(rgba(90, 72, 50, 0.07) 0% 25%, transparent 0% 50%) 50% / 14px 14px;
+}
+
+.sticker-card-image img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+.sticker-card-name {
+  border: none;
+  background: none;
+  padding: 0;
+  font-size: 12.5px;
+  color: #3a322a;
+  text-align: left;
+  cursor: text;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sticker-card-rename {
+  width: 100%;
+  font-size: 12.5px;
+  padding: 3px 5px;
+  border: 1px solid rgba(90, 72, 50, 0.3);
+  background: #fff;
+}
+
+.sticker-card-delete {
+  position: absolute;
+  top: 3px;
+  right: 5px;
+  width: 22px;
+  height: 22px;
+  font-size: 16px;
+  border-radius: 50%;
+  background: rgba(255, 253, 247, 0.9);
+}
+
+/* ---------- 做贴纸 ---------- */
+.sticker-studio {
+  width: min(760px, calc(100vw - 32px));
+}
+
+.sticker-studio-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+.sticker-studio-close {
+  border: none;
+  background: none;
+  font-size: 24px;
+  cursor: pointer;
+  color: rgba(58, 50, 42, 0.55);
+}
+
+.sticker-studio-loading,
+.sticker-studio-error {
+  padding: 28px 0;
+  text-align: center;
+  font-size: 13px;
+  color: rgba(58, 50, 42, 0.6);
+}
+
+.sticker-studio-error {
+  color: #a4402f;
+}
+
+.sticker-studio-hint {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  background: #fbf3e4;
+  border: 1px solid rgba(154, 116, 63, 0.28);
+  font-size: 12.5px;
+  line-height: 1.7;
+  color: #6b5b45;
+}
+
+.sticker-studio-stage {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  min-height: 260px;
+  max-height: 56vh;
+  padding: 12px;
+  overflow: hidden;
+  border: 1px solid rgba(90, 72, 50, 0.16);
+  background: repeating-conic-gradient(rgba(90, 72, 50, 0.07) 0% 25%, transparent 0% 50%) 50% / 18px 18px;
+}
+
+.sticker-studio-canvas {
+  max-width: 100%;
+  max-height: calc(56vh - 24px);
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.sticker-studio-stage.is-peeking .sticker-studio-canvas {
+  opacity: 0;
+}
+
+.sticker-studio-original {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  max-width: 100%;
+  max-height: calc(56vh - 24px);
+  object-fit: contain;
+  background: #fff;
+  pointer-events: none;
+}
+
+.sticker-studio-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.sticker-studio-tools button {
+  padding: 7px 12px;
+  border: 1px solid rgba(90, 72, 50, 0.32);
+  background: #fffdf7;
+  color: #3a322a;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+.sticker-studio-tools button.is-active {
+  background: #6b5b45;
+  border-color: #6b5b45;
+  color: #fdf8ee;
+}
+
+.sticker-studio-brush {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  color: rgba(58, 50, 42, 0.7);
+}
+
+.sticker-studio-brush input {
+  width: 110px;
+}
+
+.sticker-studio-meta {
+  margin-top: 10px;
+  font-size: 11.5px;
+}
+
+.sticker-studio-save {
+  display: flex;
+  gap: 10px;
+  margin-top: 6px;
+}
+
+.sticker-studio-save input {
+  flex: 1;
+  padding: 9px 11px;
+  border: 1px solid rgba(90, 72, 50, 0.24);
+  background: #fffdf7;
+  font-size: 13px;
+}

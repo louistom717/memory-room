@@ -12,6 +12,7 @@ import type {
   PhotoRelinkResult,
   PostcardData,
   ReminderEntry,
+  Sticker,
   Wall,
   WallItem,
 } from '../shared/types.ts';
@@ -58,6 +59,18 @@ function jsonInit(method: string, body?: unknown): RequestInit {
     headers: { 'Content-Type': 'application/json' },
     body: body === undefined ? undefined : JSON.stringify(body),
   };
+}
+
+export interface CutoutPayload {
+  ok: boolean;
+  reason: string | null;
+  width: number;
+  height: number;
+  coverage: number;
+  durationMs: number;
+  inferenceMs: number;
+  /** data:image/png;base64,... 透明背景结果 */
+  png: string;
 }
 
 export interface Bootstrap {
@@ -224,6 +237,27 @@ export const api = {
     request<Exhibition>(`/api/exhibitions/${hallId}/walls/${wallId}`, { method: 'DELETE' }),
   reorderExhibitionWalls: (hallId: string, wallIds: string[]) =>
     request<Exhibition>(`/api/exhibitions/${hallId}/walls/order`, jsonInit('PUT', { wallIds })),
+
+  /** 贴纸库：本地抠图产物，存在数据目录里 */
+  stickers: () => request<{ items: Sticker[] }>('/api/stickers'),
+  /** 上传一张图，服务端用本地模型抠出主体并返回透明 PNG */
+  cutout: async (file: File | Blob, filename = 'sticker.png'): Promise<CutoutPayload> => {
+    const form = new FormData();
+    form.append('file', file, filename);
+    return request<CutoutPayload>('/api/stickers/cutout', { method: 'POST', body: form });
+  },
+  createSticker: (input: { blob: Blob; name: string; source?: Sticker['source'] }) => {
+    const form = new FormData();
+    form.append('file', input.blob, 'sticker.png');
+    form.append('name', input.name);
+    form.append('source', input.source ?? 'cutout');
+    return request<{ sticker: Sticker }>('/api/stickers', { method: 'POST', body: form });
+  },
+  renameSticker: (id: string, name: string) =>
+    request<{ sticker: Sticker }>(`/api/stickers/${id}`, jsonInit('PATCH', { name })),
+  deleteSticker: (id: string) =>
+    request<{ ok: true; removedFromWalls: number }>(`/api/stickers/${id}`, { method: 'DELETE' }),
+  stickerUrl: (id: string) => `/media/sticker/${id}`,
 
   wall: () => request<WallPayload>('/api/wall'),
   saveWall: (wallId: string, input: {

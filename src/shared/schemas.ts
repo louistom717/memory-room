@@ -287,6 +287,24 @@ export const calendarSchema = z
 
 export const calendarFileSchema = z.object({ version: z.number() }).and(calendarSchema);
 
+/** 贴纸库：贴纸文件本身存在数据目录，这里只记录索引。 */
+export const stickerSchema = z
+  .object({
+    id: z.string(),
+    name: z.string(),
+    path: z.string(),
+    width: z.number().int().positive(),
+    height: z.number().int().positive(),
+    createdAt: iso,
+    source: z.enum(['cutout', 'original']).default('cutout'),
+  })
+  .passthrough();
+
+export const stickerFileSchema = z.object({
+  version: z.number(),
+  stickers: z.array(stickerSchema).default([]),
+});
+
 export const appSchema = z
   .object({
     schemaVersion: z.number(),

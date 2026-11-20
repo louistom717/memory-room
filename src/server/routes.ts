@@ -3,6 +3,7 @@ import { mkdir, rename, rm, stat, unlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { pipeline } from 'node:stream/promises';
+import sharp from 'sharp';
 import type { FastifyInstance, FastifyReply } from 'fastify';
 import type { JobRegistry } from './jobs.ts';
 import type { Store } from './store/store.ts';
@@ -32,6 +33,7 @@ import type {
   Note,
   Photo,
   SourceModule,
+  Sticker,
   Wall,
   WallItem,
 } from '../shared/types.ts';
@@ -82,6 +84,8 @@ const SOURCE_MODULES: SourceModule[] = ['album', 'exhibition', 'wall', 'footprin
 const ALBUM_STYLES: AlbumStyle[] = ['editorial', 'gallery', 'diary', 'cinema'];
 /** 贴纸抠图的单张图片上限：再大的图缩到 1600 长边也不会更清晰，只会白白吃内存。 */
 const CUTOUT_MAX_BYTES = 24 * 1024 * 1024;
+/** 存进贴纸库的 PNG 上限（抠图结果已经缩到 1600 长边） */
+const STICKER_MAX_BYTES = 12 * 1024 * 1024;
 
 function bad(message: string, code = 'BAD_REQUEST'): never {
   throw new StoreError(code, message, 400);
@@ -909,6 +913,102 @@ export async function registerRoutes(app: FastifyInstance, ctx: RouteContext): P
       inferenceMs: result.inferenceMs,
       png: `data:image/png;base64,${result.png.toString('base64')}`,
     };
+  });
+
+  // ---------------- 贴纸库 ----------------
+  const stickerAbs = (rel: string) => path.join(store.root, ...rel.split('/'));
+
+  app.get('/api/stickers', async () => ({
+    items: [...store.state.stickers].sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
+  }));
+
+  app.post('/api/stickers', async (req) => {
+    if (store.readOnly) throw new StoreError('DATA_READONLY', store.readOnlyMessage ?? '只读模式', 503);
+    let buffer: Buffer | null = null;
+    let name = '';
+    let source: Sticker['source'] = 'cutout';
+    for await (const part of req.parts()) {
+      if (part.type === 'file') {
+        if (!part.mimetype.startsWith('image/')) {
+          part.file.resume();
+          bad('贴纸只能是图片');
+        }
+        buffer = await part.toBuffer();
+      } else if (part.fieldname === 'name') {
+        name = String(part.value).slice(0, 40).trim();
+      } else if (part.fieldname === 'source') {
+        source = part.value === 'original' ? 'original' : 'cutout';
+      }
+    }
+    if (!buffer || buffer.byteLength === 0) bad('没有收到贴纸图片');
+    if (buffer.byteLength > STICKER_MAX_BYTES) {
+      throw new StoreError('FILE_TOO_LARGE', `贴纸图片超过 ${STICKER_MAX_BYTES / 1024 / 1024} MB 上限`, 413);
+    }
+    // 统一转成 PNG，保证透明通道被保留
+    const png = await sharp(buffer, { failOn: 'none' })
+      .png()
+      .toBuffer()
+      .catch(() => null);
+    const meta = png ? await sharp(png).metadata().catch(() => null) : null;
+    if (!png || !meta?.width || !meta?.height) bad('无法读取贴纸图片');
+
+    const id = randomUUID();
+    const rel = `stickers/${id.slice(0, 2)}/${id.slice(2, 4)}/${id}.png`;
+    const abs = stickerAbs(rel);
+    await mkdir(path.dirname(abs), { recursive: true });
+    await writeFile(abs, png);
+
+    const sticker: Sticker = {
+      id,
+      name: name || `贴纸 ${store.state.stickers.length + 1}`,
+      path: rel,
+      width: meta.width,
+      height: meta.height,
+      createdAt: nowIso(),
+      source,
+    };
+    try {
+      await store.update(['stickers'], (draft) => {
+        draft.stickers.push(sticker);
+      });
+    } catch (err) {
+      await rm(abs, { force: true }).catch(() => undefined);
+      throw err;
+    }
+    return { sticker };
+  });
+
+  app.patch('/api/stickers/:id', async (req) => {
+    const { id } = req.params as { id: string };
+    const body = (req.body ?? {}) as { name?: unknown };
+    const name = typeof body.name === 'string' ? body.name.trim().slice(0, 40) : '';
+    if (!name) bad('贴纸名字需为 1～40 个字符');
+    if (!store.state.stickers.some((entry) => entry.id === id)) {
+      throw new StoreError('STICKER_NOT_FOUND', '贴纸不存在', 404);
+    }
+    await store.update(['stickers'], (draft) => {
+      const target = draft.stickers.find((entry) => entry.id === id);
+      if (target) target.name = name;
+    });
+    return { sticker: store.state.stickers.find((entry) => entry.id === id) };
+  });
+
+  app.delete('/api/stickers/:id', async (req) => {
+    const { id } = req.params as { id: string };
+    const sticker = store.state.stickers.find((entry) => entry.id === id);
+    if (!sticker) throw new StoreError('STICKER_NOT_FOUND', '贴纸不存在', 404);
+    await store.update(['stickers'], (draft) => {
+      draft.stickers = draft.stickers.filter((entry) => entry.id !== id);
+    });
+    await rm(stickerAbs(sticker.path), { force: true }).catch(() => undefined);
+    return { ok: true };
+  });
+
+  app.get('/media/sticker/:id', async (req, reply) => {
+    const { id } = req.params as { id: string };
+    const sticker = store.state.stickers.find((entry) => entry.id === id);
+    if (!sticker) throw new StoreError('STICKER_NOT_FOUND', '贴纸不存在', 404);
+    return sendImage(reply, stickerAbs(sticker.path), 'image/png');
   });
 
   // ---------------- 随心贴 ----------------

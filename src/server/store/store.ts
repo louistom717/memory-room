@@ -10,6 +10,7 @@ import {
   noteFileSchema,
   photoFileSchema,
   SCHEMA_VERSION,
+  stickerFileSchema,
   wallFileSchema,
 } from '../../shared/schemas.ts';
 import type { AppConfig, DataState, FootprintColors } from '../../shared/types.ts';
@@ -66,6 +67,7 @@ export function defaultState(): DataState {
       },
     ],
     wall: { walls: [createWall('main')], currentWallId: 'main' },
+    stickers: [],
     calendar: { hidden: [] },
   };
 }
@@ -86,6 +88,8 @@ function serialize(key: StoreKey, state: DataState): unknown {
       return { version: SCHEMA_VERSION, exhibitions: state.exhibitions };
     case 'wall':
       return { version: SCHEMA_VERSION, walls: state.wall.walls, currentWallId: state.wall.currentWallId };
+    case 'stickers':
+      return { version: SCHEMA_VERSION, stickers: state.stickers };
     case 'calendar':
       return { version: SCHEMA_VERSION, hidden: state.calendar.hidden };
   }
@@ -107,6 +111,8 @@ function fileFor(key: StoreKey, paths: DataPaths): string {
       return paths.exhibitions;
     case 'wall':
       return paths.wall;
+    case 'stickers':
+      return paths.stickers;
     case 'calendar':
       return paths.calendar;
   }
@@ -240,6 +246,14 @@ export class Store {
       }
     } else if (wall.error) await this.failSafe(wall.error);
 
+    const stickers = await readJsonFile(this.paths.stickers, stickerFileSchema);
+    this.collectRecovery(stickers);
+    if (stickers.data) {
+      this.state.stickers = stickers.data.stickers as unknown as DataState['stickers'];
+    } else if (stickers.error) {
+      await this.failSafe(stickers.error);
+    }
+
     const calendar = await readJsonFile(this.paths.calendar, calendarFileSchema);
     this.collectRecovery(calendar);
     if (calendar.data) {
@@ -261,6 +275,7 @@ export class Store {
     if (!albums.data && !albums.error) await this.writeKey('albums');
     if (!exhibitions.data && !exhibitions.error) await this.writeKey('exhibitions');
     if (!wall.data && !wall.error) await this.writeKey('wall');
+    if (!stickers.data && !stickers.error) await this.writeKey('stickers');
     if (!calendar.data && !calendar.error) await this.writeKey('calendar');
 
     if (!this.readOnly) await writeJsonAtomic(this.paths.app, this.state.app);

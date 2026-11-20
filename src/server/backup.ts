@@ -16,7 +16,7 @@ import { createReadStream } from 'node:fs';
 import yauzl from 'yauzl';
 import type { Store } from './store/store.ts';
 import { StoreError } from './store/store.ts';
-import { appSchema, albumFileSchema, calendarFileSchema, exhibitionFileSchema, locationFileSchema, noteFileSchema, photoFileSchema, wallFileSchema } from '../shared/schemas.ts';
+import { appSchema, albumFileSchema, calendarFileSchema, exhibitionFileSchema, locationFileSchema, noteFileSchema, photoFileSchema, stickerFileSchema, wallFileSchema } from '../shared/schemas.ts';
 import { readJsonFile } from './store/atomic.ts';
 
 const BACKUP_DIR = path.join(os.tmpdir(), 'memory-room-backups');
@@ -72,6 +72,7 @@ export async function exportBackup(store: Store): Promise<BackupResult> {
     archive.directory(store.paths.library, 'library');
     archive.directory(store.paths.originals, 'originals');
     archive.directory(store.paths.thumbs, 'thumbs');
+    archive.directory(store.paths.stickerFiles, 'stickers');
     void archive.finalize();
   });
 
@@ -146,6 +147,9 @@ export async function restoreBackup(store: Store, zipPath: string): Promise<Rest
     const app = await readJsonFile(path.join(extracted, 'app.json'), appSchema);
     if (!app.data) throw new Error(app.error ?? '备份包缺少 app.json');
 
+    // 贴纸库是较新的数据文件，旧备份包里没有，缺失时按空库处理
+    const stickerFile = path.join(extracted, 'library', 'stickers.json');
+    const hasStickerFile = await stat(stickerFile).then(() => true, () => false);
     const checks = await Promise.all([
       readJsonFile(path.join(extracted, 'library', 'photos.json'), photoFileSchema),
       readJsonFile(path.join(extracted, 'library', 'notes.json'), noteFileSchema),
@@ -154,6 +158,7 @@ export async function restoreBackup(store: Store, zipPath: string): Promise<Rest
       readJsonFile(path.join(extracted, 'library', 'exhibitions.json'), exhibitionFileSchema),
       readJsonFile(path.join(extracted, 'library', 'wall.json'), wallFileSchema),
       readJsonFile(path.join(extracted, 'library', 'calendar.json'), calendarFileSchema),
+      ...(hasStickerFile ? [readJsonFile(stickerFile, stickerFileSchema)] : []),
     ]);
     const bad = checks.filter((c) => !c.data);
     if (bad.length > 0) {

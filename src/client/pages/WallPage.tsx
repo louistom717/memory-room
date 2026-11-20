@@ -7,6 +7,7 @@ import type { WallPayload } from '../api.ts';
 import { useApp } from '../state.ts';
 import ColorPicker from '../components/ColorPicker.tsx';
 import FontPicker from '../components/FontPicker.tsx';
+import { StickerShelf } from '../components/StickerShelf.tsx';
 import { fontStack } from '../../shared/fonts.ts';
 import {
   PAPER_COLORS,
@@ -68,6 +69,7 @@ export default function WallPage() {
   const [customWallpapers, setCustomWallpapers] = useState<string[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [shelfOpen, setShelfOpen] = useState(false);
   const [composerOpen, setComposerOpen] = useState(false);
   const [draftText, setDraftText] = useState('');
   const [draftColor, setDraftColor] = useState(PAPER_COLORS[0].value);
@@ -751,6 +753,9 @@ export default function WallPage() {
             <button className="wall-add-btn" onClick={() => setMenuOpen((open) => !open)}>
               ＋ 贴一张
             </button>
+            <button className="wall-add-btn" onClick={() => setShelfOpen(true)}>
+              贴纸库
+            </button>
             {menuOpen ? (
               <div className="wall-menu">
                 <button
@@ -1226,6 +1231,8 @@ export default function WallPage() {
           </div>
         </div>
       ) : null}
+
+      <StickerShelf open={shelfOpen} onClose={() => setShelfOpen(false)} />
     </div>
   );
 }

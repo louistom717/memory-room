@@ -270,6 +270,19 @@ export interface WallPolaroidItem {
 
 export type WallItem = WallNoteItem | WallPolaroidItem;
 
+/** 随心贴的贴纸：抠好的透明 PNG，文件存在数据目录里，随数据一起备份。 */
+export interface Sticker {
+  id: string;
+  name: string;
+  /** 数据目录内的相对路径，例如 stickers/ab/cd/<id>.png */
+  path: string;
+  width: number;
+  height: number;
+  createdAt: string;
+  /** cutout = 抠图结果；original = 抠图失败时直接用原图做贴纸 */
+  source: 'cutout' | 'original';
+}
+
 export interface Wall {
   wallId: string;
   /** 墙面名称，只在墙面选择栏展示 */
@@ -332,6 +345,7 @@ export interface DataState {
   albums: Album[];
   exhibitions: Exhibition[];
   wall: WallState;
+  stickers: Sticker[];
   calendar: CalendarState;
 }
 
