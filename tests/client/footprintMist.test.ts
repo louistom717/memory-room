@@ -14,7 +14,7 @@ describe('中国地图省界画在雾层之上', () => {
   });
 
   it('中国模式的雾比世界模式更透，薄雾下仍能看见陆地轮廓', () => {
-    const chinaFog = source.match(/mode === 'world' \? 'rgba\(233, 231, 224, [\d.]+\)' : 'rgba\(230, 228, 221, ([\d.]+)\)'/);
+    const chinaFog = source.match(/footprintAlpha\(unlitColor, mode === 'world' \? 0\.93 : ([\d.]+)\)/);
     expect(chinaFog).not.toBeNull();
     const alpha = Number(chinaFog?.[1]);
     expect(alpha).toBeGreaterThan(0.65);
@@ -32,7 +32,8 @@ describe('足迹地图位置', () => {
 
 describe('点亮城市更醒目且没有扩散效果', () => {
   it('点亮标记使用统一的高对比色，图例颜色同步', () => {
-    expect(source).toMatch(/LIT_CITY_COLOR/);
+    expect(source).toMatch(/const litColor = footprintColors\.lit/);
+    expect(source).toMatch(/style=\{\{ background: footprintColors\.lit \}\}/);
     expect(source).not.toMatch(/#b8875a/);
     expect(css).toMatch(/\.fp-legend-dot\s*\{[^}]*background:\s*#2f6f63/);
   });
@@ -42,6 +43,35 @@ describe('点亮城市更醒目且没有扩散效果', () => {
     expect(source).not.toMatch(/波纹/);
     expect(source).not.toMatch(/easeOut/);
     expect(source).not.toMatch(/const pulse =/);
+  });
+});
+
+describe('足迹配色可更改并持久化', () => {
+  it('「更改颜色」框内含已点亮、未点亮、边界线三个独立按钮与恢复默认', () => {
+    expect(source).toMatch(/更改颜色/);
+    expect(source).toMatch(/\{ key: 'lit', label: '已点亮'/);
+    expect(source).toMatch(/\{ key: 'unlit', label: '未点亮'/);
+    expect(source).toMatch(/\{ key: 'border', label: '边界线'/);
+    expect(source).toMatch(/恢复默认颜色/);
+    expect(source).toMatch(/<ColorPicker/);
+    expect(css).toMatch(/\.fp-palette-box\s*\{/);
+    expect(css).toMatch(/\.fp-swatch\.on\s*\{/);
+    expect(css).toMatch(/\.fp-swatch i\.line\s*\{/);
+  });
+
+  it('三个按钮只改自己那一档颜色，点恢复默认时一次性回到三档默认值', () => {
+    // 展开现有配色，只替换被点中的 colorTarget 字段，其余两档原样保留。
+    expect(source).toMatch(/\{ \.\.\.footprintColors, \[colorTarget\]: hex \}/);
+    expect(source).toMatch(/commitFootprintColors\(DEFAULT_FOOTPRINT_COLORS\)/);
+    expect(source).toMatch(/setColorTarget\(null\);\s*commitFootprintColors\(DEFAULT_FOOTPRINT_COLORS\)/);
+  });
+
+  it('配色写回 app.json，重启或离开页面再回来都回显保存值', () => {
+    expect(source).toMatch(/api\s*\.saveFootprintColors\(next\)/);
+    expect(source).toMatch(/setFootprintColors\(resolveFootprintColors\(bootstrap\?\.app\.ui\.footprintColors\)\)/);
+    expect(source).toMatch(/resolveFootprintColors\(bootstrap\?\.app\.ui\.footprintColors\)/);
+    expect(source).toMatch(/setQueryData<Bootstrap>\(\['bootstrap'\]/);
+    expect(source).toMatch(/if \(colorSaveTimer\.current !== null\) window\.clearTimeout/);
   });
 });
 

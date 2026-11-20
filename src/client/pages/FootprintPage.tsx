@@ -4,19 +4,29 @@ import { geoMercator, geoPath, type GeoContext, type GeoPermissibleObjects, type
 import { feature } from 'topojson-client';
 import type { Feature, FeatureCollection, Geometry } from 'geojson';
 import type { GeometryCollection, Topology } from 'topojson-specification';
-import { api, ApiError, thumbUrl } from '../api.ts';
+import { api, ApiError, thumbUrl, type Bootstrap } from '../api.ts';
 import { useApp } from '../state.ts';
 import { excerpt, formatDateCN } from '../lib/format.ts';
 import { localDateKeyFromIso, todayKey } from '../../shared/dates.ts';
 import { cityByCode, isCityRecord, searchCities, type CityRecord } from '../../shared/cities.ts';
-import { chinaProvinceStroke, CITY_BOUNDARY_FILL, CITY_BOUNDARY_STROKE, createChinaProjection, createWorldProjection, LIT_CITY_COLOR } from '../../shared/footprintMap.ts';
+import {
+  CITY_BOUNDARY_STROKE,
+  DEFAULT_FOOTPRINT_COLORS,
+  chinaProvinceStroke,
+  createChinaProjection,
+  createWorldProjection,
+  footprintAlpha,
+  footprintShade,
+  resolveFootprintColors,
+} from '../../shared/footprintMap.ts';
+import ColorPicker from '../components/ColorPicker.tsx';
 import {
   REGION_PROVINCE_BY_CODE,
   buildCityBoundaryIndex,
   provinceFeatureByName,
   type CityBoundaryFeature,
 } from '../../shared/cityBoundary.ts';
-import type { Location } from '../../shared/types.ts';
+import type { FootprintColors, Location } from '../../shared/types.ts';
 import '../styles/footprint.css';
 
 interface GeoAssets {
@@ -67,8 +77,14 @@ function countryMatches(city: CityRecord, mode: 'world' | 'china'): boolean {
   return mode === 'world' || city.country === '中国';
 }
 
+const FOOTPRINT_COLOR_FIELDS: { key: keyof FootprintColors; label: string; aria: string }[] = [
+  { key: 'lit', label: '已点亮', aria: '已点亮区域颜色' },
+  { key: 'unlit', label: '未点亮', aria: '未点亮区域颜色' },
+  { key: 'border', label: '边界线', aria: '行政区划边界线颜色' },
+];
+
 export default function FootprintPage() {
-  const { openViewer, openNote, openDrawer, toast } = useApp();
+  const { bootstrap, openViewer, openNote, openDrawer, toast } = useApp();
   const queryClient = useQueryClient();
 
   const [mode, setMode] = useState<'world' | 'china'>('world');
@@ -82,6 +98,44 @@ export default function FootprintPage() {
   const [noteDraft, setNoteDraft] = useState('');
   const [busy, setBusy] = useState(false);
   const [panelOpen, setPanelOpen] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [colorTarget, setColorTarget] = useState<keyof FootprintColors | null>(null);
+  const [footprintColors, setFootprintColors] = useState<FootprintColors>(() =>
+    resolveFootprintColors(bootstrap?.app.ui.footprintColors),
+  );
+  const colorSaveTimer = useRef<number | null>(null);
+
+  // 启动数据到达后回显已保存的配色。
+  useEffect(() => {
+    setFootprintColors(resolveFootprintColors(bootstrap?.app.ui.footprintColors));
+  }, [bootstrap?.app.ui.footprintColors]);
+
+  useEffect(
+    () => () => {
+      if (colorSaveTimer.current !== null) window.clearTimeout(colorSaveTimer.current);
+    },
+    [],
+  );
+
+  const commitFootprintColors = (next: FootprintColors) => {
+    setFootprintColors(next);
+    // 选色盘拖动时会连续触发，稍作防抖再落盘，避免每一步都写 app.json。
+    if (colorSaveTimer.current !== null) window.clearTimeout(colorSaveTimer.current);
+    colorSaveTimer.current = window.setTimeout(() => {
+      colorSaveTimer.current = null;
+      void api
+        .saveFootprintColors(next)
+        .then(({ app }) => {
+          // 同步缓存里的启动数据，离开足迹页再回来时仍是刚保存的颜色。
+          queryClient.setQueryData<Bootstrap>(['bootstrap'], (previous) =>
+            previous ? { ...previous, app } : previous,
+          );
+        })
+        .catch((err) => {
+          toast((err as ApiError).message, 'error');
+        });
+    }, 250);
+  };
 
   const locationsQuery = useQuery({ queryKey: ['locations'], queryFn: api.locations });
   const locations = useMemo(() => locationsQuery.data?.locations ?? [], [locationsQuery.data]);
@@ -244,21 +298,24 @@ export default function FootprintPage() {
     }
     const { projection, basePath, clipPath, chinaPath, cityPaths } = geoCacheRef.current;
     const view = viewRef.current;
+    const litColor = footprintColors.lit;
+    const unlitColor = footprintColors.unlit;
+    const borderColor = footprintColors.border;
     const lit = locationsRef.current.filter(
       (l) => l.lit && Number.isFinite(l.lng) && Number.isFinite(l.lat),
     );
 
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const ocean = ctx.createLinearGradient(0, 0, 0, h);
-    ocean.addColorStop(0, '#f4f3ee');
-    ocean.addColorStop(1, '#e7e6e0');
+    ocean.addColorStop(0, footprintShade(unlitColor, 255, 0.45));
+    ocean.addColorStop(1, unlitColor);
     ctx.fillStyle = ocean;
     ctx.fillRect(0, 0, w, h);
 
     ctx.save();
     ctx.translate(view.x, view.y);
     ctx.scale(view.scale, view.scale);
-    ctx.fillStyle = '#dcd9d0';
+    ctx.fillStyle = footprintShade(unlitColor, 0, 0.08);
     ctx.fill(basePath);
     ctx.strokeStyle = 'rgba(84, 82, 74, 0.4)';
     ctx.lineWidth = 0.55 / view.scale;
@@ -275,7 +332,7 @@ export default function FootprintPage() {
       fctx.scale(view.scale, view.scale);
       fctx.clip(clipPath);
       fctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      fctx.fillStyle = mode === 'world' ? 'rgba(233, 231, 224, 0.93)' : 'rgba(230, 228, 221, 0.84)';
+      fctx.fillStyle = footprintAlpha(unlitColor, mode === 'world' ? 0.93 : 0.84);
       fctx.fillRect(0, 0, w, h);
       fctx.globalCompositeOperation = 'destination-out';
       for (const location of lit) {
@@ -316,8 +373,8 @@ export default function FootprintPage() {
         ctx.save();
         ctx.translate(view.x, view.y);
         ctx.scale(view.scale, view.scale);
-        ctx.fillStyle = CITY_BOUNDARY_FILL;
-        ctx.strokeStyle = CITY_BOUNDARY_STROKE.color;
+        ctx.fillStyle = footprintAlpha(litColor, 0.3);
+        ctx.strokeStyle = footprintAlpha(borderColor, 0.7);
         // 画布已按视图缩放：除以 scale 后，线宽在屏幕上保持恒定细线，
         // 城市被放大时相对轮廓自然变细，且不会随缩放变粗或糊边。
         ctx.lineWidth = CITY_BOUNDARY_STROKE.width / view.scale;
@@ -376,7 +433,7 @@ export default function FootprintPage() {
       ctx.fill();
       ctx.beginPath();
       ctx.arc(point.x, point.y, radius, 0, Math.PI * 2);
-      ctx.fillStyle = LIT_CITY_COLOR;
+      ctx.fillStyle = litColor;
       ctx.fill();
       ctx.strokeStyle = 'rgba(255, 255, 255, 0.92)';
       ctx.lineWidth = 1;
@@ -451,7 +508,7 @@ export default function FootprintPage() {
       const drawInset = (object: Feature<Geometry> | FeatureCollection<Geometry>) => {
         ctx.beginPath();
         geoPath(insetProjection, ctx)(object);
-        ctx.fillStyle = '#dcd9d0';
+        ctx.fillStyle = footprintShade(unlitColor, 0, 0.08);
         ctx.fill();
         ctx.strokeStyle = 'rgba(84, 82, 74, 0.42)';
         ctx.lineWidth = 0.7;
@@ -483,7 +540,7 @@ export default function FootprintPage() {
       ctx.font = '10.5px "Noto Sans SC", sans-serif';
       ctx.fillText(subtitle, x + 11, y + 29);
     }
-  }, [mode]);
+  }, [mode, footprintColors.lit, footprintColors.unlit, footprintColors.border]);
 
   // 拖动、缩放、悬停都合并到一帧里绘制，指针事件再密也只重绘一次
   const scheduleDraw = useCallback(() => {
@@ -848,11 +905,65 @@ export default function FootprintPage() {
         </div>
 
         <div className="fp-legend">
-          <span className="fp-legend-dot" />
+          <span className="fp-legend-dot" style={{ background: footprintColors.lit }} />
           已点亮
           <span className="fp-legend-ring" />
           可点亮
           {mode === 'china' && <em>南海诸岛见右下小图</em>}
+        </div>
+
+        <div className="fp-palette">
+          <button
+            type="button"
+            className="fp-palette-toggle"
+            aria-expanded={paletteOpen}
+            aria-controls="fp-palette-box"
+            onClick={() => {
+              if (paletteOpen) setColorTarget(null);
+              setPaletteOpen(!paletteOpen);
+            }}
+          >
+            更改颜色
+          </button>
+          {paletteOpen && (
+            <div className="fp-palette-box" id="fp-palette-box" role="group" aria-label="足迹配色">
+              <div className="fp-palette-row">
+                {FOOTPRINT_COLOR_FIELDS.map((field) => (
+                  <button
+                    key={field.key}
+                    type="button"
+                    className={`fp-swatch ${colorTarget === field.key ? 'on' : ''}`}
+                    aria-label={field.aria}
+                    aria-pressed={colorTarget === field.key}
+                    onClick={() => setColorTarget(colorTarget === field.key ? null : field.key)}
+                  >
+                    <i
+                      className={field.key === 'border' ? 'line' : ''}
+                      style={{ background: footprintColors[field.key] }}
+                    />
+                    {field.label}
+                  </button>
+                ))}
+              </div>
+              {colorTarget && (
+                <ColorPicker
+                  label={FOOTPRINT_COLOR_FIELDS.find((field) => field.key === colorTarget)?.aria ?? '选择颜色'}
+                  value={footprintColors[colorTarget]}
+                  onChange={(hex) => commitFootprintColors({ ...footprintColors, [colorTarget]: hex })}
+                />
+              )}
+              <button
+                type="button"
+                className="fp-palette-reset"
+                onClick={() => {
+                  setColorTarget(null);
+                  commitFootprintColors(DEFAULT_FOOTPRINT_COLORS);
+                }}
+              >
+                恢复默认颜色
+              </button>
+            </div>
+          )}
         </div>
 
         <p className="fp-disclaimer">示意用途，非测绘地图</p>

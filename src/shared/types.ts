@@ -283,7 +283,19 @@ export interface AppConfig {
     lastPostcardShownOn: string | null;
     /** 作品展下线迁移的时间；存在即表示该数据目录已完成一次清空，不再重复迁移 */
     exhibitionsRetiredAt?: string | null;
+    /** 足迹地图配色：已点亮区域、未点亮区域与行政区划边界线 */
+    footprintColors?: FootprintColors | null;
   };
+}
+
+/** 足迹地图的三档颜色，均为 #rrggbb；三者互不影响 */
+export interface FootprintColors {
+  /** 已点亮城市：区域填充与标记点 */
+  lit: string;
+  /** 未点亮区域：底图陆地、海面与雾层 */
+  unlit: string;
+  /** 行政区划边界线：点亮城市的边界描边 */
+  border: string;
 }
 
 export interface DataState {

@@ -162,7 +162,7 @@ describe('P1 地基：数据持久化 / 导入 / 首页', () => {
     });
     expect(patched.statusCode).toBe(200);
 
-    // 模拟上一版数据：app.json 里还留着已移除的 ui.footprintColors 字段
+    // 模拟上一版数据：app.json 里只有两档 ui.footprintColors（缺少边界线）
     const appFile = path.join(dataDir, 'app.json');
     const app = JSON.parse(await readFile(appFile, 'utf8'));
     app.ui = { ...app.ui, footprintColors: { unlit: '#101010', lit: '#eeeeee' } };
@@ -184,6 +184,58 @@ describe('P1 地基：数据持久化 / 导入 / 首页', () => {
     expect(footprint.notes.some((n: { id: string }) => n.id === note.id)).toBe(true);
     const photos = (await server.app.inject({ method: 'GET', url: '/api/photos' })).json();
     expect(photos.items.some((p: { id: string }) => p.id === photo.id)).toBe(true);
+  });
+
+  it('足迹三档配色保存到 app.json，重启后仍在；缺色或非法颜色被拒绝', async () => {
+    const missing = await server.app.inject({
+      method: 'PATCH',
+      url: '/api/app',
+      payload: { footprintColors: { lit: '#ffffff', unlit: '#000000' } },
+    });
+    expect(missing.statusCode).toBe(400);
+
+    const invalid = await server.app.inject({
+      method: 'PATCH',
+      url: '/api/app',
+      payload: { footprintColors: { lit: 'red', unlit: '#000000', border: '#123456' } },
+    });
+    expect(invalid.statusCode).toBe(400);
+
+    const saved = await server.app.inject({
+      method: 'PATCH',
+      url: '/api/app',
+      payload: { footprintColors: { lit: '#ABCDEF', unlit: '#1A2B3C', border: '#FEDCBA' } },
+    });
+    expect(saved.statusCode).toBe(200);
+    expect(saved.json().app.ui.footprintColors).toEqual({
+      lit: '#abcdef',
+      unlit: '#1a2b3c',
+      border: '#fedcba',
+    });
+
+    // 只换一档颜色：另外两档保持原值，互不耦合。
+    const changed = await server.app.inject({
+      method: 'PATCH',
+      url: '/api/app',
+      payload: { footprintColors: { lit: '#112233', unlit: '#1a2b3c', border: '#fedcba' } },
+    });
+    expect(changed.statusCode).toBe(200);
+    expect(changed.json().app.ui.footprintColors).toEqual({
+      lit: '#112233',
+      unlit: '#1a2b3c',
+      border: '#fedcba',
+    });
+
+    await server.close();
+    server = await startServer(dataDir);
+
+    const boot = (await server.app.inject({ method: 'GET', url: '/api/bootstrap' })).json();
+    expect(boot.readOnly).toBe(false);
+    expect(boot.app.ui.footprintColors).toEqual({
+      lit: '#112233',
+      unlit: '#1a2b3c',
+      border: '#fedcba',
+    });
   });
 
   it('JSON 损坏时从 .bak 自动恢复；主备都损坏时进入只读且不清空数据', async () => {

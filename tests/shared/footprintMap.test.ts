@@ -2,11 +2,18 @@ import { describe, expect, it } from 'vitest';
 import {
   CHINA_MAIN_BOUNDS,
   CHINA_PROVINCE_STROKE,
+  CITY_BOUNDARY_FILL,
+  CITY_BOUNDARY_STROKE,
+  DEFAULT_FOOTPRINT_COLORS,
   LIT_CITY_COLOR,
   WORLD_ROTATION,
   chinaProvinceStroke,
   createChinaProjection,
   createWorldProjection,
+  footprintAlpha,
+  footprintShade,
+  normalizeFootprintColors,
+  resolveFootprintColors,
 } from '../../src/shared/footprintMap.ts';
 
 function alphaOf(color: string): number {
@@ -49,6 +56,47 @@ describe('已点亮城市的标记色', () => {
     const distance = colorDistance(LIT_CITY_COLOR, base);
     expect(distance).toBeGreaterThan(200);
     expect(distance).toBeGreaterThan(colorDistance('#b8875a', base));
+  });
+});
+
+describe('足迹三档配色', () => {
+  it('默认配色就是现在的观感：深青绿点亮、米灰底图、深一档的边界线', () => {
+    expect(DEFAULT_FOOTPRINT_COLORS).toEqual({ lit: '#2f6f63', unlit: '#e7e6e0', border: '#24584e' });
+    // 旧的填色/描边常量正好等于默认配色的派生结果，默认外观不变。
+    expect(footprintAlpha(DEFAULT_FOOTPRINT_COLORS.lit, 0.3)).toBe(CITY_BOUNDARY_FILL);
+    expect(footprintAlpha(DEFAULT_FOOTPRINT_COLORS.border, 0.7)).toBe(CITY_BOUNDARY_STROKE.color);
+    expect(resolveFootprintColors(null)).toEqual(DEFAULT_FOOTPRINT_COLORS);
+    expect(resolveFootprintColors('nope')).toEqual(DEFAULT_FOOTPRINT_COLORS);
+    // 旧数据只有两档颜色时，缺失的边界线回退默认值，不影响启动。
+    expect(resolveFootprintColors({ unlit: '#101010', lit: '#eeeeee' })).toEqual({
+      lit: '#eeeeee',
+      unlit: '#101010',
+      border: DEFAULT_FOOTPRINT_COLORS.border,
+    });
+  });
+
+  it('三档颜色各自校验、互不派生；任一非法或缺失都不保存', () => {
+    expect(
+      normalizeFootprintColors({ lit: '#ABCDEF', unlit: '#123456', border: '#FEDCBA' }),
+    ).toEqual({ lit: '#abcdef', unlit: '#123456', border: '#fedcba' });
+    expect(normalizeFootprintColors({ lit: '#123456', unlit: '#abcdef' })).toBeNull();
+    expect(normalizeFootprintColors({ lit: '#123456', unlit: '#abcdef', border: 'red' })).toBeNull();
+    expect(normalizeFootprintColors({ lit: 'red', unlit: '#abcdef', border: '#123456' })).toBeNull();
+    // 3 位缩写按既有规则展开。
+    expect(normalizeFootprintColors({ lit: '#fff', unlit: '#123', border: '#0f0' })).toEqual({
+      lit: '#ffffff',
+      unlit: '#112233',
+      border: '#00ff00',
+    });
+  });
+
+  it('由未点亮色派生海面/陆地，由点亮色与边界色派生半透明填充和描边', () => {
+    expect(footprintShade('#808080', 255, 0.5)).toBe('#c0c0c0');
+    expect(footprintShade('#808080', 0, 0.5)).toBe('#404040');
+    expect(footprintAlpha('#2f6f63', 0.3)).toBe('rgba(47, 111, 99, 0.3)');
+    // 越界比例会被夹到 0～1，避免生成非法颜色。
+    expect(footprintShade('#000000', 255, 5)).toBe('#ffffff');
+    expect(footprintAlpha('#000000', -1)).toBe('rgba(0, 0, 0, 0)');
   });
 });
 
