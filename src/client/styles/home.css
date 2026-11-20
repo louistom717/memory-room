@@ -308,16 +308,17 @@
 }
 
 .entry-calendar {
-  grid-column: span 4;
+  /* 与「影集 + 随心贴」同宽：日历 7 栏 + 足迹 5 栏正好铺满一行 */
+  grid-column: span 7;
   background: #fbf9f4;
 }
 
 .entry-cal {
   position: absolute;
-  right: 20px;
-  top: 54px;
-  width: 132px;
-  padding: 12px;
+  right: 24px;
+  top: 52px;
+  width: 164px;
+  padding: 14px;
   background: #fff;
   border: 1px solid var(--line);
   box-shadow: 0 16px 30px -22px rgba(36, 33, 29, 0.5);
@@ -350,16 +351,16 @@
 }
 
 .entry-footprint {
-  grid-column: span 3;
+  grid-column: span 5;
   background: linear-gradient(170deg, rgba(255, 255, 255, 0.65), rgba(230, 224, 213, 0.5));
 }
 
 .entry-dots {
   position: absolute;
-  right: 18px;
-  top: 58px;
-  width: 120px;
-  height: 100px;
+  right: 24px;
+  top: 56px;
+  width: 150px;
+  height: 118px;
 }
 
 .map-dot {
@@ -372,16 +373,16 @@
 }
 
 .map-dot.d1 {
-  left: 18px;
-  top: 24px;
+  left: 22px;
+  top: 28px;
 }
 .map-dot.d2 {
-  left: 62px;
-  top: 46px;
+  left: 78px;
+  top: 56px;
 }
 .map-dot.d3 {
-  left: 94px;
-  top: 18px;
+  left: 120px;
+  top: 20px;
 }
 
 .map-line {
@@ -392,16 +393,16 @@
 }
 
 .map-line.l1 {
-  left: 22px;
-  top: 27px;
-  width: 44px;
+  left: 26px;
+  top: 31px;
+  width: 58px;
   transform: rotate(24deg);
 }
 
 .map-line.l2 {
-  left: 66px;
-  top: 48px;
-  width: 32px;
+  left: 82px;
+  top: 58px;
+  width: 42px;
   transform: rotate(-38deg);
 }
 
