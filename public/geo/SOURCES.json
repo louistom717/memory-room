@@ -29,12 +29,12 @@
     },
     {
       "file": "public/geo/china-south-sea.json",
-      "title": "South China Sea islands inset (decoration only, not used for province or city boundaries)",
-      "source": "DataV GeoAtlas 100000_JD feature",
-      "url": "https://geo.datav.aliyun.com/areas_v3/bound/100000_full.json",
+      "title": "South China Sea islands and maritime national boundary line (China map inset)",
+      "source": "DataV GeoAtlas：岛礁取三沙市 460300 的下辖块，海上国境线取 100000_JD（十段线）",
+      "url": "https://geo.datav.aliyun.com/areas_v3/bound/460000_full.json",
       "license": "DataV.GeoAtlas 数据仅供学习和交流使用，版权归高德开放平台；不是国家测绘主管部门发布的政府版标准边界",
       "licenseUrl": "https://help.aliyun.com/zh/datav/datav-7-0/user-guide/datav-geoatlas-widgets/",
-      "modifications": "由 scripts/build-china-cities.mjs 从 scripts/data/china-provinces-datav.json 抽取 100000_JD 要素，仅用于右下角南海诸岛小图的岛礁示意，不参与省界、市界与点亮填色。"
+      "modifications": "由 scripts/build-china-cities.mjs 生成：岛礁来自 scripts/data/datav-cache/460000_full.json 中三沙市（460300）的岛礁块，海上国境线来自 scripts/data/china-provinces-datav.json 的 100000_JD 要素，两者同源。原始坐标为 GCJ-02，已逐点换算为 WGS84 并保留 6 位小数，不做抽稀、拟合或推断。主图只取 73°E–135°E、18°N–54°N，南海诸岛与海上国境线全部由右下角小图承载，并在主图用虚线指引。DataV 只提供岛礁轮廓与线段，不提供单岛名称；没有独立多边形可取的极小块不补画。不参与省界、市界与点亮填色，也不并入 china-prefectures.json / china-provinces.json。"
     }
   ]
 }

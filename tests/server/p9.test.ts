@@ -344,9 +344,14 @@ describe('P9 离线资源', () => {
     ).toBe(true);
 
     const southSea = JSON.parse(await readFile(path.join(base, 'public/geo/china-south-sea.json'), 'utf8'));
-    expect(southSea.type).toBe('Feature');
-    expect(southSea.properties.adcode).toBe('100000_JD');
-    expect(southSea.geometry.coordinates.length).toBeGreaterThan(0);
+    expect(southSea.type).toBe('FeatureCollection');
+    const kinds = southSea.features.map((feature: { properties: { kind: string } }) => feature.properties.kind);
+    expect(kinds).toEqual(expect.arrayContaining(['islands', 'maritime-boundary']));
+    const maritime = southSea.features.find(
+      (feature: { properties: { kind: string } }) => feature.properties.kind === 'maritime-boundary',
+    );
+    expect(maritime.properties.adcode).toBe('100000_JD');
+    expect(maritime.geometry.coordinates.length).toBeGreaterThanOrEqual(9);
 
     const cities = JSON.parse(await readFile(path.join(base, 'public/cities/cities.json'), 'utf8'));
     expect(Array.isArray(cities)).toBe(true);

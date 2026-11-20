@@ -10,6 +10,7 @@ import { excerpt, formatDateCN } from '../lib/format.ts';
 import { localDateKeyFromIso, todayKey } from '../../shared/dates.ts';
 import { cityByCode, isCityRecord, searchCities, type CityRecord } from '../../shared/cities.ts';
 import {
+  chinaSouthSeaFrame,
   DEFAULT_FOOTPRINT_COLORS,
   chinaCityStroke,
   chinaProvinceStroke,
@@ -36,8 +37,8 @@ interface GeoAssets {
   china: FeatureCollection<Geometry>;
   /** 省内全部市块/区县块：市界直接来自这批轮廓，省界也由它们合并 */
   prefectures: FeatureCollection<Geometry>;
-  /** 南海诸岛小图：只做角落示意，不参与省界/市界绘制 */
-  southSea: Feature<Geometry> | null;
+  /** 南海诸岛小图：岛礁与海上国境线，只在小图中呈现，不参与省界/市界绘制 */
+  southSea: FeatureCollection<Geometry> | null;
 }
 
 interface HitTarget {
@@ -199,7 +200,7 @@ export default function FootprintPage() {
         const rawCities = (await cityRes.json()) as unknown;
         const list = Array.isArray(rawCities) ? rawCities.filter(isCityRecord) : [];
         const southSea = southSeaRes?.ok
-          ? rewindForD3((await southSeaRes.json()) as Feature<Geometry>)
+          ? rewindForD3((await southSeaRes.json()) as FeatureCollection<Geometry>)
           : null;
         if (!alive) return;
         setAssets({
@@ -472,55 +473,113 @@ export default function FootprintPage() {
     }
 
     if (mode === 'china') {
-      const insetWidth = Math.min(156, Math.max(104, w * 0.16));
-      const insetHeight = insetWidth * 0.8;
+      // 主图只取到 18°N，南海诸岛与海上国境线全部由右下角小图承载。
+      // 小图放大到能分辨岛礁与十段线，并用虚线从主图南缘引出，明确指向小图。
+      const insetWidth = Math.min(180, Math.max(118, w * 0.17));
+      const insetHeight = Math.min(h * 0.44, insetWidth * 1.32);
       const insetX = w - insetWidth - 22;
       const insetY = h - insetHeight - 52;
-      ctx.fillStyle = 'rgba(248, 246, 240, 0.94)';
-      ctx.strokeStyle = 'rgba(84, 82, 74, 0.34)';
+
+      // 主图指引：从海南岛南侧画一条虚线到小图左上角，避免小图看起来只是装饰。
+      // 虚线压在海面上，用「边界线」加深后的颜色保证对比度。
+      const anchor = toScreen(110.4, 18.35);
+      const leaderColor = footprintShade(borderColor, 0, 0.6);
+      if (anchor && anchor.x > 12 && anchor.x < insetX - 56 && anchor.y > 12 && anchor.y < h - 8) {
+        const targetX = insetX - 5;
+        const targetY = insetY + 20;
+        ctx.save();
+        ctx.strokeStyle = leaderColor;
+        ctx.globalAlpha = 0.78;
+        ctx.lineWidth = 1.2;
+        ctx.setLineDash([4, 4]);
+        ctx.beginPath();
+        ctx.moveTo(anchor.x, anchor.y);
+        ctx.lineTo(targetX, targetY);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.beginPath();
+        ctx.moveTo(targetX, targetY);
+        ctx.lineTo(targetX - 7, targetY - 2.5);
+        ctx.lineTo(targetX - 6, targetY + 5);
+        ctx.closePath();
+        ctx.fillStyle = leaderColor;
+        ctx.fill();
+        ctx.restore();
+        ctx.font = '11px "Noto Sans SC", sans-serif';
+        ctx.textBaseline = 'alphabetic';
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = 'rgba(248, 246, 240, 0.9)';
+        ctx.strokeText('南海诸岛', anchor.x + 8, anchor.y - 6);
+        ctx.fillStyle = '#2c3a40';
+        ctx.fillText('南海诸岛', anchor.x + 8, anchor.y - 6);
+      }
+
+      // 小图底框与标题
+      ctx.fillStyle = 'rgba(248, 246, 240, 0.96)';
+      ctx.strokeStyle = 'rgba(84, 82, 74, 0.4)';
       ctx.lineWidth = 1;
       ctx.beginPath();
       ctx.rect(insetX, insetY, insetWidth, insetHeight);
       ctx.fill();
       ctx.stroke();
+
+      const insetInner = 9;
+      const insetHeader = 27;
       const insetProjection = geoMercator().fitExtent(
         [
-          [insetX + 7, insetY + 16],
-          [insetX + insetWidth - 7, insetY + insetHeight - 6],
+          [insetX + insetInner, insetY + insetHeader],
+          [insetX + insetWidth - insetInner, insetY + insetHeight - insetInner],
         ],
-        {
-          type: 'Polygon',
-          coordinates: [
-            [
-              [105, 2],
-              [125, 2],
-              [125, 24],
-              [105, 24],
-              [105, 2],
-            ],
-          ],
-        } as unknown as Feature<Geometry>,
+        chinaSouthSeaFrame(),
       );
       ctx.save();
       ctx.beginPath();
       ctx.rect(insetX, insetY, insetWidth, insetHeight);
       ctx.clip();
-      // 主图与南海诸岛共用同一投影：先画省界，再叠上 ADM2 覆盖不到的岛礁示意
-      const drawInset = (object: Feature<Geometry> | FeatureCollection<Geometry>) => {
-        ctx.beginPath();
-        geoPath(insetProjection, ctx)(object);
-        ctx.fillStyle = footprintShade(unlitColor, 0, 0.08);
-        ctx.fill();
-        ctx.strokeStyle = borderColor;
-        ctx.lineWidth = 0.7;
-        ctx.stroke();
-      };
-      drawInset(currentAssets.china);
-      if (currentAssets.southSea) drawInset(currentAssets.southSea);
+      // 先用同一份省界数据铺出海南与大陆南岸，作为南海诸岛的参照。
+      ctx.beginPath();
+      geoPath(insetProjection, ctx)(currentAssets.china);
+      ctx.fillStyle = footprintShade(unlitColor, 0, 0.08);
+      ctx.fill();
+      ctx.strokeStyle = borderColor;
+      ctx.lineWidth = 0.55;
+      ctx.stroke();
+      if (currentAssets.southSea) {
+        // 岛礁：真实轮廓填充，岛块很小，用固定细描边保证可辨。
+        for (const feature of currentAssets.southSea.features) {
+          const kind = (feature.properties as { kind?: string } | null)?.kind;
+          if (kind === 'maritime-boundary') continue;
+          ctx.beginPath();
+          geoPath(insetProjection, ctx)(feature);
+          ctx.fillStyle = footprintShade(unlitColor, 0, 0.3);
+          ctx.fill();
+          ctx.strokeStyle = borderColor;
+          ctx.lineWidth = 0.7;
+          ctx.stroke();
+        }
+        // 海上国境线（十段线）：单独描绘，用「边界线」加深后的颜色，
+        // 既保持同一配色来源，又能在白色小图底上清晰可辨。
+        const seaLineColor = footprintShade(borderColor, 0, 0.45);
+        for (const feature of currentAssets.southSea.features) {
+          const kind = (feature.properties as { kind?: string } | null)?.kind;
+          if (kind !== 'maritime-boundary') continue;
+          ctx.beginPath();
+          geoPath(insetProjection, ctx)(feature);
+          ctx.fillStyle = seaLineColor;
+          ctx.fill();
+          ctx.strokeStyle = seaLineColor;
+          ctx.lineWidth = 1.2;
+          ctx.stroke();
+        }
+      }
       ctx.restore();
-      ctx.font = '10px "Noto Sans SC", sans-serif';
-      ctx.fillStyle = 'rgba(74, 72, 64, 0.75)';
-      ctx.fillText('南海诸岛', insetX + 7, insetY + 11);
+      ctx.textBaseline = 'alphabetic';
+      ctx.font = '600 11px "Noto Sans SC", sans-serif';
+      ctx.fillStyle = 'rgba(51, 62, 66, 0.92)';
+      ctx.fillText('南海诸岛', insetX + 9, insetY + 14);
+      ctx.font = '9px "Noto Sans SC", sans-serif';
+      ctx.fillStyle = 'rgba(74, 82, 84, 0.75)';
+      ctx.fillText('含海上国境线', insetX + 9, insetY + 24);
     }
 
     // 悬停提示
@@ -916,7 +975,7 @@ export default function FootprintPage() {
             <span className="fp-legend-ring" />
             可点亮
           </span>
-          {mode === 'china' && <em>南海诸岛见右下小图</em>}
+          {mode === 'china' && <em>南海诸岛与海上国境线见右下小图</em>}
         </div>
 
         <div className="fp-palette">

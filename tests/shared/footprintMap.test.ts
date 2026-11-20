@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { geoArea, geoPath, type GeoContext } from 'd3-geo';
+import { geoArea, geoBounds, geoPath, type GeoContext } from 'd3-geo';
 import type { Feature, FeatureCollection, Geometry } from 'geojson';
 import { describe, expect, it } from 'vitest';
 import {
@@ -7,6 +7,7 @@ import {
   CHINA_CITY_STROKE,
   CHINA_MAIN_BOUNDS,
   CHINA_PROVINCE_STROKE,
+  CHINA_SOUTH_SEA_BOUNDS,
   DEFAULT_FOOTPRINT_COLORS,
   LEGACY_FOOTPRINT_COLORS,
   LIT_CITY_COLOR,
@@ -14,6 +15,7 @@ import {
   WORLD_ROTATION,
   chinaCityStroke,
   chinaProvinceStroke,
+  chinaSouthSeaFrame,
   createChinaProjection,
   createWorldProjection,
   footprintShade,
@@ -291,5 +293,99 @@ describe('中国边界环向（d3 球面约定）', () => {
     const twice = rewindForD3(once);
     expect(twice.features[0].geometry).toEqual(once.features[0].geometry);
     expect(once.features[0].geometry).not.toBe(raw.features[0].geometry);
+  });
+});
+
+describe('南海诸岛与海上国境线', () => {
+  const southSea = JSON.parse(
+    readFileSync(new URL('../../public/geo/china-south-sea.json', import.meta.url), 'utf8'),
+  ) as FeatureCollection<Geometry>;
+  const sources = JSON.parse(
+    readFileSync(new URL('../../public/geo/SOURCES.json', import.meta.url), 'utf8'),
+  ) as { files: { file: string; title: string; source: string; modifications?: string }[] };
+
+  const pointsOf = (geometry: Geometry): number[][] => {
+    if (geometry.type === 'GeometryCollection') {
+      return geometry.geometries.flatMap((child) => pointsOf(child));
+    }
+    const points: number[][] = [];
+    const walk = (value: unknown) => {
+      if (Array.isArray(value) && typeof value[0] === 'number') points.push(value as number[]);
+      else if (Array.isArray(value)) value.forEach(walk);
+    };
+    walk(geometry.coordinates);
+    return points;
+  };
+  const polygonsOf = (geometry: Geometry): number =>
+    geometry.type === 'MultiPolygon' ? geometry.coordinates.length : 1;
+  const boundsOf = (geometry: Geometry) => {
+    const box = { west: Infinity, east: -Infinity, south: Infinity, north: -Infinity };
+    for (const [lng, lat] of pointsOf(geometry)) {
+      box.west = Math.min(box.west, lng);
+      box.east = Math.max(box.east, lng);
+      box.south = Math.min(box.south, lat);
+      box.north = Math.max(box.north, lat);
+    }
+    return box;
+  };
+  const islands = southSea.features.find((feature) => feature.properties?.kind === 'islands');
+  const maritime = southSea.features.find(
+    (feature) => feature.properties?.kind === 'maritime-boundary',
+  );
+
+  it('岛礁与海上国境线同源登记，分别标注 kind 与官方 adcode', () => {
+    expect(southSea.type).toBe('FeatureCollection');
+    expect(southSea.features).toHaveLength(2);
+    expect(islands?.properties?.adcode).toBe('460300');
+    expect(islands?.properties?.source).toBe('DataV GeoAtlas');
+    expect(maritime?.properties?.adcode).toBe('100000_JD');
+    expect(maritime?.properties?.source).toBe('DataV GeoAtlas');
+    for (const feature of southSea.features) {
+      expect(pointsOf(feature.geometry).length).toBeGreaterThan(0);
+    }
+  });
+
+  it('岛礁是真实岛块轮廓，海上国境线至少九段，且都在小图取景范围内', () => {
+    expect(islands).toBeDefined();
+    expect(maritime).toBeDefined();
+    expect(polygonsOf(islands!.geometry)).toBeGreaterThanOrEqual(100);
+    expect(polygonsOf(maritime!.geometry)).toBeGreaterThanOrEqual(9);
+
+    const box = boundsOf({
+      type: 'GeometryCollection',
+      geometries: [islands!.geometry, maritime!.geometry],
+    } as Geometry);
+    expect(box.west).toBeGreaterThanOrEqual(CHINA_SOUTH_SEA_BOUNDS.west);
+    expect(box.east).toBeLessThanOrEqual(CHINA_SOUTH_SEA_BOUNDS.east);
+    expect(box.south).toBeGreaterThanOrEqual(CHINA_SOUTH_SEA_BOUNDS.south);
+    expect(box.north).toBeLessThanOrEqual(CHINA_SOUTH_SEA_BOUNDS.north);
+    // 最南端与最东端的线段都在范围之内，小图不会被裁掉。
+    expect(box.south).toBeLessThan(4);
+    expect(box.north).toBeGreaterThan(24);
+    expect(box.east).toBeGreaterThan(122);
+  });
+
+  it('小图取景框按 d3 顺时针书写，不会被理解成“全球减去该区域”', () => {
+    const frame = chinaSouthSeaFrame();
+    const area = geoArea(frame);
+    // 面积接近南海范围本身（约 0.115 球面度），而不是全球减去它（约 12.45）。
+    expect(area).toBeGreaterThan(0.1);
+    expect(area).toBeLessThan(0.2);
+    const box = geoBounds(frame);
+    expect(box[0][0]).toBeCloseTo(CHINA_SOUTH_SEA_BOUNDS.west, 1);
+    expect(box[0][1]).toBeLessThan(CHINA_SOUTH_SEA_BOUNDS.south + 0.1);
+    expect(box[1][0]).toBeCloseTo(CHINA_SOUTH_SEA_BOUNDS.east, 1);
+  });
+
+  it('SOURCES.json 登记来源、坐标换算与取不到的部分，不参与省市边界', () => {
+    const entry = sources.files.find((item) => item.file === 'public/geo/china-south-sea.json');
+    expect(entry).toBeDefined();
+    expect(entry!.title).toContain('maritime');
+    expect(entry!.source).toContain('460300');
+    expect(entry!.source).toContain('100000_JD');
+    expect(entry!.modifications).toContain('GCJ-02');
+    expect(entry!.modifications).toContain('WGS84');
+    expect(entry!.modifications).toContain('不参与省界');
+    expect(entry!.modifications).toContain('不补画');
   });
 });

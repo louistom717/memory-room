@@ -44,9 +44,11 @@ describe('蓝色基调与三档解耦', () => {
     expect(baseBlock.length).toBeGreaterThan(0);
     expect(baseBlock).not.toMatch(/\blitColor\b/);
     expect(baseBlock).toMatch(/ctx\.strokeStyle = borderColor;/);
-    // 点亮色与边界色不会被拿去派生海陆，改任一档都不影响底图。
+    // 点亮色与边界色不会被拿去派生海陆；边界色只允许为自己的线条加深（南海海上国境线）。
     expect(source).not.toMatch(/footprintShade\(litColor/);
-    expect(source).not.toMatch(/footprintShade\(borderColor/);
+    expect(source).not.toMatch(/ocean\.addColorStop\([^;]*footprintShade\(borderColor/);
+    expect(source).not.toMatch(/ctx\.fillStyle = footprintShade\(borderColor/);
+    expect(source).toMatch(/ctx\.fillStyle = footprintShade\(unlitColor, 0, 0\.08\)/);
   });
 });
 

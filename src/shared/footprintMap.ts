@@ -1,5 +1,5 @@
 import { geoMercator, geoNaturalEarth1, type GeoProjection } from 'd3-geo';
-import type { Feature, FeatureCollection, Geometry } from 'geojson';
+import type { Feature, FeatureCollection, Geometry, Polygon } from 'geojson';
 import { hexToRgb, normalizeHexColor, rgbToHex } from './color.ts';
 import type { FootprintColors } from './types.ts';
 
@@ -19,6 +19,43 @@ export const CHINA_MAIN_BOUNDS = {
   south: 18,
   north: 54,
 } as const;
+
+/**
+ * 南海诸岛小图的取景范围：主图只到 18°N，南海岛礁与海上国境线全部由右下角小图承载。
+ * 范围略大于数据实际边界（约 108.2–122.8°E、3.4–24.6°N），四周留白，
+ * 保证最南与最东端的线段不被裁掉，小图内每一段都能看清。
+ */
+export const CHINA_SOUTH_SEA_BOUNDS = {
+  west: 106.8,
+  east: 123.8,
+  south: 2.5,
+  north: 25.4,
+} as const;
+
+/**
+ * 南海诸岛小图的取景框。
+ * d3 的球面多边形要求外环顺时针，取景框也必须照此书写；
+ * 若写成逆时针，d3 会把它理解成“全球减去该区域”，fitExtent 会把整个世界塞进小图。
+ */
+export function chinaSouthSeaFrame(): Feature<Polygon> {
+  const { west, east, south, north } = CHINA_SOUTH_SEA_BOUNDS;
+  return {
+    type: 'Feature',
+    properties: {},
+    geometry: {
+      type: 'Polygon',
+      coordinates: [
+        [
+          [west, south],
+          [west, north],
+          [east, north],
+          [east, south],
+          [west, south],
+        ],
+      ],
+    },
+  };
+}
 
 /**
  * 已点亮城市的填充与标记色：深海蓝，压在青蓝底图上一眼可辨。

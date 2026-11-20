@@ -39,7 +39,9 @@ describe('点亮城市绘制行政边界', () => {
     expect(source).toMatch(
       /const prefectures = rewindForD3\(\(await prefectureRes\.json\(\)\) as FeatureCollection<Geometry>\)/,
     );
-    expect(source).toMatch(/rewindForD3\(\(await southSeaRes\.json\(\)\) as Feature<Geometry>\)/);
+    expect(source).toMatch(
+      /rewindForD3\(\(await southSeaRes\.json\(\)\) as FeatureCollection<Geometry>\)/,
+    );
     expect(source).toMatch(/buildCityBoundaryIndex\(rewindForD3\(/);
   });
 
@@ -107,8 +109,25 @@ describe('点亮城市绘制行政边界', () => {
     expect(source).toMatch(/\}, \[draw, locations, cities, assets, boundaries\]\)/);
   });
 
-  it('南海诸岛小图使用独立文件，不把岛礁混进省界数据', () => {
+  it('南海诸岛与海上国境线由独立文件承载，小图分别描绘岛礁与国境线', () => {
     expect(source).toMatch(/fetch\('\/geo\/china-south-sea\.json'\)/);
-    expect(source).toMatch(/if \(currentAssets\.southSea\) drawInset\(currentAssets\.southSea\)/);
+    expect(source).toMatch(
+      /rewindForD3\(\(await southSeaRes\.json\(\)\) as FeatureCollection<Geometry>\)/,
+    );
+    // 岛礁与海上国境线靠 kind 区分：岛礁填充 + 细描边，国境线单独描粗。
+    expect(source).toMatch(/kind === 'maritime-boundary'\) continue/);
+    expect(source).toMatch(/kind !== 'maritime-boundary'\) continue/);
+    expect(source).toMatch(/ctx\.lineWidth = 1\.2;/);
+    // 小图取景范围来自共享取景框，覆盖完整南海而不是固定 105–125°E / 2–24°N。
+    expect(source).toMatch(/chinaSouthSeaFrame\(\)/);
+    expect(source).not.toMatch(/\[105, 2\]/);
+  });
+
+  it('主图用虚线把南海诸岛指引到右下小图，标注与小图标题一致', () => {
+    expect(source).toMatch(/ctx\.setLineDash\(\[4, 4\]\)/);
+    expect(source).toMatch(/ctx\.strokeText\('南海诸岛'/);
+    expect(source).toMatch(/ctx\.fillText\('含海上国境线'/);
+    // 指引从小图外侧起笔，anchor 必须在小图左边，避免虚线压在小图上。
+    expect(source).toMatch(/anchor\.x < insetX - 56/);
   });
 });

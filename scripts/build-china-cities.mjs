@@ -4,7 +4,7 @@
  *   public/geo/china-prefectures.json  省内全部下辖单元（市块 / 区县块）
  *   public/geo/china-provinces.json    省界 = 同一省内全部下辖单元的并集
  *   public/geo/china-cities.json       应用内县级城市（adcode 不在地级分区里）的高亮边界
- *   public/geo/china-south-sea.json    南海诸岛小图（仅装饰，不参与省界/市界）
+ *   public/geo/china-south-sea.json    南海诸岛岛礁与海上国境线（右下小图，不参与省界/市界）
  *
  * 只有一个数据源：阿里云 DataV GeoAtlas 的官方 6 位 adcode 边界（数据来自高德开放平台）。
  * 逐省读取 `{adcode}_full.json` 的下辖单元，绝不另取一套省级轮廓：
@@ -14,9 +14,12 @@
  * 合并过程不做 Douglas–Peucker、不取最近邻、不拟合，避免再次出现省界与市界错开。
  * 逐省登记见 scripts/data/province-boundaries.json，原始数据缓存见 scripts/data/datav-cache/。
  *
+ * 南海诸岛小图由两个同源要素组成：三沙市（460300）的岛礁块 + 100000_JD 海上国境线（十段线）。
+ * 二者只在小图中呈现，不并入省界、市界或点亮填色。
+ *
  * 已知限制（继续如实保留）：
  *   - 台湾：DataV 只有省级 710000.json，查不到下辖市界，按省级绘制并注明；
- *   - 三沙（460300）：辖区覆盖南海诸岛、超出主图取景，不画边界，只保留标记点；
+ *   - 三沙（460300）：辖区覆盖南海诸岛、超出主图取景，不并入省市边界，只在右下角小图中呈现；
  *   - 景区与镇类目的地：没有对应行政 adcode，查不到边界，只保留标记点。
  *
  * 用法：
@@ -137,12 +140,6 @@ function polygonsOf(geometry) {
 
 function eachRing(geometry, cb) {
   for (const polygon of polygonsOf(geometry)) for (const ring of polygon) cb(ring);
-}
-
-/** 小图沿用旧文件的 6 位小数精度，不做坐标换算。 */
-function roundCoordinates6(value) {
-  if (typeof value[0] === 'number') return [round6(value[0]), round6(value[1])];
-  return value.map(roundCoordinates6);
 }
 
 function geometryArea(geometry) {
@@ -448,14 +445,52 @@ async function main() {
   await writeFile(CITIES_OUT, JSON.stringify(citiesOutput), 'utf8');
 
   const southSeaSource = await readJson(SOUTH_SEA_SOURCE);
-  const southSea = southSeaSource.features.find((feature) => feature.properties?.adcode === '100000_JD');
-  if (!southSea) throw new Error('缺少南海诸岛 100000_JD 要素');
+  const maritime = southSeaSource.features.find(
+    (feature) => String(feature.properties?.adcode) === '100000_JD',
+  );
+  if (!maritime?.geometry) throw new Error('缺少海上国境线 100000_JD 要素');
+  const hainanSource = await loadLocalOrFetch('460000_full');
+  const sansha = hainanSource.features?.find(
+    (feature) => String(feature.properties?.adcode) === '460300',
+  );
+  if (!sansha?.geometry) throw new Error('缺少南海诸岛岛礁 460300 要素');
+  const maritimeGeometry = cleanGeometry(maritime.geometry);
+  const islandGeometry = cleanGeometry(sansha.geometry);
+  if (!maritimeGeometry) throw new Error('海上国境线几何为空');
+  if (!islandGeometry) throw new Error('南海诸岛岛礁几何为空');
   await writeFile(
     SOUTH_SEA_OUT,
     JSON.stringify({
-      type: 'Feature',
-      properties: { name: '南海诸岛', adcode: '100000_JD', source: 'DataV GeoAtlas' },
-      geometry: { ...southSea.geometry, coordinates: roundCoordinates6(southSea.geometry.coordinates) },
+      type: 'FeatureCollection',
+      properties: {
+        title: '南海诸岛与海上国境线（中国地图右下小图）',
+        source: 'DataV GeoAtlas 460300 / 100000_JD',
+      },
+      features: [
+        {
+          type: 'Feature',
+          properties: {
+            name: '南海诸岛',
+            adcode: '460300',
+            kind: 'islands',
+            level: 'city',
+            source: 'DataV GeoAtlas',
+            license: LICENSE,
+          },
+          geometry: islandGeometry,
+        },
+        {
+          type: 'Feature',
+          properties: {
+            name: '海上国境线',
+            adcode: '100000_JD',
+            kind: 'maritime-boundary',
+            source: 'DataV GeoAtlas',
+            license: LICENSE,
+          },
+          geometry: maritimeGeometry,
+        },
+      ],
     }),
     'utf8',
   );
@@ -502,14 +537,19 @@ async function main() {
       },
       {
         file: 'public/geo/china-south-sea.json',
-        title: 'South China Sea islands inset (decoration only, not used for province or city boundaries)',
-        source: 'DataV GeoAtlas 100000_JD feature',
-        url: `${DATAV_BASE}/100000_full.json`,
+        title: 'South China Sea islands and maritime national boundary line (China map inset)',
+        source:
+          'DataV GeoAtlas：岛礁取三沙市 460300 的下辖块，海上国境线取 100000_JD（十段线）',
+        url: `${DATAV_BASE}/460000_full.json`,
         license: LICENSE,
         licenseUrl: LICENSE_URL,
         modifications:
-          '由 scripts/build-china-cities.mjs 从 scripts/data/china-provinces-datav.json 抽取 100000_JD 要素，'
-          + '仅用于右下角南海诸岛小图的岛礁示意，不参与省界、市界与点亮填色。',
+          '由 scripts/build-china-cities.mjs 生成：岛礁来自 scripts/data/datav-cache/460000_full.json 中三沙市（460300）的岛礁块，'
+          + '海上国境线来自 scripts/data/china-provinces-datav.json 的 100000_JD 要素，两者同源。'
+          + '原始坐标为 GCJ-02，已逐点换算为 WGS84 并保留 6 位小数，不做抽稀、拟合或推断。'
+          + '主图只取 73°E–135°E、18°N–54°N，南海诸岛与海上国境线全部由右下角小图承载，并在主图用虚线指引。'
+          + 'DataV 只提供岛礁轮廓与线段，不提供单岛名称；没有独立多边形可取的极小块不补画。'
+          + '不参与省界、市界与点亮填色，也不并入 china-prefectures.json / china-provinces.json。',
       },
     ],
   };
