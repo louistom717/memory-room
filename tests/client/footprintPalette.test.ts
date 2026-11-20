@@ -4,15 +4,7 @@ import { describe, expect, it } from 'vitest';
 const source = readFileSync(new URL('../../src/client/pages/FootprintPage.tsx', import.meta.url), 'utf8');
 const css = readFileSync(new URL('../../src/client/styles/footprint.css', import.meta.url), 'utf8');
 
-describe('中国地图省界画在雾层之上', () => {
-  it('雾层合成之后才重新描分省界线，省界不会被雾整片盖住', () => {
-    const fogAt = source.indexOf('ctx.drawImage(fog');
-    const provinceAt = source.indexOf('chinaProvinceStroke(view.scale)');
-    expect(fogAt).toBeGreaterThan(-1);
-    expect(provinceAt).toBeGreaterThan(fogAt);
-    expect(source.slice(provinceAt, provinceAt + 360)).toMatch(/ctx\.stroke\(chinaPath\)/);
-  });
-
+describe('两套渲染分支', () => {
   it('中国模式用 v1.99 的 30% 叠色，世界模式点位保持不透明纯色', () => {
     expect(source).toMatch(/mode === 'china' \? footprintAlpha\(litColor, CHINA_LIT_FILL_ALPHA\) : litColor/);
     // 世界模式不套用叠色：发光点填充直接是 litColor。
@@ -20,17 +12,28 @@ describe('中国地图省界画在雾层之上', () => {
     expect(source).not.toMatch(/ctx\.fillStyle = footprintAlpha\(litColor/);
   });
 
-  it('两种模式共用同一个雾层基准，未点亮底色与雾层观感一致', () => {
-    expect(source).toMatch(/fctx\.fillStyle = footprintAlpha\(unlitColor, 0\.84\)/);
-    expect(source).not.toMatch(/mode === 'world' \? 0\.93/);
-    expect(source).not.toMatch(/footprintAlpha\(unlitColor, mode/);
-  });
-
   it('海面与陆地都直接由未点亮色派生，两种模式没有各用一套底色', () => {
     expect(source).toMatch(/ocean\.addColorStop\(0, footprintShade\(unlitColor, 255, 0\.45\)\)/);
     expect(source).toMatch(/ocean\.addColorStop\(1, unlitColor\)/);
     expect(source).toMatch(/ctx\.fillStyle = footprintShade\(unlitColor, 0, 0\.08\)/);
     expect(source).not.toMatch(/mode === 'world' \? '#/);
+  });
+});
+
+describe('无雾层', () => {
+  it('两种模式都不再绘制雾层、散雾遮罩或隐藏画布', () => {
+    expect(source).not.toMatch(/fogRef|fctx|drawImage\(fog/);
+    expect(source).not.toMatch(/globalCompositeOperation = 'destination-out'/);
+    expect(source).not.toMatch(/fp-hidden-canvas/);
+    expect(source).not.toMatch(/雾会从/);
+    expect(css).not.toMatch(/fp-hidden-canvas/);
+  });
+
+  it('未点亮区域直接清晰可见：底图之后直接描省界，没有中间覆盖层', () => {
+    const landAt = source.indexOf('ctx.fill(basePath)');
+    const provinceAt = source.indexOf('chinaProvinceStroke(view.scale)');
+    expect(landAt).toBeGreaterThan(-1);
+    expect(provinceAt).toBeGreaterThan(landAt);
   });
 });
 
@@ -112,8 +115,7 @@ describe('足迹地图渲染性能', () => {
     expect(source).toMatch(/function projectPath\(/);
     expect(source).toMatch(/basePath: projectPath\(/);
     expect(source).toMatch(/ctx\.fill\(basePath\)/);
-    expect(source).toMatch(/fctx\.clip\(clipPath\)/);
-    expect(source).not.toMatch(/geoPath\(projection, fctx\)/);
+    expect(source).not.toMatch(/clipPath|fctx/);
     expect(source).not.toMatch(/ctx\.beginPath\(\);\s*path\(/);
   });
 

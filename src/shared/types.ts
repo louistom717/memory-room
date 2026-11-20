@@ -292,7 +292,7 @@ export interface AppConfig {
 export interface FootprintColors {
   /** 已点亮城市：区域填充与标记点 */
   lit: string;
-  /** 未点亮区域：底图陆地、海面与雾层 */
+  /** 未点亮区域：底图陆地与海面 */
   unlit: string;
   /** 行政区划边界线：点亮城市的边界描边 */
   border: string;

@@ -118,14 +118,14 @@ export function footprintShade(hex: string, target: 0 | 255, amount: number): st
   );
 }
 
-/** #rrggbb → rgba(...)，让区域填充、边界线与雾层可以带透明度铺在底图上。 */
+/** #rrggbb → rgba(...)，让区域填充与边界线可以带透明度铺在底图上。 */
 export function footprintAlpha(hex: string, alpha: number): string {
   const { r, g, b } = hexToRgb(normalizeHexColor(hex) ?? DEFAULT_FOOTPRINT_COLORS.lit);
   return `rgba(${r}, ${g}, ${b}, ${Math.max(0, Math.min(1, alpha))})`;
 }
 
 /**
- * 中国地图的省份分界线要画在雾层之上：细、半透明，朦胧可见但不抢城市点位。
+ * 中国地图的省份分界线：细、半透明，不抢城市点位。
  */
 export const CHINA_PROVINCE_STROKE = {
   color: 'rgba(96, 92, 80, 0.46)',
@@ -170,7 +170,7 @@ export function createChinaProjection(width: number, height: number): GeoProject
     .translate([width / 2 - scale * centerLon, height / 2 + scale * centerY]);
 }
 
-/** 按当前缩放换算省界线宽：放大后线不加粗，保持薄雾质感。 */
+/** 按当前缩放换算省界线宽：放大后线不加粗，保持细线。 */
 export function chinaProvinceStroke(scale: number): { color: string; lineWidth: number } {
   const safe = Number.isFinite(scale) && scale > 0 ? scale : 1;
   return {

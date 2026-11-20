@@ -34,8 +34,8 @@ function colorDistance(a: string, b: string): number {
   return Math.hypot(ar - br, ag - bg, ab - bb);
 }
 
-describe('中国地图省界薄雾', () => {
-  it('省界线半透明：既不会被雾完全遮住，也不会抢过城市点位', () => {
+describe('中国地图省界', () => {
+  it('省界线半透明：清晰可见，但不会抢过城市点位', () => {
     const alpha = alphaOf(CHINA_PROVINCE_STROKE.color);
     expect(alpha).toBeGreaterThan(0.2);
     expect(alpha).toBeLessThan(0.7);

@@ -49,8 +49,6 @@ interface GeoCache {
   projection: GeoProjection;
   /** 底图轮廓，按尺寸/模式缓存，拖动与缩放时不再重新投影所有多边形 */
   basePath: Path2D;
-  /** 雾层裁剪用的陆地图层 */
-  clipPath: Path2D;
   /** 中国分省界线与右下角小图共用的轮廓 */
   chinaPath: Path2D;
   /** 已点亮城市的行政边界，按城市编码索引 */
@@ -160,7 +158,6 @@ export default function FootprintPage() {
 
   const containerRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const fogRef = useRef<HTMLCanvasElement | null>(null);
   const sizeRef = useRef({ w: 0, h: 0, dpr: 1 });
   const viewRef = useRef({ scale: 1, x: 0, y: 0 });
   const geoCacheRef = useRef<GeoCache | null>(null);
@@ -292,12 +289,11 @@ export default function FootprintPage() {
         key: cacheKey,
         projection,
         basePath: projectPath(projection, mode === 'world' ? currentAssets.countries : currentAssets.china),
-        clipPath: projectPath(projection, mode === 'world' ? currentAssets.land : currentAssets.china),
         chinaPath: projectPath(projection, currentAssets.china),
         cityPaths,
       };
     }
-    const { projection, basePath, clipPath, chinaPath, cityPaths } = geoCacheRef.current;
+    const { projection, basePath, chinaPath, cityPaths } = geoCacheRef.current;
     const view = viewRef.current;
     const litColor = footprintColors.lit;
     const unlitColor = footprintColors.unlit;
@@ -326,42 +322,10 @@ export default function FootprintPage() {
     ctx.stroke(basePath);
     ctx.restore();
 
-    const fog = fogRef.current;
-    const fctx = fog?.getContext('2d');
-    if (fog && fctx) {
-      fctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      fctx.clearRect(0, 0, w, h);
-      fctx.save();
-      fctx.translate(view.x, view.y);
-      fctx.scale(view.scale, view.scale);
-      fctx.clip(clipPath);
-      fctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      // 世界地图与中国地图共用同一个雾层基准（0.84），未点亮底色、陆地/海面与雾层观感一致。
-      fctx.fillStyle = footprintAlpha(unlitColor, 0.84);
-      fctx.fillRect(0, 0, w, h);
-      fctx.globalCompositeOperation = 'destination-out';
-      for (const location of lit) {
-        const point = projection([location.lng, location.lat]);
-        if (!point) continue;
-        const x = point[0] * view.scale + view.x;
-        const y = point[1] * view.scale + view.y;
-        const radius = (mode === 'world' ? 30 : 36) * Math.min(1.9, Math.sqrt(view.scale));
-        const gradient = fctx.createRadialGradient(x, y, radius * 0.15, x, y, Math.max(4, radius));
-        gradient.addColorStop(0, 'rgba(0, 0, 0, 1)');
-        gradient.addColorStop(0.64, 'rgba(0, 0, 0, 1)');
-        gradient.addColorStop(1, 'rgba(0, 0, 0, 0)');
-        fctx.fillStyle = gradient;
-        fctx.beginPath();
-        fctx.arc(x, y, Math.max(4, radius), 0, Math.PI * 2);
-        fctx.fill();
-      }
-      fctx.restore();
-      fctx.globalCompositeOperation = 'source-over';
-      ctx.drawImage(fog, 0, 0, w, h);
-    }
+    // 底图直接绘制，未点亮区域清晰可见。
 
-    // 中国地图：分省界线在雾层之上再描一遍。线细、半透明，隔着薄雾朦胧可见，
-    // 放大后也不会变粗，点亮的城市标记仍然是视觉重点。
+    // 中国地图：分省界线。线细、半透明，放大后也不会变粗，
+    // 点亮的城市标记仍然是视觉重点。
     if (mode === 'china') {
       const province = chinaProvinceStroke(view.scale);
       ctx.save();
@@ -575,11 +539,6 @@ export default function FootprintPage() {
       canvas.height = Math.round(height * dpr);
       canvas.style.width = `${width}px`;
       canvas.style.height = `${height}px`;
-      const fog = fogRef.current;
-      if (fog) {
-        fog.width = canvas.width;
-        fog.height = canvas.height;
-      }
       sizeRef.current = { w: width, h: height, dpr };
       viewRef.current = { scale: 1, x: 0, y: 0 };
       drawRef.current();
@@ -816,7 +775,6 @@ export default function FootprintPage() {
           onPointerUp={handlePointerUp}
           onPointerLeave={handlePointerLeave}
         />
-        <canvas ref={fogRef} className="fp-hidden-canvas" aria-hidden="true" />
 
         {loadError && <div className="fp-error">{loadError}</div>}
 
@@ -1014,7 +972,7 @@ export default function FootprintPage() {
               {!selectedLocation ? (
                 <div className="fp-lightup">
                   <p>
-                    这里还没有你的足迹。点亮之后，雾会从这里散开，照片与随笔都可以收进这座城市。
+                    这里还没有你的足迹。点亮之后，照片与随笔都可以收进这座城市。
                   </p>
                   <label className="fp-field">
                     <span>第一次到访</span>

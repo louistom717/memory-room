@@ -631,7 +631,7 @@ async function main() {
         licenseUrl: 'https://datav.aliyun.com/portal/school/atlas/area_selector',
         modifications:
           '由 scripts/build-china-cities.mjs 从 scripts/data/china-provinces-datav.json 中抽取 100000_JD 要素，只保留经纬度并四舍五入到 6 位小数。'
-          + '该文件仅用于右下角南海诸岛小图的岛礁示意；省界、市界、雾层与点亮填色全部使用 ADM2 同源数据。',
+          + '该文件仅用于右下角南海诸岛小图的岛礁示意，不参与省界、市界与点亮填色。',
       },
     ],
   };

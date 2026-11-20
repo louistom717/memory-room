@@ -17,7 +17,7 @@ describe('点亮城市绘制行政边界', () => {
     expect(source).toMatch(/cityPaths: Map<string, Path2D>/);
     expect(source).toMatch(/const cityPaths = new Map<string, Path2D>\(\)/);
     expect(source).toMatch(/cityPaths\.set\(code, projectPath\(projection, feature\)\)/);
-    expect(source).toMatch(/const \{ projection, basePath, clipPath, chinaPath, cityPaths \} = geoCacheRef\.current/);
+    expect(source).toMatch(/const \{ projection, basePath, chinaPath, cityPaths \} = geoCacheRef\.current/);
     expect(source).toMatch(/boundaryIndex\.size/);
   });
 
