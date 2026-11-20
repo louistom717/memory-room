@@ -710,6 +710,26 @@
   outline-offset: -2px;
 }
 
+/* 画布上的文字允许像普通网页一样拖动选中；移动文字块改拖顶部把手 */
+.layout-el.text .layout-text {
+  user-select: text;
+  cursor: text;
+}
+
+.layout-move {
+  position: absolute;
+  top: 2px;
+  left: 50%;
+  width: 28px;
+  height: 8px;
+  transform: translateX(-50%);
+  border-radius: 0 0 4px 4px;
+  background: var(--accent);
+  cursor: move;
+  touch-action: none;
+  z-index: 4;
+}
+
 .layout-el.photo {
   /* 元素框等于照片画面本身，选中线画在内侧，不额外占位 */
   line-height: 0;

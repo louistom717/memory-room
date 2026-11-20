@@ -68,6 +68,24 @@ const DEFAULT_TYPO: AlbumTypography = DEFAULT_ALBUM_TYPOGRAPHY;
 
 const TEXT_COLORS = ['#22201d', '#8c5a3c', '#b03a2e', '#3f6b5f', '#3d4f8c', '#7a3d6b'];
 
+/** 取节点所属的元素节点，用于判断 DOM 选区落在哪个文本块里。 */
+function elementOfNode(node: Node | null): HTMLElement | null {
+  if (!node) return null;
+  return node.nodeType === Node.ELEMENT_NODE ? (node as HTMLElement) : node.parentElement;
+}
+
+/** 选区端点相对文本块开头的字符偏移；RichText 的多个 span 会自然拼成同一段文字。 */
+function offsetInElement(container: Element, node: Node, offset: number): number {
+  const range = document.createRange();
+  range.selectNodeContents(container);
+  try {
+    range.setEnd(node, offset);
+  } catch {
+    return 0;
+  }
+  return range.toString().length;
+}
+
 /** 内页纸张覆盖选项；第一项「跟随封面」保存为 null。 */
 const PAPER_CHOICES: { key: string; label: string; paper: AlbumPaper }[] = [
   { key: 'travel', label: '奶油纸', paper: COVER_PAPER.travel },
@@ -137,6 +155,9 @@ export default function AlbumEditor() {
   const pageDragIndex = useRef<number | null>(null);
   /** 「文字内容」框最后一次选区；改字体时用它判断是否只改选中段。 */
   const textSelectionRef = useRef<{ id: string; start: number; end: number } | null>(null);
+  /** 输入框本身：点击字体控件后选区仍在输入框里，直接读实时 selectionStart/End。 */
+  const textAreaRef = useRef<HTMLTextAreaElement | null>(null);
+  const textAreaElementIdRef = useRef<string | null>(null);
   const textBoxResizeRef = useRef<{ startY: number; startHeight: number } | null>(null);
   const [textBoxHeight, setTextBoxHeight] = useState(TEXT_BOX_DEFAULT_HEIGHT);
 
@@ -173,6 +194,36 @@ export default function AlbumEditor() {
       return next;
     });
   }, [photosQuery.data]);
+
+  // 画布上直接选中文字：把 DOM 选区换算成文本块内的字符区间。
+  // 之后无论点字体、加粗还是输入框，都读同一份选区，行为保持一致。
+  useEffect(() => {
+    const onSelectionChange = () => {
+      const selection = window.getSelection();
+      if (!selection || selection.isCollapsed || selection.rangeCount === 0) return;
+      const range = selection.getRangeAt(0);
+      const startElement = elementOfNode(range.startContainer)?.closest('.layout-el.text') as HTMLElement | null;
+      const endElement = elementOfNode(range.endContainer)?.closest('.layout-el.text') as HTMLElement | null;
+      if (!startElement || startElement !== endElement) return;
+      const elementId = startElement.dataset.elementId;
+      const body = startElement.querySelector('.layout-text');
+      if (!elementId || !body) return;
+      const page = layoutPages?.[layoutPageIndex];
+      const text = page?.elements.find((el) => el.id === elementId)?.text ?? '';
+      const from = Math.max(0, Math.min(offsetInElement(body, range.startContainer, range.startOffset), text.length));
+      const to = Math.max(0, Math.min(offsetInElement(body, range.endContainer, range.endOffset), text.length));
+      if (to <= from) return;
+      textSelectionRef.current = { id: elementId, start: from, end: to };
+      setSelectedElementId(elementId);
+      // 同步高亮下方「文字内容」框的同一段，画布与输入框两处选区一致
+      window.requestAnimationFrame(() => {
+        const area = textAreaRef.current;
+        if (area && textAreaElementIdRef.current === elementId) area.setSelectionRange(from, to);
+      });
+    };
+    document.addEventListener('selectionchange', onSelectionChange);
+    return () => document.removeEventListener('selectionchange', onSelectionChange);
+  }, [layoutPages, layoutPageIndex]);
 
   const orderedPhotos = useMemo(
     () => ids.map((photoId) => knownPhotos[photoId]).filter((p): p is Photo => Boolean(p)),
@@ -285,9 +336,11 @@ export default function AlbumEditor() {
     return fitPhotoBoxAnchored(element, photo.width / photo.height, pageRatioValue);
   };
 
-  const startDrag = (event: React.PointerEvent<HTMLDivElement>, element: AlbumLayoutElement) => {
+  const startDrag = (event: React.PointerEvent<HTMLElement>, element: AlbumLayoutElement) => {
     const canvas = (event.currentTarget.closest('.layout-canvas') as HTMLElement | null)?.getBoundingClientRect();
     if (!canvas) return;
+    // 文字块内直接按下时交给浏览器原生选中文字；移动文字块改拖顶部的移动把手。
+    if (element.kind === 'text' && (event.target as HTMLElement).closest('.layout-text')) return;
     event.preventDefault();
     event.stopPropagation();
     const box = boxOf(element);
@@ -1032,6 +1085,7 @@ export default function AlbumEditor() {
                         return (
                         <div
                           key={element.id}
+                          data-element-id={element.id}
                           className={`layout-el ${element.kind} ${
                             selectedElementId === element.id ? 'selected' : ''
                           }`}
@@ -1074,6 +1128,14 @@ export default function AlbumEditor() {
                               )}
                             </span>
                           )}
+                          {element.kind === 'text' && selectedElementId === element.id ? (
+                            <span
+                              className="layout-move"
+                              aria-label="拖动文字块"
+                              title="拖动文字块"
+                              onPointerDown={(event) => startDrag(event, element)}
+                            />
+                          ) : null}
                           {selectedElementId === element.id
                             ? resizeHandles.map((corner) => (
                                 <span
@@ -1112,6 +1174,10 @@ export default function AlbumEditor() {
                               <span>文字内容</span>
                               <textarea
                                 className="textarea"
+                                ref={(el) => {
+                                  textAreaRef.current = el;
+                                  if (el) textAreaElementIdRef.current = selectedElement.id;
+                                }}
                                 style={{ height: textBoxHeight }}
                                 value={selectedElement.text ?? ''}
                                 onSelect={(event) => {

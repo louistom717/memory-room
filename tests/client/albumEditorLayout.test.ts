@@ -143,6 +143,19 @@ describe('块内分段字体', () => {
     expect(editor).toContain('<RichText');
   });
 
+  it('预览画布上的文字可直接选中，并与输入框共用同一份选区', () => {
+    expect(editor).toContain("document.addEventListener('selectionchange', onSelectionChange)");
+    expect(editor).toContain("startElement.querySelector('.layout-text')");
+    expect(editor).toContain('textSelectionRef.current = { id: elementId, start: from, end: to }');
+    // 画布选中后同步高亮输入框中的同一段
+    expect(editor).toContain('area.setSelectionRange(from, to)');
+    expect(editor).toContain('data-element-id={element.id}');
+    expect(css).toMatch(/\.layout-el\.text \.layout-text\s*\{[^}]*user-select:\s*text/s);
+    // 文字块内按下不再启动拖动，交给浏览器原生选字；移动改用顶部把手
+    expect(editor).toContain("(event.target as HTMLElement).closest('.layout-text')");
+    expect(css).toMatch(/\.layout-move\s*\{[^}]*cursor:\s*move/s);
+  });
+
   it('阅读页与书架封面按段渲染，PDF 逐字带字体换行', () => {
     expect(reader).toContain('<RichText text={block.text} fontRuns={block.fontRuns} />');
     expect(cover).toContain('<RichText text={block.text} fontRuns={block.fontRuns} />');
