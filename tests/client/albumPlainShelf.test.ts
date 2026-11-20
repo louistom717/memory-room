@@ -38,8 +38,9 @@ describe('书架回到 v1.1 朴素卡片列表', () => {
 
   it('样式表是朴素卡片与隔板，没有任何拟物书架规则', () => {
     const cover = css.match(/\.album-cover\s*\{([^}]*)\}/)?.[1] ?? '';
-    expect(cover).toMatch(/width:\s*214px/);
-    expect(cover).toMatch(/height:\s*321px/);
+    expect(cover).toMatch(/width:\s*100%/);
+    expect(cover).toMatch(/height:\s*var\(--shelf-cover-height\)/);
+    expect(css).toMatch(/\.album-slot\s*\{[^}]*calc\(var\(--shelf-cover-height\) \* 210 \/ 297\)/s);
     expect(css).toMatch(/\.shelf-row\s*\{[^}]*flex-wrap:\s*wrap/s);
     expect(css).toMatch(/\.shelf-board\s*\{[^}]*linear-gradient/s);
     expect(css).not.toContain('.book-spine');

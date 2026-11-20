@@ -131,7 +131,7 @@ export default function AlbumsPage() {
           <div className={`shelf ${shelfTheme}`}>
             <div className="shelf-row">
               {albums.map((album) => (
-                <div className="album-slot" key={album.id}>
+                <div className={`album-slot ratio-${normalizePageRatio(album.pageRatio)}`} key={album.id}>
                   <button
                     className={`album-cover style-${album.stylePreset} ratio-${normalizePageRatio(album.pageRatio)}`}
                     onClick={() => navigate(`/albums/${album.id}`)}

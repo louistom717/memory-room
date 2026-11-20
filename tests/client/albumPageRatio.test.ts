@@ -76,17 +76,26 @@ describe('页面比例：预览与书架卡片跟随所选版式', () => {
     expect(new Set(frames).size).toBe(3);
   });
 
-  it('书架卡片按影集页面比例陈列，三种比例高度各不相同', () => {
+  it('书架卡片按真实比例陈列：同高换算宽度，竖窄横宽', () => {
     expect(albums).toContain('ratio-${normalizePageRatio(album.pageRatio)}');
-    const width = 214;
-    const portrait = Number(rule('.album-cover').match(/height:\s*([\d.]+)px/)?.[1]);
-    const square = Number(rule('.album-cover.ratio-square').match(/height:\s*([\d.]+)px/)?.[1]);
-    const landscape = Number(rule('.album-cover.ratio-landscape').match(/height:\s*([\d.]+)px/)?.[1]);
-    expect(portrait).toBe(321);
-    expect(square).toBe(width);
-    // 横版高度 = 卡片宽度 / 横版比例（297 / 210），与页面比例换算一致
-    expect(landscape).toBe(Math.round(width / PAGE_RATIO_VALUES.landscape));
-    expect(new Set([portrait, square, landscape]).size).toBe(3);
+    const height = Number(rule('.shelf-row').match(/--shelf-cover-height:\s*([\d.]+)px/)?.[1]);
+    expect(height).toBe(321);
+    // 三张卡片共用同一视觉高度，宽度 = 高度 × 页面比例
+    const cover = rule('.album-cover');
+    expect(cover).toContain('height: var(--shelf-cover-height)');
+    expect(cover).toContain('width: 100%');
+    expect(rule('.album-slot')).toContain('calc(var(--shelf-cover-height) * 210 / 297)');
+    expect(rule('.album-slot.ratio-square')).toContain('width: var(--shelf-cover-height)');
+    expect(rule('.album-slot.ratio-landscape')).toContain('calc(var(--shelf-cover-height) * 297 / 210)');
+    // 不再单独压低横版高度
+    expect(rule('.album-cover.ratio-landscape')).toBe('');
+    const widths = {
+      portrait: Math.round(height * PAGE_RATIO_VALUES.portrait),
+      square: Math.round(height * PAGE_RATIO_VALUES.square),
+      landscape: Math.round(height * PAGE_RATIO_VALUES.landscape),
+    };
+    expect(widths).toEqual({ portrait: 227, square: 321, landscape: 454 });
+    expect(new Set(Object.values(widths)).size).toBe(3);
   });
 });
 

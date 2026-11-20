@@ -132,17 +132,28 @@
   align-items: flex-end;
   gap: 56px 42px;
   padding: 8px 26px 0;
+  /* 书架卡片统一视觉高度，宽度按页面比例换算：竖版窄高、方形见方、横版宽矮 */
+  --shelf-cover-height: 321px;
 }
 
 .album-slot {
-  width: 214px;
+  /* 竖版 A4：宽 = 视觉高度 × 210 / 297 */
+  width: calc(var(--shelf-cover-height) * 210 / 297);
+}
+
+.album-slot.ratio-square {
+  width: var(--shelf-cover-height);
+}
+
+.album-slot.ratio-landscape {
+  width: calc(var(--shelf-cover-height) * 297 / 210);
 }
 
 .album-cover {
   position: relative;
   display: block;
-  width: 214px;
-  height: 321px;
+  width: 100%;
+  height: var(--shelf-cover-height);
   background: #ddd5c8;
   box-shadow: 0 22px 40px -26px rgba(36, 33, 29, 0.6);
   transition: transform 360ms var(--ease), box-shadow 360ms var(--ease);
@@ -175,14 +186,6 @@
 }
 
 /* 书架卡片跟随影集页面比例，不再一律按 2:3 竖版陈列 */
-.album-cover.ratio-square {
-  height: 214px;
-}
-
-.album-cover.ratio-landscape {
-  height: 151px;
-}
-
 .album-cover .album-blank {
   display: flex;
   align-items: center;
