@@ -618,27 +618,27 @@
   resize: none;
 }
 
-/* 左下角拖拽把手：拖动改变「文字内容」框高度 */
+/* 下边框拖拽条：横跨输入框底边，上下拖动改变高度 */
 .layout-textarea-grip {
   position: absolute;
   left: 0;
-  bottom: 0;
-  width: 16px;
-  height: 16px;
-  cursor: nesw-resize;
+  right: 0;
+  bottom: -4px;
+  height: 8px;
+  cursor: ns-resize;
   touch-action: none;
 }
 
 .layout-textarea-grip::before {
   content: '';
   position: absolute;
-  left: 3px;
+  left: 50%;
   bottom: 3px;
-  width: 9px;
-  height: 9px;
-  border-left: 2px solid rgba(43, 44, 42, 0.45);
-  border-bottom: 2px solid rgba(43, 44, 42, 0.45);
-  border-bottom-left-radius: 2px;
+  width: 32px;
+  height: 2px;
+  transform: translateX(-50%);
+  border-radius: 1px;
+  background: rgba(43, 44, 42, 0.28);
 }
 
 .layout-inspector-inline .layout-inspect-font,

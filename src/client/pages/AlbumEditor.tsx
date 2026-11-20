@@ -1246,8 +1246,8 @@ export default function AlbumEditor() {
                               <span
                                 className="layout-textarea-grip"
                                 role="separator"
-                                aria-label="拖动调整文字内容框高度"
-                                title="拖动调整高度"
+                                aria-label="拖动下边框调整文字内容框高度"
+                                title="拖动下边框调整高度"
                                 onPointerDown={(event) => {
                                   event.preventDefault();
                                   event.currentTarget.setPointerCapture(event.pointerId);

@@ -21,13 +21,16 @@ describe('文字检查器留白', () => {
     expect(css).toMatch(/\.layout-inspector-inline \.layout-inspect-text \.textarea\s*\{[^}]*flex:\s*none/s);
   });
 
-  it('文字内容框改为左下角把手拖拽调高，关闭原生右下角缩放', () => {
+  it('文字内容框改为拖拽下边框调高，关闭原生右下角缩放', () => {
     expect(css).toMatch(/\.layout-inspect-text\s*\{[^}]*position:\s*relative/s);
-    expect(css).toMatch(/\.layout-textarea-grip\s*\{[^}]*bottom:\s*0/s);
-    expect(css).toMatch(/\.layout-textarea-grip\s*\{[^}]*cursor:\s*nesw-resize/s);
+    // 拖拽条横跨输入框底边，不再是左下角的小把手
+    expect(css).toMatch(/\.layout-textarea-grip\s*\{[^}]*left:\s*0/s);
+    expect(css).toMatch(/\.layout-textarea-grip\s*\{[^}]*right:\s*0/s);
+    expect(css).toMatch(/\.layout-textarea-grip\s*\{[^}]*cursor:\s*ns-resize/s);
+    expect(css).not.toMatch(/\.layout-textarea-grip\s*\{[^}]*nesw-resize/s);
     expect(css).toMatch(/\.layout-inspector-inline \.layout-inspect-text \.textarea\s*\{[^}]*resize:\s*none/s);
     expect(editor).toContain('clampTextBoxHeight(state.startHeight, event.clientY - state.startY)');
-    expect(editor).toContain('aria-label="拖动调整文字内容框高度"');
+    expect(editor).toContain('aria-label="拖动下边框调整文字内容框高度"');
   });
 });
 
