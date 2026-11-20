@@ -8,6 +8,7 @@ import type { JobRegistry } from './jobs.ts';
 import type { Store } from './store/store.ts';
 import { StoreError } from './store/store.ts';
 import { importPhotoFile } from './media/images.ts';
+import { loadCityGeoIndex } from './geoIndex.ts';
 import { collectPhotoRefs, removePhotoReferences } from './media/refs.ts';
 import { renderAlbumPdf, pdfSuggestedName } from './media/pdf.ts';
 import { backupFilePath, exportBackup, restoreBackup } from './backup.ts';
@@ -24,6 +25,7 @@ import type {
   Exhibition,
   ExhibitionItem,
   HomeData,
+  ImportCitySuggestion,
   Location,
   Note,
   Photo,
@@ -248,9 +250,14 @@ export async function registerRoutes(app: FastifyInstance, ctx: RouteContext): P
     if (tempFiles.length === 0) bad('没有收到文件');
 
     const job = jobs.create(tempFiles.length);
+    const geo = await loadCityGeoIndex();
     reply.status(202);
     setImmediate(async () => {
       const imported: Photo[] = [];
+      const suggestions = new Map<string, ImportCitySuggestion>();
+      let locatedPhotos = 0;
+      let unlocatedPhotos = 0;
+      let unmatchedPhotos = 0;
       for (const file of tempFiles) {
         try {
           const outcome = await importPhotoFile(store, file.tempPath, file.name, file.mime, file.size, imported);
@@ -258,6 +265,37 @@ export async function registerRoutes(app: FastifyInstance, ctx: RouteContext): P
           if (outcome.status === 'imported' && outcome.photo) {
             imported.push(outcome.photo);
             job.imported += 1;
+            const gps = outcome.gps ?? null;
+            if (!gps) {
+              unlocatedPhotos += 1;
+            } else {
+              const match = geo.resolve(gps.lng, gps.lat);
+              if (!match) {
+                unmatchedPhotos += 1;
+              } else {
+                locatedPhotos += 1;
+                const code = match.city.code;
+                const entry = suggestions.get(code) ?? {
+                  cityCode: code,
+                  cityName: match.city.nameZh,
+                  province: match.city.province,
+                  countryName: match.city.country || '中国',
+                  lng: match.city.lng,
+                  lat: match.city.lat,
+                  match: match.kind,
+                  photoIds: [],
+                  photoCount: 0,
+                  visits: [],
+                };
+                entry.photoIds.push(outcome.photo.id);
+                entry.photoCount = entry.photoIds.length;
+                const visit = outcome.photo.takenAt.slice(0, 10);
+                if (/^\d{4}-\d{2}-\d{2}$/.test(visit) && !entry.visits.includes(visit)) {
+                  entry.visits.push(visit);
+                }
+                suggestions.set(code, entry);
+              }
+            }
           } else if (outcome.status === 'duplicate') {
             job.duplicates += 1;
           } else {
@@ -269,6 +307,12 @@ export async function registerRoutes(app: FastifyInstance, ctx: RouteContext): P
           await unlink(file.tempPath).catch(() => undefined);
         }
       }
+      job.locatedPhotos = locatedPhotos;
+      job.unlocatedPhotos = unlocatedPhotos;
+      job.unmatchedPhotos = unmatchedPhotos;
+      job.locationSuggestions = [...suggestions.values()]
+        .map((entry) => ({ ...entry, visits: [...entry.visits].sort() }))
+        .sort((a, b) => b.photoCount - a.photoCount || a.cityName.localeCompare(b.cityName, 'zh-Hans-CN'));
       try {
         if (imported.length > 0) {
           await store.update(['photos'], (draft) => {
@@ -1134,6 +1178,81 @@ export async function registerRoutes(app: FastifyInstance, ctx: RouteContext): P
     });
     reply.status(201);
     return location;
+  });
+
+  /**
+   * 导入照片后确认点亮城市：照片与日期都由服务端自己算，
+   * 客户端只提交「城市编码 + 照片 id」，避免把坐标或日期写歪。
+   * 已存在的城市保留自定义颜色，只补点亮状态、到访日期与照片。
+   */
+  app.post('/api/locations/from-import', async (req) => {
+    if (store.readOnly) throw new StoreError('DATA_READONLY', store.readOnlyMessage ?? '只读模式', 503);
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    if (!Array.isArray(body.cities) || body.cities.length === 0) bad('没有选择要写入足迹的城市');
+
+    const geo = await loadCityGeoIndex();
+    const photos = new Map(activePhotos(store).map((p) => [p.id, p]));
+    const seen = new Set<string>();
+    const entries: { cityCode: string; photoIds: string[]; visits: string[] }[] = [];
+
+    for (const raw of body.cities) {
+      if (!raw || typeof raw !== 'object') bad('城市参数不合法');
+      const item = raw as Record<string, unknown>;
+      const cityCode = asString(item.cityCode ?? '', 'cityCode').trim();
+      if (!cityCode) bad('缺少城市编码');
+      if (seen.has(cityCode)) bad('同一城市不要重复提交');
+      seen.add(cityCode);
+      if (!geo.cityByCode(cityCode)) bad(`城市不在城市库里：${cityCode}`);
+      if (!Array.isArray(item.photoIds)) bad('照片列表不合法');
+      const photoIds = [...new Set(item.photoIds.filter((id): id is string => typeof id === 'string'))];
+      if (photoIds.length === 0) bad('每座城市至少要关联一张照片');
+      const visits = new Set<string>();
+      for (const photoId of photoIds) {
+        const photo = photos.get(photoId);
+        if (!photo) bad('关联的照片不存在');
+        const visit = photo.takenAt.slice(0, 10);
+        if (/^\d{4}-\d{2}-\d{2}$/.test(visit)) visits.add(visit);
+      }
+      entries.push({ cityCode, photoIds, visits: [...visits].sort() });
+    }
+
+    const resolved = entries.map((entry) => ({ ...entry, city: geo.cityByCode(entry.cityCode)! }));
+    let created = 0;
+    let updated = 0;
+    await store.update(['locations'], (draft) => {
+      for (const entry of resolved) {
+        const visitList = entry.visits.length > 0 ? entry.visits : [todayKey()];
+        const existing = draft.locations.find((l) => l.cityCode === entry.cityCode);
+        if (existing) {
+          existing.lit = true;
+          existing.visits = [...new Set([...existing.visits, ...visitList])].sort();
+          existing.photoIds = [...new Set([...existing.photoIds, ...entry.photoIds])];
+          updated += 1;
+        } else {
+          const location: Location = {
+            id: randomUUID(),
+            cityName: entry.city.nameZh,
+            countryName: entry.city.country || '中国',
+            cityCode: entry.cityCode,
+            lng: entry.city.lng,
+            lat: entry.city.lat,
+            visits: visitList,
+            photoIds: entry.photoIds,
+            noteIds: [],
+            lit: true,
+          };
+          draft.locations.push(location);
+          created += 1;
+        }
+      }
+    });
+
+    const codes = new Set(entries.map((entry) => entry.cityCode));
+    return {
+      created,
+      updated,
+      locations: store.state.locations.filter((l) => codes.has(l.cityCode)),
+    };
   });
 
   app.patch('/api/locations/:id', async (req) => {

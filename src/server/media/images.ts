@@ -21,6 +21,8 @@ export interface ImportOutcome {
   status: 'imported' | 'duplicate' | 'failed';
   photo?: Photo;
   reason?: string;
+  /** 拍摄坐标（EXIF GPS）；没有则为 null */
+  gps?: { lng: number; lat: number } | null;
 }
 
 function formatLocal(d: Date): string {
@@ -99,19 +101,41 @@ async function renderThumbs(file: string, outDir: string, relPrefix: string): Pr
   return { thumbs, width, height, accentColor };
 }
 
-async function readTakenAt(file: string): Promise<{ takenAt: string; source: TakenAtSource }> {
+function normalizeGps(lng: unknown, lat: unknown): { lng: number; lat: number } | null {
+  if (typeof lng !== 'number' || typeof lat !== 'number') return null;
+  if (!Number.isFinite(lng) || !Number.isFinite(lat)) return null;
+  if (Math.abs(lng) > 180 || Math.abs(lat) > 90) return null;
+  if (lng === 0 && lat === 0) return null;
+  return { lng, lat };
+}
+
+async function readExif(
+  file: string,
+): Promise<{ takenAt: string; source: TakenAtSource; gps: { lng: number; lat: number } | null }> {
+  let gps: { lng: number; lat: number } | null = null;
   try {
     const buffer = await readFile(file);
-    const exif = await exifr.parse(buffer, { pick: ['DateTimeOriginal', 'CreateDate'] });
+    const exif = await exifr.parse(buffer, {
+      // 必须带上 GPS 原始标签，exifr 才会顺带算出经纬度（只写 latitude 会被 pick 过滤掉）
+      pick: [
+        'DateTimeOriginal',
+        'CreateDate',
+        'GPSLatitude',
+        'GPSLongitude',
+        'GPSLatitudeRef',
+        'GPSLongitudeRef',
+      ],
+    });
+    gps = normalizeGps(exif?.longitude, exif?.latitude);
     const raw = exif?.DateTimeOriginal ?? exif?.CreateDate;
     if (raw instanceof Date && !Number.isNaN(raw.getTime())) {
-      return { takenAt: formatLocal(raw), source: 'exif' };
+      return { takenAt: formatLocal(raw), source: 'exif', gps };
     }
   } catch {
     // 无 EXIF 或格式不支持
   }
   const info = await stat(file);
-  return { takenAt: formatLocal(info.mtime), source: 'fileTime' };
+  return { takenAt: formatLocal(info.mtime), source: 'fileTime', gps };
 }
 
 export async function importPhotoFile(
@@ -159,7 +183,7 @@ export async function importPhotoFile(
       await unlink(tempPath).catch(() => undefined);
     }
 
-    const { takenAt, source } = await readTakenAt(absOriginal);
+    const { takenAt, source, gps } = await readExif(absOriginal);
     const rendered = await renderThumbs(absOriginal, absThumbDir, `${relThumbDir}/${id}`);
 
     const thumb640 = rendered.thumbs['640'];
@@ -180,7 +204,7 @@ export async function importPhotoFile(
       accentColor: rendered.accentColor,
       deletedAt: null,
     };
-    return { status: 'imported', photo };
+    return { status: 'imported', photo, gps };
   } catch (err) {
     await unlink(absOriginal).catch(() => undefined);
     throw new StoreError('IMPORT_FAILED', `导入失败：${(err as Error).message}`, 500);

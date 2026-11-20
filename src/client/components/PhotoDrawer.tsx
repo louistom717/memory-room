@@ -5,6 +5,7 @@ import { applyClick, clearSelection, selectAll } from '../../shared/selection.ts
 import type { DrawerOptions } from '../state.ts';
 import type { ImportJobView, Photo } from '../../shared/types.ts';
 import { formatShortDate } from '../lib/format.ts';
+import { FootprintImportDialog } from './FootprintImportDialog.tsx';
 
 interface Props {
   options: DrawerOptions;
@@ -23,6 +24,7 @@ export function PhotoDrawer({ options, onClose, onOpenViewer }: Props) {
   const [selection, setSelection] = useState<string[]>(options.selected ?? []);
   const [anchorId, setAnchorId] = useState<string | null>((options.selected ?? [])[0] ?? null);
   const [job, setJob] = useState<ImportJobView | null>(null);
+  const [suggestJob, setSuggestJob] = useState<ImportJobView | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -52,11 +54,16 @@ export function PhotoDrawer({ options, onClose, onOpenViewer }: Props) {
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
+      if (event.key !== 'Escape') return;
+      if (suggestJob) {
+        setSuggestJob(null);
+        return;
+      }
+      onClose();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
+  }, [onClose, suggestJob]);
 
   const toggle = (photo: Photo, shiftKey = false) => {
     if (!selectMode) return;
@@ -82,6 +89,8 @@ export function PhotoDrawer({ options, onClose, onOpenViewer }: Props) {
     try {
       const result = await api.importPhotos(Array.from(files));
       setJob(result);
+      // 一批导入只弹一次：识别到城市就列出来等确认，没有位置信息也会弹窗说明原因
+      setSuggestJob(result);
       const parts = [`导入 ${result.imported} 张`];
       if (result.duplicates) parts.push(`重复 ${result.duplicates} 张`);
       if (result.failures.length) parts.push(`失败 ${result.failures.length} 张`);
@@ -290,6 +299,7 @@ export function PhotoDrawer({ options, onClose, onOpenViewer }: Props) {
           </footer>
         )}
       </aside>
+      {suggestJob && <FootprintImportDialog job={suggestJob} onClose={() => setSuggestJob(null)} />}
     </>
   );
 }

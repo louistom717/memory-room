@@ -257,6 +257,12 @@ export const api = {
   }) => request<Location>('/api/locations', jsonInit('POST', input)),
   updateLocation: (id: string, input: Record<string, unknown>) =>
     request<Location>(`/api/locations/${id}`, jsonInit('PATCH', input)),
+  /** 导入照片后确认点亮城市：只提交城市编码与照片 id，日期与坐标由服务端决定 */
+  applyImportLocations: (cities: { cityCode: string; photoIds: string[] }[]) =>
+    request<{ created: number; updated: number; locations: Location[] }>(
+      '/api/locations/from-import',
+      jsonInit('POST', { cities }),
+    ),
 
   exportBackup: () =>
     request<{ fileId: string; fileName: string; bytes: number; downloadUrl: string }>(

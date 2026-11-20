@@ -793,6 +793,74 @@ select {
   margin-top: 24px;
 }
 
+/* ---------- 导入后点亮足迹的确认弹窗 ---------- */
+/* 抽屉（z-index 90）之上再盖一层遮罩，弹窗本身仍在 .modal 的 120 */
+.scrim.above-drawer {
+  z-index: 110;
+}
+
+.footprint-import-modal {
+  width: min(560px, calc(100vw - 40px));
+}
+
+.footprint-import-intro {
+  margin-top: 10px;
+  color: var(--ink-soft);
+  font-size: 14px;
+  line-height: 1.7;
+}
+
+.footprint-import-list {
+  list-style: none;
+  margin: 16px 0 0;
+  padding: 0;
+  max-height: 280px;
+  overflow: auto;
+  border-top: 1px solid var(--line);
+}
+
+.footprint-import-list li {
+  border-bottom: 1px solid var(--line);
+}
+
+.footprint-import-list label {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 10px;
+  align-items: center;
+  padding: 11px 2px;
+  cursor: pointer;
+}
+
+.footprint-import-city {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.footprint-import-city strong {
+  font-weight: 500;
+  letter-spacing: 0.04em;
+}
+
+.footprint-import-city .muted {
+  font-size: 12px;
+}
+
+.footprint-import-count {
+  font-size: 12px;
+  color: var(--ink-soft);
+  white-space: nowrap;
+}
+
+.footprint-import-notes {
+  margin: 16px 0 0;
+  padding-left: 16px;
+  color: var(--ink-soft);
+  font-size: 12px;
+  line-height: 1.8;
+}
+
 .ref-list {
   margin: 14px 0 0;
   padding-left: 18px;

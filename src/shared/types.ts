@@ -354,6 +354,22 @@ export interface ImportResultItem {
   reason?: string;
 }
 
+/** 一批导入里识别到的城市，供用户勾选后写入足迹。 */
+export interface ImportCitySuggestion {
+  cityCode: string;
+  cityName: string;
+  province?: string;
+  countryName: string;
+  lng: number;
+  lat: number;
+  /** boundary = 拍摄点落在行政边界内；radius = 按城市中心半径兜底 */
+  match: 'boundary' | 'radius';
+  photoIds: string[];
+  photoCount: number;
+  /** 这些照片的拍摄日期（YYYY-MM-DD，已去重升序） */
+  visits: string[];
+}
+
 export interface ImportJobView {
   id: string;
   kind: 'import';
@@ -364,4 +380,12 @@ export interface ImportJobView {
   duplicates: number;
   failures: ImportFailure[];
   error?: string;
+  /** 有 GPS 且识别到城市的照片数 */
+  locatedPhotos?: number;
+  /** 没有位置信息的照片数（截图、被抹掉坐标、未开定位） */
+  unlocatedPhotos?: number;
+  /** 有坐标但城市库里没有对应城市的照片数 */
+  unmatchedPhotos?: number;
+  /** 本批识别到的城市（按照片数降序） */
+  locationSuggestions?: ImportCitySuggestion[];
 }
