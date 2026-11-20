@@ -36,12 +36,6 @@ import {
   normalizeSpineTexts,
   resolveAlbumPaper,
 } from '../../shared/albumModel.ts';
-import {
-  PAGE_TEMPLATES,
-  PAGE_TEMPLATE_IDS,
-  applyPageTemplate,
-  normalizePageTemplate,
-} from '../../shared/albumTemplates.ts';
 import { insertAt, moveItem, parsePosition } from '../../shared/order.ts';
 import type {
   AlbumLayoutElement,
@@ -72,10 +66,6 @@ const PAPER_CHOICES: { key: string; label: string; paper: AlbumPaper }[] = [
   { key: 'bw', label: '中性纸', paper: COVER_PAPER.bw },
   { key: 'academic', label: '深海纸', paper: COVER_PAPER.academic },
 ];
-
-function pageTemplateLabel(template: AlbumPageTemplate): string {
-  return template === 'free' ? '自由排版' : PAGE_TEMPLATES[template].label;
-}
 
 export default function AlbumEditor() {
   const { id } = useParams<{ id: string }>();
@@ -219,9 +209,8 @@ export default function AlbumEditor() {
   const newElementId = (prefix: string) =>
     `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
 
-  /** 封面永远自由编辑；内页按自身模板决定是否可以手动挪动。 */
-  const activeTemplate: AlbumPageTemplate =
-    layoutPageIndex === 0 ? 'free' : normalizePageTemplate(layoutPages?.[layoutPageIndex]?.template);
+  /** 页面一律自由排版：封面与内页都可以直接拖动、缩放。 */
+  const activeTemplate: AlbumPageTemplate = 'free';
 
   const updateElement = (elementId: string, patch: Partial<AlbumLayoutElement>) => {
     const editing = currentPage?.elements.find((el) => el.id === elementId);
@@ -252,7 +241,6 @@ export default function AlbumEditor() {
   };
 
   const startDrag = (event: React.PointerEvent<HTMLDivElement>, element: AlbumLayoutElement) => {
-    if (activeTemplate !== 'free') return;
     const canvas = (event.currentTarget.closest('.layout-canvas') as HTMLElement | null)?.getBoundingClientRect();
     if (!canvas) return;
     event.preventDefault();
@@ -289,7 +277,6 @@ export default function AlbumEditor() {
 
   /** 照片拖四角等比缩放；文字拖四角自由改宽高。 */
   const startResize = (event: React.PointerEvent<HTMLSpanElement>, element: AlbumLayoutElement) => {
-    if (activeTemplate !== 'free') return;
     const corner = (event.currentTarget.dataset.corner as ResizeCorner | undefined) ?? 'se';
     const photo = element.kind === 'photo' && element.photoId ? knownPhotos[element.photoId] : undefined;
     const canvas = (event.currentTarget.closest('.layout-canvas') as HTMLElement | null)?.getBoundingClientRect();
@@ -365,12 +352,9 @@ export default function AlbumEditor() {
     };
     setLayoutPages((prev) =>
       prev
-        ? prev.map((page, index) => {
-            if (index !== layoutPageIndex) return page;
-            const next = { ...page, elements: [...page.elements, element] };
-            const template = normalizePageTemplate(page.template);
-            return template === 'free' ? next : applyPageTemplate(next, template);
-          })
+        ? prev.map((page, index) =>
+            index !== layoutPageIndex ? page : { ...page, elements: [...page.elements, element] },
+          )
         : prev,
     );
     setSelectedElementId(element.id);
@@ -389,12 +373,9 @@ export default function AlbumEditor() {
     };
     setLayoutPages((prev) =>
       prev
-        ? prev.map((page, index) => {
-            if (index !== layoutPageIndex) return page;
-            const next = { ...page, elements: [...page.elements, element] };
-            const template = normalizePageTemplate(page.template);
-            return template === 'free' ? next : applyPageTemplate(next, template);
-          })
+        ? prev.map((page, index) =>
+            index !== layoutPageIndex ? page : { ...page, elements: [...page.elements, element] },
+          )
         : prev,
     );
     setSelectedElementId(element.id);
@@ -412,10 +393,7 @@ export default function AlbumEditor() {
       w: 0.76,
       h: 0.2,
     };
-    const page = applyPageTemplate(
-      { id: newElementId('page'), template: 'text', elements: [text] },
-      'text',
-    );
+    const page: AlbumLayoutPage = { id: newElementId('page'), template: 'free', elements: [text] };
     // 新页插在当前选中页的下一页，而不是永远追加到最后
     const at = Math.min(layoutPageIndex + 1, pages.length);
     setLayoutPages(insertAt(pages, at, page));
@@ -461,17 +439,6 @@ export default function AlbumEditor() {
               ? page
               : { ...page, elements: page.elements.filter((el) => el.id !== elementId) },
           )
-        : prev,
-    );
-    setSelectedElementId(null);
-  };
-
-  /** 单页切换模板或自由排版；只改本页元素的摆放，不删内容。 */
-  const setPageTemplate = (template: AlbumPageTemplate) => {
-    if (layoutPageIndex === 0) return;
-    setLayoutPages((prev) =>
-      prev
-        ? prev.map((page, index) => (index === layoutPageIndex ? applyPageTemplate(page, template) : page))
         : prev,
     );
     setSelectedElementId(null);
@@ -863,8 +830,7 @@ export default function AlbumEditor() {
                         >
                           <span>{index === 0 ? '封面' : `第 ${index + 1} 页`}</span>
                           <i>
-                            {pageTemplateLabel(index === 0 ? 'free' : normalizePageTemplate(page.template))} ·{' '}
-                            {page.elements.filter((el) => el.kind === 'photo').length} 图
+                            自由排版 · {page.elements.filter((el) => el.kind === 'photo').length} 图
                           </i>
                         </button>
                       ))}
@@ -880,34 +846,6 @@ export default function AlbumEditor() {
                         删除本页
                       </button>
                     </div>
-                    {layoutPageIndex > 0 && (
-                      <div className="field layout-template-field">
-                        <span>本页版式</span>
-                        <div className="chips">
-                          {PAGE_TEMPLATE_IDS.map((templateId) => (
-                            <button
-                              key={templateId}
-                              className={`chip ${activeTemplate === templateId ? 'active' : ''}`}
-                              title={PAGE_TEMPLATES[templateId].description}
-                              onClick={() => setPageTemplate(templateId)}
-                            >
-                              {PAGE_TEMPLATES[templateId].label}
-                            </button>
-                          ))}
-                          <button
-                            className={`chip ${activeTemplate === 'free' ? 'active' : ''}`}
-                            onClick={() => setPageTemplate('free')}
-                          >
-                            自由排版
-                          </button>
-                        </div>
-                        <p className="muted small">
-                          {activeTemplate === 'free'
-                            ? '自由排版：拖动照片和文字，位置会随影集保存。'
-                            : '模板会按当前照片与文字自动排版；想手动挪动就切到自由排版。'}
-                        </p>
-                      </div>
-                    )}
                     <div className="field layout-photo-field">
                       <span>往本页加照片</span>
                       {orderedPhotos.length === 0 ? (
@@ -992,9 +930,8 @@ export default function AlbumEditor() {
                               {element.text || '（空文字）'}
                             </span>
                           )}
-                          {activeTemplate === 'free' ? (
-                            selectedElementId === element.id ? (
-                              resizeHandles.map((corner) => (
+                          {selectedElementId === element.id
+                            ? resizeHandles.map((corner) => (
                                 <span
                                   key={corner}
                                   className="layout-resize"
@@ -1010,8 +947,7 @@ export default function AlbumEditor() {
                                   onPointerCancel={endResize}
                                 />
                               ))
-                            ) : null
-                          ) : null}
+                            : null}
                         </div>
                         );
                       })}

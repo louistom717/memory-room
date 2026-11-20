@@ -134,7 +134,7 @@ describe('内页模板：切换不丢内容', () => {
 });
 
 describe('内页模板：默认排版与存储', () => {
-  it('新建影集内页默认走模板：单图整页大图，双图并列', () => {
+  it('新建影集内页一律按自由排版保存，初始位置仍参考模板摆好', () => {
     const layout = defaultLayoutFor({
       title: '测试影集',
       coverPhotoId: 'a',
@@ -142,7 +142,7 @@ describe('内页模板：默认排版与存储', () => {
       stylePreset: 'editorial',
     });
     expect(layout[0].template).toBeUndefined();
-    expect(layout.slice(1).map((p) => p.template)).toEqual(['full', 'full', 'full']);
+    expect(layout.slice(1).map((p) => p.template)).toEqual(['free', 'free', 'free']);
 
     const diary = defaultLayoutFor({
       title: '测试影集',
@@ -150,7 +150,7 @@ describe('内页模板：默认排版与存储', () => {
       photoIds: ['a', 'b', 'c'],
       stylePreset: 'diary',
     });
-    expect(diary.slice(1).map((p) => p.template)).toEqual(['duo', 'full']);
+    expect(diary.slice(1).map((p) => p.template)).toEqual(['free', 'free']);
     const duoPage = diary[1];
     const boxes = duoPage.elements.filter((el) => el.kind === 'photo');
     expect(boxes).toHaveLength(2);

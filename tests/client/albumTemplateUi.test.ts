@@ -4,12 +4,6 @@ import { describe, expect, it } from 'vitest';
 const editor = readFileSync(new URL('../../src/client/pages/AlbumEditor.tsx', import.meta.url), 'utf8');
 const css = readFileSync(new URL('../../src/client/styles/albums.css', import.meta.url), 'utf8');
 
-function rule(selector: string): string {
-  const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const match = css.match(new RegExp(`${escaped}\\s*\\{([^}]*)\\}`));
-  return match?.[1] ?? '';
-}
-
 function sliceBetween(source: string, start: string, end: string): string {
   const from = source.indexOf(start);
   expect(from, `找不到起点 ${start}`).toBeGreaterThanOrEqual(0);
@@ -18,63 +12,59 @@ function sliceBetween(source: string, start: string, end: string): string {
   return source.slice(from, to);
 }
 
-describe('内页模板：单页切换', () => {
-  it('排版页提供四种模板与自由排版选项', () => {
-    expect(editor).toContain('PAGE_TEMPLATE_IDS.map');
-    expect(editor).toContain('PAGE_TEMPLATES[templateId].label');
-    expect(editor).toContain('本页版式');
-    expect(editor).toContain('自由排版');
-    expect(editor).toContain('onClick={() => setPageTemplate(templateId)}');
-    expect(editor).toContain("onClick={() => setPageTemplate('free')}");
+describe('排版步骤：页面一律自由排版', () => {
+  it('「本页版式」区块已删除', () => {
+    expect(editor).not.toContain('本页版式');
+    expect(editor).not.toContain('PAGE_TEMPLATE_IDS');
+    expect(editor).not.toContain('PAGE_TEMPLATES');
+    expect(editor).not.toContain('setPageTemplate');
+    expect(editor).not.toContain('applyPageTemplate');
   });
 
-  it('切换模板时整页重新摆放，不改内容', () => {
-    const fn = sliceBetween(editor, 'const setPageTemplate =', 'const resetLayout');
-    expect(fn).toContain('applyPageTemplate(page, template)');
-    expect(fn).toContain('index === layoutPageIndex');
-    // 封面不参与模板切换
-    expect(fn).toContain('if (layoutPageIndex === 0) return;');
+  it('当前页模板恒为自由排版，所有元素都可拖动与缩放', () => {
+    expect(editor).toContain("const activeTemplate: AlbumPageTemplate = 'free';");
+    expect(editor).not.toContain("if (activeTemplate !== 'free') return;");
+    const drag = sliceBetween(editor, 'const startDrag =', 'const onDragMove');
+    expect(drag).not.toContain('activeTemplate');
+    const resize = sliceBetween(editor, 'const startResize =', 'const onResizeMove');
+    expect(resize).not.toContain('activeTemplate');
+    // 选中元素直接出现四角手柄，不再区分模板页
+    expect(editor).toContain('{selectedElementId === element.id');
+    expect(editor).not.toContain("activeTemplate === 'free' ? (");
+    expect(css).not.toContain('.layout-canvas:not(.template-free)');
   });
 
-  it('模板页不能手动拖动与缩放，自由排版才可以', () => {
-    expect(editor).toContain("if (activeTemplate !== 'free') return;");
-    expect(editor).toContain("activeTemplate === 'free' ? (");
-    expect(editor).toContain("normalizePageTemplate(layoutPages?.[layoutPageIndex]?.template)");
-    expect(editor).toContain("layoutPageIndex === 0 ? 'free' :");
-    expect(editor).toContain('template-${activeTemplate}');
-    expect(rule('.layout-canvas:not(.template-free) .layout-el')).toMatch(/cursor:\s*default/);
-  });
-
-  it('往模板页加照片或文字后自动按模板重排', () => {
+  it('往本页加照片或文字只追加元素，不按模板重排', () => {
     for (const anchor of ['const addPhotoToPage =', 'const addTextToPage =']) {
-      const fn = sliceBetween(editor, anchor, anchor.startsWith('const addPhotoToPage') ? 'const addTextToPage' : 'const addTextOnlyPage');
-      expect(fn).toContain('const next = { ...page, elements: [...page.elements, element] };');
-      expect(fn).toContain("return template === 'free' ? next : applyPageTemplate(next, template);");
+      const fn = sliceBetween(
+        editor,
+        anchor,
+        anchor.startsWith('const addPhotoToPage') ? 'const addTextToPage' : 'const addTextOnlyPage',
+      );
+      expect(fn).toContain('elements: [...page.elements, element]');
+      expect(fn).not.toContain('applyPageTemplate');
+      expect(fn).not.toContain('normalizePageTemplate');
     }
   });
 
-  it('文字页与空白页带各自的模板标记', () => {
-    expect(editor).toContain("template: 'text'");
-    expect(editor).toContain("applyPageTemplate(");
+  it('文字页与空白页都按自由排版保存', () => {
+    expect(editor).toContain("template: 'free', elements: [text]");
     expect(editor).toContain("template: 'free', elements: []");
+    expect(editor).not.toContain("template: 'text'");
   });
 
-  it('页缩略框显示当前模板，便于辨认', () => {
-    expect(editor).toContain('pageTemplateLabel(index === 0 ?');
-    expect(editor).toContain('function pageTemplateLabel');
+  it('页缩略框统一标注自由排版，不再显示模板名', () => {
+    expect(editor).toContain('自由排版 ·');
+    expect(editor).not.toContain('pageTemplateLabel');
   });
 });
 
-describe('内页模板：保留自由排版能力', () => {
-  it('自由排版仍可一页多图、加文字、排序与插入页', () => {
+describe('自由排版仍保留的能力', () => {
+  it('仍可一页多图、加文字、排序与插入页', () => {
     expect(editor).toContain('const addPhotoToPage');
     expect(editor).toContain('const addTextToPage');
     expect(editor).toContain('const reorderPage');
     expect(editor).toContain('insertAt(pages, at, page)');
     expect(editor).toContain('layout-photo-picker');
-  });
-
-  it('封面保持自由编辑，不显示内页模板选择', () => {
-    expect(editor).toContain('{layoutPageIndex > 0 && (');
   });
 });

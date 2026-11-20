@@ -520,11 +520,6 @@
   gap: 8px;
 }
 
-/* 模板页由版式自动摆放，不显示可拖拽的手型 */
-.layout-canvas:not(.template-free) .layout-el {
-  cursor: default;
-}
-
 /* 照片库只占前两行的高度，不再吃掉左栏剩余空间 */
 .layout-photo-field {
   display: flex;

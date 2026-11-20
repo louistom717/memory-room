@@ -418,12 +418,12 @@ export function defaultLayoutFor(params: {
   for (let i = 0; i < params.photoIds.length; i += perPage) {
     const slice = params.photoIds.slice(i, i + perPage);
     const pageNumber = pages.length + 1;
-    // 默认走模板：单图用整页大图，双图并行；之后可单页切成自由排版
-    const template: AlbumPageTemplate = slice.length >= 2 ? 'duo' : 'full';
-    const boxes = templatePhotoBoxes(template, slice.length);
+    // 初始位置参考模板摆好，但全部按自由排版保存：之后可直接拖动缩放，不再受模板约束
+    const seed: AlbumPageTemplate = slice.length >= 2 ? 'duo' : 'full';
+    const boxes = templatePhotoBoxes(seed, slice.length);
     pages.push({
       id: `page-${pageNumber}`,
-      template,
+      template: 'free',
       elements: slice.map((photoId, idx) => ({
         id: `page-${pageNumber}-photo-${idx + 1}`,
         kind: 'photo' as const,
