@@ -1031,6 +1031,7 @@ export default function AlbumEditor() {
                               style={{
                                 color: element.color,
                                 fontFamily: fontStack(element.fontFamily ?? typo.titleFont),
+                                fontWeight: element.bold ? 700 : undefined,
                                 fontSize: `${textFontSize({
                                   role: element.role ?? 'body',
                                   fontSize: element.fontSize,
@@ -1097,6 +1098,16 @@ export default function AlbumEditor() {
                                   onClick={() => updateElement(selectedElement.id, { fontFamily: 'sans' })}
                                 >
                                   无衬线
+                                </button>
+                                <button
+                                  className={`chip chip-bold ${selectedElement.bold ? 'active' : ''}`}
+                                  aria-pressed={selectedElement.bold === true}
+                                  aria-label="文字加粗"
+                                  onClick={() =>
+                                    updateElement(selectedElement.id, { bold: !selectedElement.bold })
+                                  }
+                                >
+                                  加粗
                                 </button>
                               </div>
                               <FontPicker

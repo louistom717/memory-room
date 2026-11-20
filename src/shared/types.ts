@@ -90,6 +90,8 @@ export interface AlbumLayoutElement {
   fontSize?: number;
   /** 文字字体：serif / sans 或内置字体 id；缺省时跟随影集标题字体 */
   fontFamily?: string;
+  /** 整块文字加粗；缺省表示常规字重 */
+  bold?: boolean;
 }
 
 /** 内页模板：整页大图 / 上图下文 / 双图并列 / 纯文字页，或自由排版。 */

@@ -39,6 +39,8 @@ export interface AlbumTextBlock {
   color?: string;
   fontSize?: number;
   fontFamily?: string;
+  /** 整块文字加粗 */
+  bold?: boolean;
 }
 
 const COLOR_PATTERN = /^#[0-9a-f]{6}$/i;
@@ -502,6 +504,7 @@ export function normalizeAlbumLayout(input: unknown): AlbumLayoutPage[] | null {
         if (fontSize !== undefined) element.fontSize = fontSize;
         const fontFamily = normalizeTextFontFamily(el.fontFamily);
         if (fontFamily) element.fontFamily = fontFamily;
+        if (el.bold === true) element.bold = true;
       }
       elements.push(element);
     });
@@ -604,6 +607,7 @@ export function buildAlbumPages(params: {
             color: normalizeTextColor(el.color),
             fontSize: normalizeTextFontSize(el.fontSize),
             fontFamily: normalizeTextFontFamily(el.fontFamily),
+            bold: el.bold === true,
           });
         }
       }

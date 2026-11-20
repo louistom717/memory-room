@@ -892,6 +892,11 @@
   border-color: var(--ink);
 }
 
+/* 「加粗」开关本身用粗体显示，一眼能看出它控制的是什么。 */
+.chip-bold {
+  font-weight: 700;
+}
+
 .typo-preview {
   aspect-ratio: 210 / 297;
   padding: 9% 8%;

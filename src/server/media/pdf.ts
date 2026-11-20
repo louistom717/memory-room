@@ -358,7 +358,11 @@ export async function renderAlbumPdf(input: RenderInput): Promise<Uint8Array> {
         lineWidth: (line) => font.widthOfTextAtSize(line, size),
       });
       for (const run of runs) {
+        // 加粗：PDF 只有常规字重时用轻微重描模拟，保证导出后能看出加粗。
         page.drawText(run.text, { x: run.x, y: run.y, size, font, color: ink });
+        if (tb.bold) {
+          page.drawText(run.text, { x: run.x + size * 0.035, y: run.y, size, font, color: ink });
+        }
       }
     }
 

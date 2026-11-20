@@ -225,6 +225,28 @@ describe('影集自由排版', () => {
     expect(pages[0].textBlocks?.[1].color).toBeUndefined();
   });
 
+  it('加粗随排版保存，并在渲染页透传；false/非布尔值不写入', () => {
+    const layout = normalizeAlbumLayout([
+      {
+        id: 'p1',
+        elements: [
+          { id: 't1', kind: 'text', text: '粗体', role: 'body', bold: true, x: 0.1, y: 0.1, w: 0.5, h: 0.2 },
+          { id: 't2', kind: 'text', text: '常规', role: 'body', bold: false, x: 0.1, y: 0.4, w: 0.5, h: 0.2 },
+        ],
+      },
+    ]);
+    expect(layout![0].elements[0].bold).toBe(true);
+    expect(layout![0].elements[1].bold).toBeUndefined();
+
+    const pages = buildAlbumPages({
+      album: { ...album('editorial'), layout: layout! },
+      photos,
+      notes: [],
+    });
+    expect(pages[0].textBlocks?.[0].bold).toBe(true);
+    expect(pages[0].textBlocks?.[1].bold).toBe(false);
+  });
+
   it('normalizeAlbumLayout 对非数组返回 null', () => {
     expect(normalizeAlbumLayout(null)).toBeNull();
     expect(normalizeAlbumLayout({ pages: [] })).toBeNull();

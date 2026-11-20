@@ -91,6 +91,7 @@ const albumLayoutElementSchema = z
     color: z.string().optional(),
     fontSize: z.number().optional(),
     fontFamily: z.string().max(64).optional(),
+    bold: z.boolean().optional(),
   })
   .passthrough();
 

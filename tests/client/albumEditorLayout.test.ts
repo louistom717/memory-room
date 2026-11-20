@@ -107,3 +107,19 @@ describe('影集排版：文字排列', () => {
     expect(pdf).toContain('vertical: verticalText');
   });
 });
+
+describe('字体：加粗开关', () => {
+  it('字体组提供加粗开关，再点一次取消', () => {
+    expect(editor).toContain('aria-pressed={selectedElement.bold === true}');
+    expect(editor).toContain('bold: !selectedElement.bold');
+    expect(editor).toContain('文字加粗');
+  });
+
+  it('加粗在编辑器、阅读页、书架封面与 PDF 都参与渲染', () => {
+    expect(editor).toContain('fontWeight: element.bold ? 700 : undefined');
+    expect(reader).toContain('fontWeight: block.bold ? 700 : undefined');
+    expect(cover).toContain('fontWeight: block.bold ? 700 : undefined');
+    // PDF 无真粗体时用轻微重描模拟
+    expect(pdf).toContain('if (tb.bold)');
+  });
+});

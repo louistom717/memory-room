@@ -82,6 +82,7 @@ export default function AlbumCover({
               height: `${block.h * 100}%`,
               color: block.color,
               fontFamily: fontStack(block.fontFamily ?? 'serif'),
+              fontWeight: block.bold ? 700 : undefined,
               fontSize: `${textFontSize(block)}cqw`,
               ...flow,
             }}
