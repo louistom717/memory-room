@@ -176,6 +176,26 @@ describe('影集：书名与版面文字', () => {
   });
 });
 
+describe('内页纸张：深色纸张与横向浏览', () => {
+  it('纸张列表包含多款深色纸，反向配浅色墨', () => {
+    const block = sliceBetween(editor, 'const PAPER_CHOICES', 'export default function AlbumEditor');
+    const dark = block.match(/background: '#(?:1|2|3)[0-9a-f]{5}', ink: '#[ef][0-9a-f]{5}'/gi) ?? [];
+    expect(dark.length).toBeGreaterThanOrEqual(3);
+    for (const label of ['墨夜纸', '深褐纸', '松墨纸', '玄青纸']) {
+      expect(block).toContain(label);
+    }
+  });
+
+  it('一行最多露出 8 种，其余用小而可拖动的横向滚动条查看', () => {
+    const choices = rule('.paper-choices');
+    expect(choices).toMatch(/grid-auto-flow:\s*column/);
+    expect(choices).toMatch(/max-width:\s*calc\(8 \* 104px \+ 7 \* 10px\)/);
+    expect(choices).toMatch(/overflow-x:\s*auto/);
+    expect(choices).toMatch(/overscroll-behavior-x:\s*contain/);
+    expect(choices).toMatch(/scrollbar-width:\s*thin/);
+  });
+});
+
 describe('影集排版：照片库限高两行并可滚轮浏览', () => {
   it('照片库只占两行高度，不再把左栏撑到整页', () => {
     const picker = rule('.layout-photo-picker');

@@ -65,6 +65,11 @@ const PAPER_CHOICES: { key: string; label: string; paper: AlbumPaper }[] = [
   { key: 'lifestyle', label: '暖米纸', paper: COVER_PAPER.lifestyle },
   { key: 'bw', label: '中性纸', paper: COVER_PAPER.bw },
   { key: 'academic', label: '深海纸', paper: COVER_PAPER.academic },
+  // 深色纸张：墨色反过来用浅色，适合夜景、银幕与安静的人像
+  { key: 'midnight', label: '墨夜纸', paper: { background: '#23252a', ink: '#e8e6df' } },
+  { key: 'walnut-dark', label: '深褐纸', paper: { background: '#3a2f26', ink: '#f1e6d4' } },
+  { key: 'pine', label: '松墨纸', paper: { background: '#22302b', ink: '#e6efe8' } },
+  { key: 'indigo', label: '玄青纸', paper: { background: '#1e2c3a', ink: '#e4edf5' } },
 ];
 
 export default function AlbumEditor() {
