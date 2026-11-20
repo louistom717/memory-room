@@ -23,4 +23,10 @@ describe('拍立得按照片比例完整显示', () => {
     expect(wallPage).toMatch(/entry\.type === 'polaroid' && item\.type === 'polaroid'/);
     expect(wallCss).toMatch(/\.wall-polaroid-resize\s*\{[^}]*cursor:\s*nwse-resize/);
   });
+
+  it('底部那行字可以选字体，字体库与影集、便签共用 FontPicker', () => {
+    expect(wallPage).toMatch(/<FontPicker\s+value=\{selected\.captionFont \?\? 'serif'\}/);
+    expect(wallPage).toMatch(/onChange=\{\(captionFont\) => updateSelected\(\{ captionFont \}/);
+    expect(wallPage).toMatch(/fontFamily: fontStack\(item\.captionFont \?\? 'serif'\)/);
+  });
 });

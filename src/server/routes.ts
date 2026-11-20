@@ -1579,6 +1579,8 @@ function normalizeWallItem(item: Record<string, unknown>): WallItem {
     };
   }
   if (type === 'polaroid') {
+    // 底部文字字体与影集共用同一套内置字体；非法值直接忽略，保持默认衬线
+    const captionFont = normalizeFontFamily(item.captionFont);
     return {
       ...base,
       type: 'polaroid',
@@ -1587,6 +1589,7 @@ function normalizeWallItem(item: Record<string, unknown>): WallItem {
       caption: typeof item.caption === 'string' ? item.caption.slice(0, 60) : '',
       width: clampWallShape(Number(item.width ?? 1)),
       height: clampWallShape(Number(item.height ?? 1)),
+      ...(captionFont ? { captionFont } : {}),
     };
   }
   return {

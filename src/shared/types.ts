@@ -268,6 +268,8 @@ export interface WallPolaroidItem {
   /** 相纸宽高相对基准尺寸的倍数；缺省时为 1，新贴的拍立得按照片比例初始化 */
   width?: number;
   height?: number;
+  /** 底部文字的字体（内置字体 id 或 serif / sans）；缺省时沿用默认衬线 */
+  captionFont?: string;
 }
 
 /** 工具栏绘制的图形：矩形、圆形（椭圆）、箭头、直线、画笔 */

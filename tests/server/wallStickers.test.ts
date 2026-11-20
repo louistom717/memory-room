@@ -146,6 +146,39 @@ describe('随心贴：贴纸上墙', () => {
     expect(after.get('tilt-polaroid')).toBe(-90);
   });
 
+  it('拍立得底部文字可选内置字体，非法值回落默认衬线，重启后保持', async () => {
+    const photo = await importOne(server.app, 'wall-caption-font.jpg', '#8a6f3a');
+    const wall = (await server.app.inject({ method: 'GET', url: '/api/wall' })).json();
+    const items = [
+      ...wall.items,
+      { id: 'caption-font', type: 'polaroid', photoId: photo.id, caption: '有字体', captionFont: 'st-kaiti', x: 0.2, y: 0.2, scale: 1, rotation: 0, zIndex: 31 },
+      { id: 'caption-sans', type: 'polaroid', photoId: photo.id, caption: '无衬线', captionFont: 'sans', x: 0.4, y: 0.2, scale: 1, rotation: 0, zIndex: 32 },
+      { id: 'caption-bad', type: 'polaroid', photoId: photo.id, caption: '非法', captionFont: 'no-such-font', x: 0.6, y: 0.2, scale: 1, rotation: 0, zIndex: 33 },
+    ];
+    const put = await server.app.inject({
+      method: 'PUT',
+      url: '/api/wall',
+      payload: { wallId: wall.currentWallId, items },
+    });
+    expect(put.statusCode).toBe(200);
+    const byId = new Map(
+      (put.json().items as { id: string; captionFont?: string }[]).map((entry) => [entry.id, entry]),
+    );
+    expect(byId.get('caption-font')?.captionFont).toBe('st-kaiti');
+    expect(byId.get('caption-sans')?.captionFont).toBe('sans');
+    // 非内置字体 id 直接忽略，保持默认衬线
+    expect(byId.get('caption-bad')?.captionFont).toBeUndefined();
+
+    await server.close();
+    server = await startServer(dir);
+    const after = (await server.app.inject({ method: 'GET', url: '/api/wall' })).json();
+    const saved = new Map(
+      (after.items as { id: string; captionFont?: string }[]).map((entry) => [entry.id, entry]),
+    );
+    expect(saved.get('caption-font')?.captionFont).toBe('st-kaiti');
+    expect(saved.get('caption-sans')?.captionFont).toBe('sans');
+  });
+
   it('引用不存在的贴纸会被拒绝，墙面保持原样', async () => {
     const wall = (await server.app.inject({ method: 'GET', url: '/api/wall' })).json();
     const res = await server.app.inject({

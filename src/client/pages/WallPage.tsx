@@ -1371,7 +1371,9 @@ export default function WallPage() {
                       <div className="wall-polaroid-photo">
                         {photo ? <img src={thumbUrl(photo, '640')} alt={photo.originalName} draggable={false} /> : null}
                       </div>
-                      <figcaption>{item.caption || (photo ? '写一行字…' : '照片不在了')}</figcaption>
+                      <figcaption style={{ fontFamily: fontStack(item.captionFont ?? 'serif') }}>
+                        {item.caption || (photo ? '写一行字…' : '照片不在了')}
+                      </figcaption>
                       <span
                         className="wall-polaroid-resize"
                         title="拖动改变相纸大小与形状"
@@ -1543,6 +1545,13 @@ export default function WallPage() {
                         onChange={(event) => updateSelected({ caption: event.target.value } as Partial<WallItem>)}
                       />
                     </label>
+                    <div className="wall-field">
+                      <span>字体</span>
+                      <FontPicker
+                        value={selected.captionFont ?? 'serif'}
+                        onChange={(captionFont) => updateSelected({ captionFont } as Partial<WallItem>)}
+                      />
+                    </div>
                     <button className="wall-ghost-btn" onClick={swapPhoto}>
                       换一张照片
                     </button>
