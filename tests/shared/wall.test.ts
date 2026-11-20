@@ -20,6 +20,7 @@ import {
   normalizePaperImage,
   normalizeCustomPapers,
   normalizeWallPoint,
+  normalizeStickerRotation,
   normalizeWallpaper,
   panWallView,
   patchWallNote,
@@ -214,6 +215,49 @@ describe('随心贴墙面数学与纸色', () => {
     expect(panWallView(start, 0.333, -0.337)).toEqual({ zoom: 1.5, panX: 10.33, panY: -4.34 });
     // 异常位移不会把墙面平移成 NaN
     expect(panWallView(start, Number.NaN, 5)).toEqual({ zoom: 1.5, panX: 10, panY: 1 });
+  });
+});
+
+describe('贴纸整圈旋转', () => {
+  it('整圈任意角度都可设，统一归一化到 (-180, 180]', () => {
+    expect(normalizeStickerRotation(0)).toBe(0);
+    expect(normalizeStickerRotation(90)).toBe(90);
+    expect(normalizeStickerRotation(180)).toBe(180);
+    expect(normalizeStickerRotation(270)).toBe(-90);
+    expect(normalizeStickerRotation(359.9)).toBe(-0.1);
+    expect(normalizeStickerRotation(360)).toBe(0);
+    expect(normalizeStickerRotation(450)).toBe(90);
+    expect(normalizeStickerRotation(-90)).toBe(-90);
+    expect(normalizeStickerRotation(-180)).toBe(180);
+    expect(normalizeStickerRotation(-270)).toBe(90);
+    expect(normalizeStickerRotation(-360)).toBe(0);
+    expect(normalizeStickerRotation(-450)).toBe(-90);
+  });
+
+  it('跨 180° 与 ±180° 边界时走近路，不累加成大角度', () => {
+    expect(normalizeStickerRotation(181)).toBe(-179);
+    expect(normalizeStickerRotation(-181)).toBe(179);
+    expect(normalizeStickerRotation(179.9)).toBe(179.9);
+    expect(normalizeStickerRotation(-179.9)).toBe(-179.9);
+    expect(normalizeStickerRotation(539)).toBe(179);
+    expect(normalizeStickerRotation(-539)).toBe(-179);
+    // 同一朝向永远落到同一个值
+    expect(normalizeStickerRotation(370)).toBe(normalizeStickerRotation(10));
+    expect(normalizeStickerRotation(-370)).toBe(normalizeStickerRotation(-10));
+  });
+
+  it('旧数据的角度原样保留，便签/拍立得的 ±15° 夹取不变', () => {
+    for (const angle of [-15, -12.3, -3, 0, 4.5, 15]) {
+      expect(normalizeStickerRotation(angle)).toBe(angle);
+    }
+    expect(clampTilt(90)).toBe(15);
+    expect(clampTilt(-90)).toBe(-15);
+    expect(clampTilt(Number.NaN)).toBe(0);
+  });
+
+  it('非法角度退回 0', () => {
+    expect(normalizeStickerRotation(Number.NaN)).toBe(0);
+    expect(normalizeStickerRotation(Number.POSITIVE_INFINITY)).toBe(0);
   });
 });
 

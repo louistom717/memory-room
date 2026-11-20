@@ -1,6 +1,6 @@
 import sharp from 'sharp';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { cleanupDir, startServer, tempDir, type TestServer } from './helpers.ts';
+import { cleanupDir, importOne, startServer, tempDir, type TestServer } from './helpers.ts';
 
 async function makePng(width = 80, height = 60): Promise<Buffer> {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">
@@ -94,6 +94,56 @@ describe('随心贴：贴纸上墙', () => {
     const after = (await server.app.inject({ method: 'GET', url: '/api/wall' })).json();
     expect(after.items).toHaveLength(1);
     expect(after.items[0]).toMatchObject({ stickerId: sticker.id, y: 1.35, zIndex: 7 });
+  });
+
+  it('贴纸整圈旋转归一化后落盘，重启保持；便签与拍立得仍只倾斜 ±15°', async () => {
+    const sticker = await createSticker('转一圈');
+    const note = (
+      await server.app.inject({ method: 'POST', url: '/api/notes', payload: { text: '保持轻微倾斜' } })
+    ).json();
+    const photo = await importOne(server.app, 'wall-rotation.jpg', '#3a6f8a');
+    const wall = (await server.app.inject({ method: 'GET', url: '/api/wall' })).json();
+
+    const items = [
+      ...wall.items,
+      { id: 'spin-90', type: 'sticker', stickerId: sticker.id, x: 0.1, y: 0.2, scale: 1, rotation: 90, zIndex: 21 },
+      { id: 'spin-180', type: 'sticker', stickerId: sticker.id, x: 0.2, y: 0.2, scale: 1, rotation: 180, zIndex: 22 },
+      { id: 'spin-270', type: 'sticker', stickerId: sticker.id, x: 0.3, y: 0.2, scale: 1, rotation: 270, zIndex: 23 },
+      { id: 'spin-neg', type: 'sticker', stickerId: sticker.id, x: 0.4, y: 0.2, scale: 1, rotation: -181, zIndex: 24 },
+      { id: 'spin-old', type: 'sticker', stickerId: sticker.id, x: 0.5, y: 0.2, scale: 1, rotation: -12.3, zIndex: 25 },
+      { id: 'tilt-note', type: 'note', noteId: note.id, x: 0.2, y: 0.7, scale: 1, rotation: 90, zIndex: 26 },
+      { id: 'tilt-polaroid', type: 'polaroid', photoId: photo.id, x: 0.6, y: 0.7, scale: 1, rotation: -90, zIndex: 27 },
+    ];
+    const put = await server.app.inject({
+      method: 'PUT',
+      url: '/api/wall',
+      payload: { wallId: wall.currentWallId, items },
+    });
+    expect(put.statusCode).toBe(200);
+
+    const rotations = (body: { items: { id: string; rotation: number }[] }) =>
+      new Map(body.items.map((entry) => [entry.id, entry.rotation]));
+    const saved = rotations(put.json());
+    expect(saved.get('spin-90')).toBe(90);
+    expect(saved.get('spin-180')).toBe(180);
+    expect(saved.get('spin-270')).toBe(-90);
+    expect(saved.get('spin-neg')).toBe(179);
+    // 旧数据里的轻微角度原样保留
+    expect(saved.get('spin-old')).toBe(-12.3);
+    // 便签与拍立得的夹取规则没有跟着放宽
+    expect(saved.get('tilt-note')).toBe(15);
+    expect(saved.get('tilt-polaroid')).toBe(-15);
+
+    await server.close();
+    server = await startServer(dir);
+    const after = rotations((await server.app.inject({ method: 'GET', url: '/api/wall' })).json());
+    expect(after.get('spin-90')).toBe(90);
+    expect(after.get('spin-180')).toBe(180);
+    expect(after.get('spin-270')).toBe(-90);
+    expect(after.get('spin-neg')).toBe(179);
+    expect(after.get('spin-old')).toBe(-12.3);
+    expect(after.get('tilt-note')).toBe(15);
+    expect(after.get('tilt-polaroid')).toBe(-15);
   });
 
   it('引用不存在的贴纸会被拒绝，墙面保持原样', async () => {

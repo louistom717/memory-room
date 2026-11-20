@@ -84,6 +84,18 @@ export function clampTilt(value: number): number {
   return Math.round(Math.min(WALL_MAX_TILT, Math.max(-WALL_MAX_TILT, n)) * 10) / 10;
 }
 
+/**
+ * 贴纸可以整圈旋转（便签、拍立得仍用 clampTilt 的 ±15° 倾斜）。
+ * 归一化到 (-180, 180]，精度 0.1°：270° 记为 -90°，-180° 记为 180°，
+ * 同一朝向永远只对应一个值，避免重启后角度越算越大。
+ */
+export function normalizeStickerRotation(value: number): number {
+  const n = Number.isFinite(value) ? value : 0;
+  const wrapped = (((n + 180) % 360) + 360) % 360 - 180;
+  const rounded = Math.round(wrapped * 10) / 10;
+  return rounded === -180 ? 180 : rounded;
+}
+
 /** 便签宽高倍数夹在 50%～240%。 */
 export function clampWallShape(value: number, fallback = 1): number {
   const n = Number.isFinite(value) ? value : fallback;

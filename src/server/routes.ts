@@ -69,6 +69,7 @@ import {
   normalizeCustomPapers,
   normalizePaperColor,
   normalizePaperImage,
+  normalizeStickerRotation,
   normalizeWall,
   normalizeWallpaper,
   normalizeWallPoint,
@@ -1514,7 +1515,8 @@ function normalizeWallItem(item: Record<string, unknown>): WallItem {
     x: normalizeWallPoint(x),
     y: normalizeWallPoint(y),
     scale: clampWallScale(scale),
-    rotation: clampTilt(rotation),
+    // 贴纸支持整圈旋转；便签与拍立得仍保持 ±15° 的轻微倾斜
+    rotation: type === 'sticker' ? normalizeStickerRotation(rotation) : clampTilt(rotation),
     zIndex: Number.isFinite(Number(item.zIndex)) ? Number(item.zIndex) : 1,
   };
   if (type === 'sticker') {
