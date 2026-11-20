@@ -172,6 +172,97 @@ describe('随心贴：工具栏图形', () => {
     expect((after.items as { id: string }[]).some((item) => item.id === 'bad-color')).toBe(false);
   });
 
+  it('直线与画笔保存轨迹点，重启后保持；轨迹非法整批拒绝', async () => {
+    const wall = await getWall();
+    const line = shape('line-1', {
+      shape: 'line',
+      points: [
+        { x: 2, y: 50 },
+        { x: 98, y: 50 },
+      ],
+      strokeColor: '#112233',
+      lineWidth: 5,
+    });
+    const brush = shape('brush-1', {
+      shape: 'brush',
+      points: [
+        { x: 0, y: 0 },
+        { x: 50, y: 20 },
+        { x: 100, y: 100 },
+      ],
+      strokeColor: '#445566',
+      lineWidth: 7,
+      fillEnabled: true,
+    });
+    const put = await saveWall(wall, [...wall.items, line, brush]);
+    expect(put.statusCode).toBe(200);
+    const saved = new Map(
+      (put.json().items as Record<string, unknown>[]).map((item) => [item.id as string, item]),
+    );
+    expect(saved.get('line-1')).toMatchObject({
+      shape: 'line',
+      points: [
+        { x: 2, y: 50 },
+        { x: 98, y: 50 },
+      ],
+      strokeColor: '#112233',
+      lineWidth: 5,
+      fillEnabled: false,
+    });
+    expect(saved.get('brush-1')).toMatchObject({
+      shape: 'brush',
+      points: [
+        { x: 0, y: 0 },
+        { x: 50, y: 20 },
+        { x: 100, y: 100 },
+      ],
+      strokeColor: '#445566',
+      lineWidth: 7,
+      // 画笔只保留颜色与粗细，不接受填充
+      fillEnabled: false,
+    });
+
+    await server.close();
+    server = await startServer(dir);
+    const afterRestart = new Map(
+      ((await getWall()).items as Record<string, unknown>[]).map((item) => [item.id as string, item]),
+    );
+    expect(afterRestart.get('line-1')).toMatchObject({
+      points: [
+        { x: 2, y: 50 },
+        { x: 98, y: 50 },
+      ],
+    });
+    expect(afterRestart.get('brush-1')).toMatchObject({
+      points: [
+        { x: 0, y: 0 },
+        { x: 50, y: 20 },
+        { x: 100, y: 100 },
+      ],
+    });
+
+    const before = await getWall();
+    const beforeIds = (before.items as { id: string }[]).map((item) => item.id);
+    const missingPoints = await saveWall(before, [
+      ...before.items,
+      shape('brush-missing', { shape: 'brush' }),
+    ]);
+    expect(missingPoints.statusCode).toBe(400);
+    const outOfRange = await saveWall(before, [
+      ...before.items,
+      shape('line-bad', { shape: 'line', points: [{ x: 0, y: 0 }, { x: 120, y: 0 }] }),
+    ]);
+    expect(outOfRange.statusCode).toBe(400);
+    const tooFew = await saveWall(before, [
+      ...before.items,
+      shape('line-short', { shape: 'line', points: [{ x: 0, y: 0 }] }),
+    ]);
+    expect(tooFew.statusCode).toBe(400);
+
+    const after = await getWall();
+    expect((after.items as { id: string }[]).map((item) => item.id)).toEqual(beforeIds);
+  });
+
   it('尺寸与线宽按范围校正，便签也能整圈旋转', async () => {
     const note = (
       await server.app.inject({ method: 'POST', url: '/api/notes', payload: { text: '旧物件仍在' } })

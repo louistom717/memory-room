@@ -14,6 +14,7 @@ import {
   WALLPAPERS,
   WALLPAPER_KEYS,
   WALL_MAX_SCALE,
+  WALL_MAX_SHAPE_POINTS,
   WALL_MIN_SCALE,
   WALL_NOTE_BASE,
   WALL_PAN_START_PX,
@@ -49,7 +50,13 @@ import type { WallNotePatch, WallView } from '../../shared/wall.ts';
 import type { Note, Photo, Sticker, Wall, WallItem, WallShapeItem, WallShapeKind } from '../../shared/types.ts';
 import '../styles/wall.css';
 
-const SHAPE_LABELS: Record<WallShapeKind, string> = { rect: '矩形', circle: '圆形', arrow: '箭头' };
+const SHAPE_LABELS: Record<WallShapeKind, string> = {
+  rect: '矩形',
+  circle: '圆形',
+  arrow: '箭头',
+  line: '直线',
+  brush: '画笔',
+};
 
 /** 图形用 SVG 绘制，缩放/旋转后仍是矢量，不会发虚或出现位图锯齿。 */
 function ShapeGraphic({
@@ -58,9 +65,10 @@ function ShapeGraphic({
   fillColor,
   fillEnabled,
   lineWidth,
+  points,
   width = 100,
   height = 100,
-}: Pick<WallShapeItem, 'shape' | 'strokeColor' | 'fillColor' | 'fillEnabled' | 'lineWidth'> & {
+}: Pick<WallShapeItem, 'shape' | 'strokeColor' | 'fillColor' | 'fillEnabled' | 'lineWidth' | 'points'> & {
   width?: number;
   height?: number;
 }) {
@@ -69,9 +77,14 @@ function ShapeGraphic({
   const h = Math.max(2, height);
   const stroke = Math.max(0.5, lineWidth);
   const pad = stroke / 2;
-  const fill = fillEnabled && shape !== 'arrow' ? fillColor : 'none';
+  const fill = fillEnabled && (shape === 'rect' || shape === 'circle') ? fillColor : 'none';
   const headLength = Math.min(w * 0.9, Math.min(w * 0.28, Math.max(10, h * 0.5)));
   const headHalf = Math.min(h * 0.32, headLength * 0.8);
+  // 直线与画笔都走同一条轨迹；点坐标是相对包围盒的 0～100
+  const trail =
+    (shape === 'line' || shape === 'brush') && points && points.length >= 2
+      ? points.map((point) => `${(point.x / 100) * w} ${(point.y / 100) * h}`).join(' L ')
+      : null;
   return (
     <svg
       className="wall-shape-svg"
@@ -80,7 +93,16 @@ function ShapeGraphic({
       shapeRendering="geometricPrecision"
       aria-hidden="true"
     >
-      {shape === 'rect' ? (
+      {trail ? (
+        <path
+          d={`M ${trail}`}
+          fill="none"
+          stroke={strokeColor}
+          strokeWidth={stroke}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      ) : shape === 'rect' ? (
         <rect
           x={pad}
           y={pad}
@@ -176,6 +198,7 @@ export default function WallPage() {
     top: number;
     width: number;
     height: number;
+    points: { x: number; y: number }[];
   } | null>(null);
 
   const wallRef = useRef<HTMLDivElement>(null);
@@ -613,16 +636,55 @@ export default function WallPage() {
     const start = toPoint(event.clientX, event.clientY);
     let latest = start;
     let moved = false;
+    // 直线取首尾两点；画笔沿途采样，落成物件时再折进 0～100 的包围盒坐标
+    const trail: { x: number; y: number }[] = [{ ...start }];
+    const isStroke = kind === 'line' || kind === 'brush';
+
+    const boundsOf = (points: { x: number; y: number }[]) => {
+      let minX = Infinity;
+      let minY = Infinity;
+      let maxX = -Infinity;
+      let maxY = -Infinity;
+      for (const point of points) {
+        minX = Math.min(minX, point.x);
+        minY = Math.min(minY, point.y);
+        maxX = Math.max(maxX, point.x);
+        maxY = Math.max(maxY, point.y);
+      }
+      return { minX, minY, maxX, maxY, width: maxX - minX, height: maxY - minY };
+    };
+
+    const pointsInBox = (
+      points: { x: number; y: number }[],
+      box: ReturnType<typeof boundsOf>,
+    ) =>
+      points.map((point) => ({
+        x: box.width > 1e-9 ? Math.round(((point.x - box.minX) / box.width) * 10000) / 100 : 50,
+        y: box.height > 1e-9 ? Math.round(((point.y - box.minY) / box.height) * 10000) / 100 : 50,
+      }));
 
     const onMove = (moveEvent: PointerEvent) => {
-      latest = toPoint(moveEvent.clientX, moveEvent.clientY);
+      const point = toPoint(moveEvent.clientX, moveEvent.clientY);
+      latest = point;
       moved = true;
+      if (kind === 'brush') {
+        const last = trail[trail.length - 1];
+        const distance = Math.hypot(
+          (point.x - last.x) * rect.width * zoom,
+          (point.y - last.y) * rect.height * zoom,
+        );
+        if (distance >= 2 && trail.length < WALL_MAX_SHAPE_POINTS) trail.push(point);
+      } else if (kind === 'line') {
+        trail.splice(0, trail.length, start, point);
+      }
+      const box = boundsOf(isStroke ? trail : [start, point]);
       setShapeDraft({
         shape: kind,
-        left: Math.min(start.x, latest.x),
-        top: Math.min(start.y, latest.y),
-        width: Math.abs(latest.x - start.x),
-        height: Math.abs(latest.y - start.y),
+        left: box.minX,
+        top: box.minY,
+        width: box.width,
+        height: box.height,
+        points: pointsInBox(isStroke ? trail : [start, point], box),
       });
     };
 
@@ -631,19 +693,32 @@ export default function WallPage() {
       window.removeEventListener('pointerup', finish);
       window.removeEventListener('pointercancel', finish);
       setShapeDraft(null);
-      const draggedWidth = Math.abs(latest.x - start.x) * rect.width * zoom;
-      const draggedHeight = Math.abs(latest.y - start.y) * rect.height * zoom;
+      const box = boundsOf(isStroke ? trail : [start, latest]);
+      const draggedWidth = box.width * rect.width * zoom;
+      const draggedHeight = box.height * rect.height * zoom;
       const dragged = moved && (draggedWidth >= 8 || draggedHeight >= 8);
       const fallback: [number, number] =
-        kind === 'rect' ? [180, 120] : kind === 'circle' ? [140, 140] : [220, 80];
+        kind === 'rect'
+          ? [180, 120]
+          : kind === 'circle'
+            ? [140, 140]
+            : kind === 'brush'
+              ? [160, 120]
+              : [220, 80];
       const widthPx = dragged ? Math.max(32, draggedWidth) : fallback[0];
       const heightPx = dragged ? Math.max(32, draggedHeight) : fallback[1];
+      let points: { x: number; y: number }[] | undefined;
+      if (kind === 'line') {
+        points = dragged ? pointsInBox(trail, box) : [{ x: 2, y: 50 }, { x: 98, y: 50 }];
+      } else if (kind === 'brush') {
+        points = dragged ? pointsInBox(trail, box) : [{ x: 50, y: 50 }, { x: 50, y: 50 }];
+      }
       const item: WallShapeItem = {
         id: crypto.randomUUID(),
         type: 'shape',
         shape: kind,
-        x: normalizeWallPoint(dragged ? (start.x + latest.x) / 2 : start.x),
-        y: normalizeWallPoint(dragged ? (start.y + latest.y) / 2 : start.y),
+        x: normalizeWallPoint(dragged ? (box.minX + box.maxX) / 2 : start.x),
+        y: normalizeWallPoint(dragged ? (box.minY + box.maxY) / 2 : start.y),
         scale: 1,
         rotation: 0,
         zIndex: zTop(itemsRef.current) + 1,
@@ -651,8 +726,9 @@ export default function WallPage() {
         height: clampWallShape(heightPx / WALL_SHAPE_BASE),
         strokeColor: WALL_SHAPE_STROKE,
         fillColor: WALL_SHAPE_FILL,
-        fillEnabled: kind !== 'arrow',
+        fillEnabled: kind === 'rect' || kind === 'circle',
         lineWidth: WALL_DEFAULT_LINE_WIDTH,
+        ...(points ? { points } : {}),
       };
       mutateItems((prev) => [...prev, item]);
       setSelectedId(item.id);
@@ -1004,7 +1080,7 @@ export default function WallPage() {
             </button>
             {toolMenuOpen ? (
               <div className="wall-menu wall-tool-menu">
-                {(['rect', 'circle', 'arrow'] as WallShapeKind[]).map((kind) => (
+                {(['rect', 'circle', 'arrow', 'line', 'brush'] as WallShapeKind[]).map((kind) => (
                   <button
                     key={kind}
                     className={tool === kind ? 'is-active' : ''}
@@ -1163,8 +1239,8 @@ export default function WallPage() {
                   style={{
                     left: `${(shapeDraft.left + shapeDraft.width / 2) * 100}%`,
                     top: `${(shapeDraft.top + shapeDraft.height / 2) * 100}%`,
-                    width: `${shapeDraft.width * 100}%`,
-                    height: `${shapeDraft.height * 100}%`,
+                    width: `${Math.max(shapeDraft.width, 0.01) * 100}%`,
+                    height: `${Math.max(shapeDraft.height, 0.01) * 100}%`,
                     transform: 'translate(-50%, -50%)',
                     zIndex: zTop(items) + 1,
                   }}
@@ -1173,8 +1249,9 @@ export default function WallPage() {
                     shape={shapeDraft.shape}
                     strokeColor={WALL_SHAPE_STROKE}
                     fillColor={WALL_SHAPE_FILL}
-                    fillEnabled={shapeDraft.shape !== 'arrow'}
+                    fillEnabled={shapeDraft.shape === 'rect' || shapeDraft.shape === 'circle'}
                     lineWidth={WALL_DEFAULT_LINE_WIDTH}
+                    points={shapeDraft.points}
                   />
                 </figure>
               ) : null}
@@ -1487,7 +1564,7 @@ export default function WallPage() {
                         onChange={(strokeColor) => updateSelected({ strokeColor } as Partial<WallItem>)}
                       />
                     </div>
-                    {selected.shape !== 'arrow' ? (
+                    {selected.shape === 'rect' || selected.shape === 'circle' ? (
                       <>
                         <label className="wall-check">
                           <input
@@ -1513,7 +1590,8 @@ export default function WallPage() {
                     ) : null}
                     <div className="wall-field">
                       <span>
-                        线宽 <em>{selected.lineWidth.toFixed(1)}</em>
+                        {selected.shape === 'line' || selected.shape === 'brush' ? '粗细' : '线宽'}{' '}
+                        <em>{selected.lineWidth.toFixed(1)}</em>
                       </span>
                       <input
                         type="range"

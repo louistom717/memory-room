@@ -270,8 +270,14 @@ export interface WallPolaroidItem {
   height?: number;
 }
 
-/** 工具栏绘制的图形：矩形、圆形（椭圆）、箭头 */
-export type WallShapeKind = 'rect' | 'circle' | 'arrow';
+/** 工具栏绘制的图形：矩形、圆形（椭圆）、箭头、直线、画笔 */
+export type WallShapeKind = 'rect' | 'circle' | 'arrow' | 'line' | 'brush';
+
+/** 直线与画笔的轨迹点，相对图形包围盒的 0～100 坐标 */
+export interface WallShapePoint {
+  x: number;
+  y: number;
+}
 
 /** 墙上的独立图形物件：与便签、拍立得、贴纸共用世界层的坐标与视图。 */
 export interface WallShapeItem {
@@ -293,6 +299,8 @@ export interface WallShapeItem {
   fillEnabled: boolean;
   /** 线宽（基准尺寸下的像素），与图形一起缩放 */
   lineWidth: number;
+  /** 直线/画笔的轨迹点（0～100），其他图形不使用 */
+  points?: WallShapePoint[];
 }
 
 export type WallItem = WallNoteItem | WallPolaroidItem | WallStickerItem | WallShapeItem;

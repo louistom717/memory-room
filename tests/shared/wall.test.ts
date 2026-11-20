@@ -23,6 +23,7 @@ import {
   normalizePaperImage,
   normalizeCustomPapers,
   normalizeShapeRotation,
+  normalizeShapePoints,
   normalizeWallColor,
   normalizeWallPoint,
   normalizeStickerRotation,
@@ -281,6 +282,20 @@ describe('右侧编辑面板的选中保持', () => {
     expect(keepWallSelection('sticker-1', items)).toBe('sticker-1');
     expect(keepWallSelection('removed', items)).toBeNull();
     expect(keepWallSelection(null, items)).toBeNull();
+  });
+});
+
+describe('直线与画笔轨迹', () => {
+  it('至少两个 0～100 的点，越界、缺字段或点太少都判非法', () => {
+    expect(normalizeShapePoints([{ x: 0, y: 0 }, { x: 100, y: 100 }])).toEqual([
+      { x: 0, y: 0 },
+      { x: 100, y: 100 },
+    ]);
+    expect(normalizeShapePoints([{ x: 0, y: 0 }])).toBeNull();
+    expect(normalizeShapePoints([{ x: 0, y: 0 }, { x: 101, y: 50 }])).toBeNull();
+    expect(normalizeShapePoints([{ x: 0, y: 0 }, { x: 50, y: -1 }])).toBeNull();
+    expect(normalizeShapePoints([{ x: 0, y: 0 }, { y: 50 }])).toBeNull();
+    expect(normalizeShapePoints('nope')).toBeNull();
   });
 });
 

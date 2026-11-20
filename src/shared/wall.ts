@@ -56,6 +56,8 @@ export const WALL_SHAPE_FILL = '#c1743c';
 export const WALL_DEFAULT_LINE_WIDTH = 3;
 export const WALL_MIN_LINE_WIDTH = 1;
 export const WALL_MAX_LINE_WIDTH = 24;
+/** 画笔轨迹最多保留的点数，避免异常数据撑爆墙面文件 */
+export const WALL_MAX_SHAPE_POINTS = 1200;
 export const WALL_MIN_SHAPE = 0.5;
 export const WALL_MAX_SHAPE = 2.4;
 
@@ -139,6 +141,21 @@ export function normalizeWallColor(value: unknown): string | null {
 export function clampWallLineWidth(value: number, fallback = WALL_DEFAULT_LINE_WIDTH): number {
   const n = Number.isFinite(value) ? value : fallback;
   return Math.round(Math.min(WALL_MAX_LINE_WIDTH, Math.max(WALL_MIN_LINE_WIDTH, n)) * 10) / 10;
+}
+
+/** 校验直线/画笔轨迹：至少 2 个点，坐标必须在 0～100；非法时返回 null。 */
+export function normalizeShapePoints(value: unknown): { x: number; y: number }[] | null {
+  if (!Array.isArray(value) || value.length < 2 || value.length > WALL_MAX_SHAPE_POINTS) return null;
+  const points: { x: number; y: number }[] = [];
+  for (const entry of value) {
+    if (!entry || typeof entry !== 'object') return null;
+    const x = Number((entry as { x?: unknown }).x);
+    const y = Number((entry as { y?: unknown }).y);
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
+    if (x < 0 || x > 100 || y < 0 || y > 100) return null;
+    points.push({ x: Math.round(x * 100) / 100, y: Math.round(y * 100) / 100 });
+  }
+  return points;
 }
 
 /** 便签宽高倍数夹在 50%～240%。 */

@@ -7,10 +7,12 @@ const wallPage = read('pages/WallPage.tsx');
 const wallCss = read('styles/wall.css');
 
 describe('随心贴：工具栏图形', () => {
-  it('头部有工具栏入口，能选矩形、圆形、箭头', () => {
+  it('头部有工具栏入口，能选矩形、圆形、箭头、直线、画笔', () => {
     expect(wallPage).toContain('工具栏');
-    expect(wallPage).toContain("SHAPE_LABELS: Record<WallShapeKind, string> = { rect: '矩形', circle: '圆形', arrow: '箭头' }");
-    expect(wallPage).toMatch(/\['rect', 'circle', 'arrow'\] as WallShapeKind\[\]/);
+    for (const label of ['矩形', '圆形', '箭头', '直线', '画笔']) {
+      expect(wallPage).toContain(`${label}`);
+    }
+    expect(wallPage).toMatch(/\['rect', 'circle', 'arrow', 'line', 'brush'\] as WallShapeKind\[\]/);
     expect(wallPage).toContain('按住拖动绘制');
   });
 
@@ -37,6 +39,9 @@ describe('随心贴：工具栏图形', () => {
     expect(wallPage).toContain('viewBox={`0 0 ${w} ${h}`}');
     expect(wallPage).toContain('const headLength');
     expect(wallPage).toMatch(/d=\{`M \$\{w - pad\} \$\{h \/ 2\} L \$\{w - headLength\}/);
+    // 直线与画笔走同一条矢量轨迹
+    expect(wallPage).toContain("(shape === 'line' || shape === 'brush') && points");
+    expect(wallPage).toContain('const trail');
     expect(wallCss).toMatch(/\.wall-shape-svg\s*\{[^}]*width: 100%/);
   });
 
@@ -51,8 +56,16 @@ describe('随心贴：工具栏图形', () => {
     expect(wallPage).toMatch(/label="填充颜色"[\s\S]{0,160}fillColor/);
     expect(wallPage).toContain('填充内部');
     expect(wallPage).toMatch(/checked=\{selected\.fillEnabled\}/);
-    expect(wallPage).toMatch(/线宽 <em>\{selected\.lineWidth\.toFixed\(1\)\}<\/em>/);
+    expect(wallPage).toContain("'粗细'");
+    expect(wallPage).toContain('selected.lineWidth.toFixed(1)');
     expect(wallPage).toContain('clampWallLineWidth(Number(event.target.value))');
+  });
+
+  it('直线与画笔只提供颜色和粗细，不出现填充选项', () => {
+    expect(wallPage).toMatch(/selected\.shape === 'rect' \|\| selected\.shape === 'circle' \? \(/);
+    expect(wallPage).toContain("const isStroke = kind === 'line' || kind === 'brush'");
+    expect(wallPage).toContain('pointsInBox(trail, box)');
+    expect(wallPage).toContain('WALL_MAX_SHAPE_POINTS');
   });
 
   it('图形、便签、拍立得都可整圈旋转与调层级', () => {

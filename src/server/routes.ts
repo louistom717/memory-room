@@ -70,6 +70,7 @@ import {
   normalizeCustomPapers,
   normalizePaperColor,
   normalizePaperImage,
+  normalizeShapePoints,
   normalizeShapeRotation,
   normalizeWall,
   normalizeWallColor,
@@ -1533,25 +1534,40 @@ function normalizeWallItem(item: Record<string, unknown>): WallItem {
   };
   if (type === 'shape') {
     const kind = item.shape;
-    if (kind !== 'rect' && kind !== 'circle' && kind !== 'arrow') bad('图形类型不合法');
+    if (
+      kind !== 'rect' &&
+      kind !== 'circle' &&
+      kind !== 'arrow' &&
+      kind !== 'line' &&
+      kind !== 'brush'
+    ) {
+      bad('图形类型不合法');
+    }
     // 颜色必须是 #rrggbb；给了非法值就整批拒绝，由 store.update 之前抛错保证不落盘
     const strokeColor =
       item.strokeColor === undefined ? WALL_SHAPE_STROKE : normalizeWallColor(item.strokeColor);
     if (!strokeColor) bad('图形边框色需为 #rrggbb');
     const fillColor = item.fillColor === undefined ? WALL_SHAPE_FILL : normalizeWallColor(item.fillColor);
     if (!fillColor) bad('图形填充色需为 #rrggbb');
-    return {
+    const fillable = kind === 'rect' || kind === 'circle';
+    const shapeItem: WallItem = {
       ...base,
       type: 'shape',
       shape: kind,
       strokeColor,
       fillColor,
-      fillEnabled:
-        item.fillEnabled === undefined ? kind !== 'arrow' : Boolean(item.fillEnabled),
+      fillEnabled: item.fillEnabled === undefined ? fillable : Boolean(item.fillEnabled),
       lineWidth: clampWallLineWidth(Number(item.lineWidth ?? 3)),
       width: clampWallShape(Number(item.width ?? 1)),
       height: clampWallShape(Number(item.height ?? 1)),
     };
+    if (kind === 'line' || kind === 'brush') {
+      const points = normalizeShapePoints(item.points);
+      if (!points) bad('直线/画笔的轨迹不合法');
+      shapeItem.points = points;
+      shapeItem.fillEnabled = false;
+    }
+    return shapeItem;
   }
   if (type === 'sticker') {
     return {
