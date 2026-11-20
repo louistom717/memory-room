@@ -989,7 +989,7 @@ export default function FootprintPage() {
               setPaletteOpen(!paletteOpen);
             }}
           >
-            更改颜色
+            自定义颜色
           </button>
           {paletteOpen && (
             <div className="fp-palette-box" id="fp-palette-box" role="group" aria-label="足迹配色">

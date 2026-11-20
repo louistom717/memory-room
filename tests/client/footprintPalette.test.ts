@@ -104,8 +104,19 @@ describe('点亮城市更醒目且没有扩散效果', () => {
 });
 
 describe('足迹配色可更改并持久化', () => {
-  it('「更改颜色」框内含已点亮、未点亮、边界线三个独立按钮与恢复默认', () => {
-    expect(source).toMatch(/更改颜色/);
+  it('「自定义颜色」按钮位于右上角搜索与缩放之间，弹层向下展开', () => {
+    expect(source).toMatch(/自定义颜色/);
+    expect(source).not.toMatch(/更改颜色/);
+    // 位置：右上角，计数与缩放控件之间；移动端同步上移。
+    expect(css).toMatch(/\.fp-palette\s*\{[^}]*right:\s*34px/);
+    expect(css).toMatch(/\.fp-palette\s*\{[^}]*top:\s*72px/);
+    expect(css).toMatch(/@media \(max-width: 900px\)[\s\S]*?\.fp-palette\s*\{[^}]*top:\s*60px/);
+    // 弹层从按钮下方展开，不再向上顶。
+    expect(css).toMatch(/\.fp-palette-box\s*\{[^}]*top:\s*calc\(100% \+ 8px\)/);
+    expect(css).not.toMatch(/\.fp-palette-box\s*\{[^}]*bottom:\s*calc\(100% \+ 8px\)/);
+  });
+
+  it('「自定义颜色」框内含已点亮、未点亮、边界线三个独立按钮与恢复默认', () => {
     expect(source).toMatch(/\{ key: 'lit', label: '已点亮'/);
     expect(source).toMatch(/\{ key: 'unlit', label: '未点亮'/);
     expect(source).toMatch(/\{ key: 'border', label: '边界线'/);

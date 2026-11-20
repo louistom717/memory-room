@@ -254,11 +254,11 @@
   border: 1px solid rgba(80, 78, 70, 0.6);
 }
 
-/* 足迹配色：一个「更改颜色」框，内含已点亮/未点亮/边界线三个独立按钮与恢复默认 */
+/* 自定义颜色：右上角、搜索框与缩放控件之间，弹层向下展开 */
 .fp-palette {
   position: absolute;
   right: 34px;
-  bottom: 58px;
+  top: 72px;
   z-index: 4;
 }
 
@@ -281,7 +281,7 @@
 .fp-palette-box {
   position: absolute;
   right: 0;
-  bottom: calc(100% + 8px);
+  top: calc(100% + 8px);
   width: 232px;
   padding: 12px;
   background: rgba(250, 249, 245, 0.98);
@@ -627,7 +627,7 @@
 
   .fp-palette {
     right: 20px;
-    bottom: 48px;
+    top: 60px;
   }
 }
 
