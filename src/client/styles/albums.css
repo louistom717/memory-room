@@ -531,6 +531,8 @@
   flex-direction: column;
   flex: 0 1 auto;
   min-height: 0;
+  /* 容器查询单位必须挂在父级：picker 自身是滚动容器，cqw 不能引用自己 */
+  container-type: inline-size;
 }
 
 /* 照片库只露出前两行，其余在库内用滚轮查看，避免左栏把排版面板撑得过高 */
@@ -541,11 +543,11 @@
   gap: 6px;
   flex: 0 1 auto;
   min-height: 0;
-  /* 三列两行：列宽 = (内容宽 - 两个列间距) / 3；再加列间距与上下内边距 */
-  container-type: inline-size;
-  max-height: calc(2 * ((100cqw - 12px) / 3) + 10px);
+  /* 三列两行：列宽 = (字段宽 - 左右内边距 - 两个列间距) / 3，再加行间距与上下内边距 */
+  max-height: calc(2 * ((100cqw - 16px) / 3) + 10px);
   overflow-y: auto;
   overscroll-behavior: contain;
+  scrollbar-width: thin;
   padding: 2px;
 }
 

@@ -16,8 +16,11 @@ describe('影集编辑器布局：按参考图重排', () => {
     // 限高后不再用 flex:1 吃掉整栏高度，改由两行缩略图决定
     expect(css).toMatch(/\.layout-photo-field\s*\{[^}]*flex:\s*0 1 auto/s);
     expect(css).toMatch(/\.layout-photo-field\s*\{[^}]*min-height:\s*0/s);
+    // cqw 只能查询祖先容器；picker 自己是滚动容器，容器类型必须放在父级字段上
+    expect(css).toMatch(/\.layout-photo-field\s*\{[^}]*container-type:\s*inline-size/s);
+    expect(css).not.toMatch(/\.layout-photo-picker\s*\{[^}]*container-type/s);
     expect(css).toMatch(
-      /\.layout-photo-picker\s*\{[^}]*max-height:\s*calc\(2 \* \(\(100cqw - 12px\) \/ 3\) \+ 10px\)/s,
+      /\.layout-photo-picker\s*\{[^}]*max-height:\s*calc\(2 \* \(\(100cqw - 16px\) \/ 3\) \+ 10px\)/s,
     );
     expect(css).toMatch(/\.layout-photo-picker\s*\{[^}]*overflow-y:\s*auto/s);
     expect(css).toMatch(/\.layout-photo-picker\s*\{[^}]*overscroll-behavior:\s*contain/s);
