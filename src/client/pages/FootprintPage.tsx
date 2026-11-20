@@ -10,6 +10,7 @@ import { excerpt, formatDateCN } from '../lib/format.ts';
 import { localDateKeyFromIso, todayKey } from '../../shared/dates.ts';
 import { cityByCode, isCityRecord, searchCities, type CityRecord } from '../../shared/cities.ts';
 import {
+  CHINA_LIT_FILL_ALPHA,
   CITY_BOUNDARY_STROKE,
   DEFAULT_FOOTPRINT_COLORS,
   chinaProvinceStroke,
@@ -301,6 +302,9 @@ export default function FootprintPage() {
     const litColor = footprintColors.lit;
     const unlitColor = footprintColors.unlit;
     const borderColor = footprintColors.border;
+    // 中国模式回到 v1.99：30% 点亮色叠在未点亮底图上；世界模式保持当前的不透明纯色。
+    const litAreaFill =
+      mode === 'china' ? footprintAlpha(litColor, CHINA_LIT_FILL_ALPHA) : litColor;
     const lit = locationsRef.current.filter(
       (l) => l.lit && Number.isFinite(l.lng) && Number.isFinite(l.lat),
     );
@@ -369,13 +373,13 @@ export default function FootprintPage() {
       ctx.stroke(chinaPath);
       ctx.restore();
 
-      // 点亮城市的行政边界：整块不透明填充 + 细描边，衬在分省界线之上、城市圆圈之下。
-      // 填充只由「已点亮」色决定，不再叠加底图，改「未点亮」不会影响已点亮区域的最终观感。
+      // 点亮城市的行政边界：整块填充 + 细描边，衬在分省界线之上、城市圆圈之下。
+      // 中国模式沿用 v1.99 的 30% 叠色（改「未点亮」会跟着变）；世界模式保持不透明纯色。
       if (lit.length > 0 && cityPaths.size > 0) {
         ctx.save();
         ctx.translate(view.x, view.y);
         ctx.scale(view.scale, view.scale);
-        ctx.fillStyle = litColor;
+        ctx.fillStyle = litAreaFill;
         ctx.strokeStyle = footprintAlpha(borderColor, 0.7);
         // 画布已按视图缩放：除以 scale 后，线宽在屏幕上保持恒定细线，
         // 城市被放大时相对轮廓自然变细，且不会随缩放变粗或糊边。

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   CHINA_MAIN_BOUNDS,
   CHINA_PROVINCE_STROKE,
+  CHINA_LIT_FILL_ALPHA,
   CITY_BOUNDARY_STROKE,
   DEFAULT_FOOTPRINT_COLORS,
   LIT_CITY_COLOR,
@@ -61,8 +62,13 @@ describe('已点亮城市的标记色', () => {
 describe('足迹三档配色', () => {
   it('默认配色就是现在的观感：深青绿点亮、米灰底图、深一档的边界线', () => {
     expect(DEFAULT_FOOTPRINT_COLORS).toEqual({ lit: '#2f6f63', unlit: '#e7e6e0', border: '#24584e' });
-    // 已点亮区域是不透明纯色填充，不再与未点亮底色混色。
+    // 中国模式沿用 v1.99 的 30% 叠色；点亮色本身仍是不透明色值。
     expect(alphaOf(DEFAULT_FOOTPRINT_COLORS.lit)).toBe(1);
+    expect(CHINA_LIT_FILL_ALPHA).toBeGreaterThan(0.18);
+    expect(CHINA_LIT_FILL_ALPHA).toBeLessThan(0.5);
+    expect(footprintAlpha(DEFAULT_FOOTPRINT_COLORS.lit, CHINA_LIT_FILL_ALPHA)).toBe(
+      'rgba(47, 111, 99, 0.3)',
+    );
     expect(footprintAlpha(DEFAULT_FOOTPRINT_COLORS.border, 0.7)).toBe(CITY_BOUNDARY_STROKE.color);
     expect(resolveFootprintColors(null)).toEqual(DEFAULT_FOOTPRINT_COLORS);
     expect(resolveFootprintColors('nope')).toEqual(DEFAULT_FOOTPRINT_COLORS);

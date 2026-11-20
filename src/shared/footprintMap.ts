@@ -27,6 +27,12 @@ export const CHINA_MAIN_BOUNDS = {
 export const LIT_CITY_COLOR = '#2f6f63';
 
 /**
+ * 中国模式下已点亮区域沿用的 v1.99 叠色比例：30% 点亮色叠在未点亮底图上，
+ * 因此改「未点亮」时中国模式的点亮区域会跟着变；世界模式不使用该比例，保持不透明纯色。
+ */
+export const CHINA_LIT_FILL_ALPHA = 0.3;
+
+/**
  * 已点亮城市的行政边界描边：由「边界线」色单独控制，与区域填充互不派生。
  * 边界数据按官方 adcode 取自 DataV GeoAtlas，见 public/geo/SOURCES.json。
  */

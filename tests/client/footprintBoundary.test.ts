@@ -27,22 +27,30 @@ describe('点亮城市绘制行政边界', () => {
     expect(source).toMatch(/if \(!cityPaths\.has\(code\)\)/);
   });
 
-  it('点亮城市先整块不透明填充并描边，再画城市圆圈与地区名', () => {
-    const fillAt = source.indexOf('ctx.fillStyle = litColor;');
+  it('中国模式回到 v1.99 半透明叠色，世界模式保持不透明纯色', () => {
+    // 模式分支：中国用 30% 叠色，世界用纯色。
+    expect(source).toMatch(
+      /const litAreaFill =\s*mode === 'china' \? footprintAlpha\(litColor, CHINA_LIT_FILL_ALPHA\) : litColor/,
+    );
+    const fillAt = source.indexOf('ctx.fillStyle = litAreaFill;');
     const dotsAt = source.indexOf('// 已点亮的城市');
     const labelsAt = source.indexOf('// 城市名');
     expect(fillAt).toBeGreaterThan(-1);
     expect(dotsAt).toBeGreaterThan(fillAt);
     expect(labelsAt).toBeGreaterThan(dotsAt);
-    // 填充只由「已点亮」色决定；描边由独立的「边界线」色控制，改一个不会带走另一个。
+    // 城市区域填充块只在 China 分支内，世界模式不会用到这块叠色。
+    const chinaAt = source.lastIndexOf("if (mode === 'china')", fillAt);
+    const blockEnd = source.indexOf('ctx.restore()', fillAt);
+    expect(chinaAt).toBeGreaterThan(-1);
+    expect(source.slice(chinaAt, blockEnd)).toContain('ctx.fillStyle = litAreaFill;');
+    // 世界模式的点亮标记仍是 100% 不透明的 litColor。
+    expect(source.indexOf('ctx.fillStyle = litColor;', blockEnd)).toBeGreaterThan(blockEnd);
+    // 不再直接写死某一种模式的填充，避免以后两条分支互相污染。
+    expect(source).not.toMatch(/ctx\.fillStyle = footprintAlpha\(litColor/);
+    // 填充与描边仍各自取色：描边只由「边界线」色控制。
     expect(source).toMatch(/const litColor = footprintColors\.lit/);
     expect(source).toMatch(/const borderColor = footprintColors\.border/);
-    expect(source).toMatch(/ctx\.fillStyle = litColor;/);
-    expect(source).not.toMatch(/footprintAlpha\(litColor/);
     expect(source).toMatch(/ctx\.strokeStyle = footprintAlpha\(borderColor, 0\.7\)/);
-    // 填充块内不出现未点亮色：改「未点亮」不会影响已点亮区域的最终观感。
-    const fillBlock = source.slice(fillAt, source.indexOf('ctx.restore()', fillAt));
-    expect(fillBlock).not.toMatch(/unlitColor/);
     expect(source).toMatch(/for \(const location of lit\) \{\s*const path = cityPaths\.get\(location\.cityCode\);/);
     expect(source).toMatch(/ctx\.fill\(path\);\s*ctx\.stroke\(path\);/);
   });

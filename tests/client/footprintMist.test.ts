@@ -13,7 +13,14 @@ describe('中国地图省界画在雾层之上', () => {
     expect(source.slice(provinceAt, provinceAt + 360)).toMatch(/ctx\.stroke\(chinaPath\)/);
   });
 
-  it('世界与中国共用同一个雾层基准，未点亮底色与雾层观感一致', () => {
+  it('中国模式用 v1.99 的 30% 叠色，世界模式点位保持不透明纯色', () => {
+    expect(source).toMatch(/mode === 'china' \? footprintAlpha\(litColor, CHINA_LIT_FILL_ALPHA\) : litColor/);
+    // 世界模式不套用叠色：发光点填充直接是 litColor。
+    expect(source).toMatch(/ctx\.fillStyle = litColor;/);
+    expect(source).not.toMatch(/ctx\.fillStyle = footprintAlpha\(litColor/);
+  });
+
+  it('两种模式共用同一个雾层基准，未点亮底色与雾层观感一致', () => {
     expect(source).toMatch(/fctx\.fillStyle = footprintAlpha\(unlitColor, 0\.84\)/);
     expect(source).not.toMatch(/mode === 'world' \? 0\.93/);
     expect(source).not.toMatch(/footprintAlpha\(unlitColor, mode/);
