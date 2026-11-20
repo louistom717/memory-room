@@ -33,7 +33,6 @@ import type {
 } from '../shared/types.ts';
 import { buildAlbumPages, normalizeAlbumLayout, normalizePageRatio, PAGE_PRESETS } from '../shared/albumLayout.ts';
 import { normalizeCoverPreset } from '../shared/coverPresets.ts';
-import { normalizeFootprintColors } from '../shared/footprintMap.ts';
 import {
   normalizeAlbumCoverColor,
   normalizeAlbumCoverColors,
@@ -209,16 +208,11 @@ export async function registerRoutes(app: FastifyInstance, ctx: RouteContext): P
   }));
 
   app.patch('/api/app', async (req) => {
-    const body = (req.body ?? {}) as { appName?: unknown; footprintColors?: unknown };
+    const body = (req.body ?? {}) as { appName?: unknown };
     if (body.appName !== undefined) {
       const name = asString(body.appName, 'appName').trim();
       if (!name || name.length > 40) bad('应用名需为 1～40 个字符');
       await store.setAppName(name);
-    }
-    if (body.footprintColors !== undefined) {
-      const colors = normalizeFootprintColors(body.footprintColors);
-      if (!colors) bad('足迹配色需为两个 #rrggbb 颜色');
-      await store.setFootprintColors(colors);
     }
     return { app: store.state.app };
   });

@@ -1,7 +1,5 @@
 import { geoMercator, geoNaturalEarth1, type GeoProjection } from 'd3-geo';
 import type { Feature, Geometry } from 'geojson';
-import { hexToRgb, normalizeHexColor, rgbToHex } from './color.ts';
-import type { FootprintColors } from './types.ts';
 
 /**
  * 世界地图以太平洋为中心：把 180° 经线放到画面正中，
@@ -27,55 +25,15 @@ export const CHINA_MAIN_BOUNDS = {
 export const LIT_CITY_COLOR = '#2f6f63';
 
 /**
- * 已点亮城市的行政边界改为由「已点亮」色单独派生：
- * 填充是整个色盘里最浅的一档、描边最深的一档，都不带透明度。
- * 这样改「未点亮」色不会透过半透明填充改变已点亮区域的外观，两色完全独立。
+ * 已点亮城市的行政边界：整块填充与底色明显区分，又保持纸感色调；
+ * 描边比填充深一档，边界线在缩放后仍然清晰。
  * 边界数据来自 geoBoundaries CHN ADM2（PDDL 1.0），见 public/geo/SOURCES.json。
  */
-export function footprintLitFill(lit: string): string {
-  return footprintShade(lit, 255, 0.72);
-}
-
-export function footprintLitStroke(lit: string): string {
-  return footprintShade(lit, 0, 0.25);
-}
-
-/** 足迹默认配色：未点亮区域沿用原来的米灰纸色，已点亮沿用城市标记的深青绿。 */
-export const DEFAULT_UNLIT_COLOR = '#e7e6e0';
-export const DEFAULT_FOOTPRINT_COLORS: FootprintColors = {
-  unlit: DEFAULT_UNLIT_COLOR,
-  lit: LIT_CITY_COLOR,
-};
-
-/** 校验并归一化用户保存的足迹配色；任一颜色缺失或非法都返回 null，由调用方回退默认值。 */
-export function normalizeFootprintColors(input: unknown): FootprintColors | null {
-  if (!input || typeof input !== 'object') return null;
-  const value = input as Record<string, unknown>;
-  const unlit = normalizeHexColor(value.unlit);
-  const lit = normalizeHexColor(value.lit);
-  return unlit && lit ? { unlit, lit } : null;
-}
-
-export function resolveFootprintColors(input: unknown): FootprintColors {
-  return normalizeFootprintColors(input) ?? DEFAULT_FOOTPRINT_COLORS;
-}
-
-/** 按比例混合到黑（target=0）或白（target=255），用于从底色派生海面与陆地。 */
-export function footprintShade(hex: string, target: 0 | 255, amount: number): string {
-  const { r, g, b } = hexToRgb(normalizeHexColor(hex) ?? DEFAULT_UNLIT_COLOR);
-  const ratio = Math.max(0, Math.min(1, amount));
-  return rgbToHex(
-    Math.round(r + (target - r) * ratio),
-    Math.round(g + (target - g) * ratio),
-    Math.round(b + (target - b) * ratio),
-  );
-}
-
-/** #rrggbb → rgba(...)，让已点亮色可以带透明度铺在底图上。 */
-export function footprintAlpha(hex: string, alpha: number): string {
-  const { r, g, b } = hexToRgb(normalizeHexColor(hex) ?? LIT_CITY_COLOR);
-  return `rgba(${r}, ${g}, ${b}, ${Math.max(0, Math.min(1, alpha))})`;
-}
+export const CITY_BOUNDARY_FILL = 'rgba(47, 111, 99, 0.3)';
+export const CITY_BOUNDARY_STROKE = {
+  color: 'rgba(36, 88, 78, 0.7)',
+  width: 1.1,
+} as const;
 
 /**
  * 中国地图的省份分界线要画在雾层之上：细、半透明，朦胧可见但不抢城市点位。

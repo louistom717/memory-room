@@ -12,7 +12,7 @@ import {
   SCHEMA_VERSION,
   wallFileSchema,
 } from '../../shared/schemas.ts';
-import type { AppConfig, DataState, FootprintColors } from '../../shared/types.ts';
+import type { AppConfig, DataState } from '../../shared/types.ts';
 import { nowIso } from '../../shared/dates.ts';
 import { normalizeExhibition } from '../../shared/exhibition.ts';
 import { normalizeAlbumRecord } from '../../shared/albumModel.ts';
@@ -44,7 +44,7 @@ function defaultApp(): AppConfig {
     appName: '我的影像室',
     createdAt: now,
     lastOpenedAt: now,
-    ui: { lastPostcardShownOn: null, exhibitionsRetiredAt: null, footprintColors: null },
+    ui: { lastPostcardShownOn: null, exhibitionsRetiredAt: null },
   };
 }
 
@@ -336,12 +336,6 @@ export class Store {
   async setAppName(name: string): Promise<void> {
     await this.update(['app'], (draft) => {
       draft.app.appName = name;
-    });
-  }
-
-  async setFootprintColors(colors: FootprintColors): Promise<void> {
-    await this.update(['app'], (draft) => {
-      draft.app.ui.footprintColors = { unlit: colors.unlit, lit: colors.lit };
     });
   }
 

@@ -242,52 +242,6 @@
   margin-left: 8px;
 }
 
-/* 足迹配色：未点亮/已点亮两个色块，点开复用同一套选色盘 */
-.fp-palette {
-  position: absolute;
-  right: 34px;
-  bottom: 58px;
-  display: flex;
-  gap: 8px;
-  z-index: 3;
-}
-
-.fp-swatch {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 10px;
-  font-size: 11px;
-  letter-spacing: 0.06em;
-  color: #55564f;
-  background: rgba(250, 249, 245, 0.82);
-  border: 1px solid rgba(43, 44, 42, 0.14);
-  backdrop-filter: blur(8px);
-}
-
-.fp-swatch i {
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  box-shadow: inset 0 0 0 1px rgba(43, 44, 42, 0.2);
-}
-
-.fp-swatch.on {
-  background: rgba(250, 249, 245, 0.98);
-  border-color: rgba(43, 44, 42, 0.46);
-}
-
-.fp-palette-pop {
-  position: absolute;
-  right: 0;
-  bottom: 38px;
-  width: 198px;
-  padding: 10px;
-  background: rgba(250, 249, 245, 0.98);
-  border: 1px solid rgba(43, 44, 42, 0.16);
-  box-shadow: 0 14px 34px rgba(30, 30, 28, 0.16);
-}
-
 .fp-disclaimer {
   position: absolute;
   right: 34px;

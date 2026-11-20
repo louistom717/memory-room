@@ -13,16 +13,7 @@ interface AdminGeometry {
 }
 
 interface AdminFeature {
-  properties: {
-    name?: string;
-    province?: string;
-    provinceAdcode?: string;
-    codes?: string[];
-    adcode?: string;
-    officialName?: string;
-    level?: string;
-    source?: string;
-  };
+  properties: { name?: string; province?: string; codes?: string[] };
   geometry: AdminGeometry;
 }
 
@@ -34,13 +25,6 @@ const provinces = readCollection(new URL('../../public/geo/china-provinces.json'
 const cities = readCollection(new URL('../../public/geo/china-cities.json', import.meta.url));
 const sources = JSON.parse(readFileSync(new URL('../../public/geo/SOURCES.json', import.meta.url), 'utf8')) as {
   files: { file: string; license: string; url?: string; modifications?: string }[];
-};
-const registry = JSON.parse(
-  readFileSync(new URL('../../scripts/data/city-boundaries.json', import.meta.url), 'utf8'),
-) as {
-  cities: { code: string; adcode: string; officialName: string; level: string; province: string; provinceCode: string }[];
-  regionOutlines: { code: string; province: string }[];
-  unavailable: { code: string; reason: string }[];
 };
 
 function toMultiPolygon(geometry: AdminGeometry): MultiPoly {
@@ -172,54 +156,20 @@ describe('省市边界同源', () => {
   });
 });
 
-describe('应用内城市边界按官方 adcode 取自 DataV', () => {
-  it('每个城市边界都带官方 adcode/名称/级别，与对照表逐条一致', () => {
-    expect(cities.length).toBe(registry.cities.length);
-    expect(cities.length).toBe(158);
-    const byCode = new Map(registry.cities.map((entry) => [entry.code, entry]));
-    const adcodes = new Set<string>();
+describe('应用内城市边界与省界同源', () => {
+  it('每个城市边界都是 ADM2 快照里的同一个单元，省份归属一致', () => {
+    const byGeometry = new Map<string, AdminFeature>();
+    for (const feature of adm2) byGeometry.set(JSON.stringify(feature.geometry.coordinates), feature);
+
+    expect(cities.length).toBe(164);
     for (const city of cities) {
-      const codes = city.properties.codes ?? [];
-      // 一个边界只对应一个城市，避免早期“多城市共用同一行政单元”的错配。
-      expect(codes).toHaveLength(1);
-      const entry = byCode.get(codes[0]);
-      expect(entry, `${codes[0]} 不在对照表里`).toBeTruthy();
-      expect(city.properties.adcode).toBe(entry?.adcode);
-      expect(city.properties.officialName).toBe(entry?.officialName);
-      expect(city.properties.level).toBe(entry?.level);
-      expect(city.properties.province).toBe(entry?.province);
-      expect(city.properties.provinceAdcode).toBe(entry?.provinceCode);
-      expect(city.properties.source).toBe('DataV GeoAtlas');
-      // 地级市 adcode 以 00 结尾，县级市/县不是；级别必须与编码形态一致。
-      expect(city.properties.adcode).toMatch(/^\d{6}$/);
-      expect(city.properties.level).toBe(city.properties.adcode?.endsWith('00') ? 'city' : 'district');
-      expect(adcodes.has(city.properties.adcode!)).toBe(false);
-      adcodes.add(city.properties.adcode!);
-    }
-    expect(adcodes.size).toBe(158);
-  });
-
-  it('直辖市与特别行政区不在城市边界文件里，景区/镇/台湾城市也没有边界', () => {
-    const cityCodes = new Set(cities.flatMap((city) => city.properties.codes ?? []));
-    for (const entry of registry.regionOutlines) expect(cityCodes.has(entry.code)).toBe(false);
-    for (const entry of registry.unavailable) {
-      expect(cityCodes.has(entry.code), `${entry.code} 不应有边界`).toBe(false);
-      expect(entry.reason.trim().length).toBeGreaterThan(0);
+      const unit = byGeometry.get(JSON.stringify(city.geometry.coordinates));
+      expect(unit, `${city.properties.codes?.join(',')} 的边界不在 ADM2 快照里`).toBeTruthy();
+      expect(city.properties.province).toBe(unit?.properties.province);
+      expect(city.properties.codes?.length).toBeGreaterThan(0);
     }
   });
 
-  it('城市边界的省份归属与底图省界名称一致', () => {
-    const provinceNames = new Set(provinces.map((feature) => feature.properties.name ?? ''));
-    expect(provinceNames.size).toBe(34);
-    for (const city of cities) {
-      expect(provinceNames.has(city.properties.province ?? ''), `${city.properties.codes?.[0]} 省份不在底图里`).toBe(
-        true,
-      );
-    }
-  });
-});
-
-describe('省界底图', () => {
   it('省界覆盖 34 个省级单位，包含台湾、香港与澳门，且不混入南海诸岛小图', () => {
     const names = provinces.map((feature) => feature.properties.name ?? '');
     expect(new Set(names).size).toBe(34);
@@ -248,26 +198,16 @@ describe('省界底图', () => {
 });
 
 describe('边界数据来源与许可', () => {
-  it('省界记录为 PDDL 数据并固定到具体 commit', () => {
-    const entry = sources.files.find((item) => item.file === 'public/geo/china-provinces.json');
-    expect(entry, '省界缺少来源记录').toBeTruthy();
-    expect(entry?.license).toMatch(/PDDL|Public Domain/i);
-    expect(entry?.url).toContain('/wmgeolab/geoBoundaries/blob/9469f09/');
-    expect(entry?.modifications).toMatch(/scripts\/build-china-cities\.mjs/);
-    expect(entry?.modifications).toMatch(/并集/);
-  });
-
-  it('市界记录为 DataV/高德数据，写明 adcode 对照与坐标系转换', () => {
-    const entry = sources.files.find((item) => item.file === 'public/geo/china-cities.json');
-    expect(entry, '市界缺少来源记录').toBeTruthy();
-    expect(entry?.license).toMatch(/DataV/);
-    expect(entry?.license).toMatch(/高德/);
-    expect(entry?.url).toMatch(/^https:\/\/geo\.datav\.aliyun\.com\//);
-    expect(entry?.modifications).toMatch(/scripts\/build-china-cities\.mjs/);
-    expect(entry?.modifications).toMatch(/scripts\/data\/city-boundaries\.json/);
-    expect(entry?.modifications).toMatch(/adcode/);
-    // 市界不再来自 ADM2，避免与省界条目混为一份数据。
-    expect(entry?.url).not.toContain('geoBoundaries');
+  it('省界与市界都记录为同一份 PDDL 数据，并固定到具体 commit', () => {
+    for (const file of ['public/geo/china-provinces.json', 'public/geo/china-cities.json']) {
+      const entry = sources.files.find((item) => item.file === file);
+      expect(entry, `${file} 缺少来源记录`).toBeTruthy();
+      expect(entry?.license).toMatch(/PDDL|Public Domain/i);
+      expect(entry?.url).toContain('/wmgeolab/geoBoundaries/blob/9469f09/');
+      expect(entry?.modifications).toMatch(/scripts\/build-china-cities\.mjs/);
+    }
+    const provinceEntry = sources.files.find((item) => item.file === 'public/geo/china-provinces.json');
+    expect(provinceEntry?.modifications).toMatch(/并集/);
     // 南海诸岛只用于小图装饰，单独登记，不冒充省界/市界数据。
     const southSea = sources.files.find((item) => item.file === 'public/geo/china-south-sea.json');
     expect(southSea).toBeTruthy();

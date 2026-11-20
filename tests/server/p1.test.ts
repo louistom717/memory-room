@@ -138,27 +138,52 @@ describe('P1 地基：数据持久化 / 导入 / 首页', () => {
     expect(bootstrap.app.appName).toBe('海边小屋');
   });
 
-  it('足迹配色持久化，重启后仍在；非法颜色被拒绝', async () => {
-    const invalid = await server.app.inject({
-      method: 'PATCH',
-      url: '/api/app',
-      payload: { footprintColors: { unlit: 'red', lit: '#ffffff' } },
+  it('旧版遗留的足迹配色字段不影响启动，已存足迹、照片与随笔引用保持不丢', async () => {
+    const photo = await importOne(server.app);
+    const noteRes = await server.app.inject({
+      method: 'POST',
+      url: '/api/notes',
+      payload: { text: '在杭州的第二天', photoIds: [photo.id], sourceModule: 'footprint' },
     });
-    expect(invalid.statusCode).toBe(400);
+    expect(noteRes.statusCode).toBe(201);
+    const note = noteRes.json();
 
-    const res = await server.app.inject({
-      method: 'PATCH',
-      url: '/api/app',
-      payload: { footprintColors: { unlit: '#1a2b3c', lit: '#ABCDEF' } },
+    const cityRes = await server.app.inject({
+      method: 'POST',
+      url: '/api/locations',
+      payload: { cityName: '杭州', lng: 120.155, lat: 30.274, visit: '2026-01-02' },
     });
-    expect(res.statusCode).toBe(200);
-    expect(res.json().app.ui.footprintColors).toEqual({ unlit: '#1a2b3c', lit: '#abcdef' });
+    expect(cityRes.statusCode).toBe(201);
+    const city = cityRes.json();
+    const patched = await server.app.inject({
+      method: 'PATCH',
+      url: `/api/locations/${city.id}`,
+      payload: { photoIds: [photo.id], noteIds: [note.id] },
+    });
+    expect(patched.statusCode).toBe(200);
+
+    // 模拟上一版数据：app.json 里还留着已移除的 ui.footprintColors 字段
+    const appFile = path.join(dataDir, 'app.json');
+    const app = JSON.parse(await readFile(appFile, 'utf8'));
+    app.ui = { ...app.ui, footprintColors: { unlit: '#101010', lit: '#eeeeee' } };
+    await writeFile(appFile, JSON.stringify(app), 'utf8');
 
     await server.close();
     server = await startServer(dataDir);
 
-    const bootstrap = (await server.app.inject({ method: 'GET', url: '/api/bootstrap' })).json();
-    expect(bootstrap.app.ui.footprintColors).toEqual({ unlit: '#1a2b3c', lit: '#abcdef' });
+    const boot = (await server.app.inject({ method: 'GET', url: '/api/bootstrap' })).json();
+    expect(boot.readOnly).toBe(false);
+    const footprint = (await server.app.inject({ method: 'GET', url: '/api/locations' })).json();
+    expect(footprint.locations).toHaveLength(1);
+    expect(footprint.locations[0]).toMatchObject({
+      cityName: '杭州',
+      visits: ['2026-01-02'],
+      photoIds: [photo.id],
+      noteIds: [note.id],
+    });
+    expect(footprint.notes.some((n: { id: string }) => n.id === note.id)).toBe(true);
+    const photos = (await server.app.inject({ method: 'GET', url: '/api/photos' })).json();
+    expect(photos.items.some((p: { id: string }) => p.id === photo.id)).toBe(true);
   });
 
   it('JSON 损坏时从 .bak 自动恢复；主备都损坏时进入只读且不清空数据', async () => {
