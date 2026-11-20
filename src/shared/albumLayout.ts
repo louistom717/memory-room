@@ -243,7 +243,8 @@ export function fitPhotoBoxAnchored(box: LayoutBox, aspect: number, pageRatio = 
 }
 
 /**
- * 以左上角为锚点等比缩放照片框：宽高比固定为照片比例，不超出页面，也不小于 min。
+ * 以左上角为锚点等比缩放照片框：宽高比固定为照片比例，默认不超出页面，也不小于 min。
+ * allowOverflow 让照片可以放大到页外（成品会在页边界处裁掉）。
  * deltaW / deltaH 为拖拽产生的宽度、高度变化量（页面归一化坐标）。
  */
 export function scalePhotoBox(
@@ -253,6 +254,7 @@ export function scalePhotoBox(
   deltaH: number,
   min = 0.05,
   pageRatio = 1,
+  allowOverflow = false,
 ): LayoutBox {
   if (!Number.isFinite(aspect) || aspect <= 0) return { ...box };
   const ratio = Number.isFinite(pageRatio) && pageRatio > 0 ? pageRatio : 1;
@@ -260,7 +262,9 @@ export function scalePhotoBox(
   const byWidth = box.w + deltaW;
   const byHeight = box.w + deltaH * normalizedAspect;
   const targetW = Math.abs(deltaW) >= Math.abs(deltaH * normalizedAspect) ? byWidth : byHeight;
-  const maxW = Math.min(1 - box.x, (1 - box.y) * normalizedAspect);
+  const maxW = allowOverflow
+    ? 3
+    : Math.min(1 - box.x, (1 - box.y) * normalizedAspect);
   const w = Math.min(Math.max(targetW, min), Math.max(min, maxW));
   return { x: box.x, y: box.y, w, h: w / normalizedAspect };
 }
@@ -269,7 +273,7 @@ export type ResizeCorner = 'nw' | 'ne' | 'sw' | 'se';
 
 /**
  * 以对角为锚点等比缩放照片框：拖四个角都能改变大小，
- * 但宽高比始终等于照片原图比例，且缩放后的框不超出页面。
+ * 但宽高比始终等于照片原图比例；默认缩放后的框不超出页面。
  */
 export function resizePhotoBoxAnchored(
   box: LayoutBox,
@@ -279,6 +283,7 @@ export function resizePhotoBoxAnchored(
   deltaH: number,
   min = 0.05,
   pageRatio = 1,
+  allowOverflow = false,
 ): LayoutBox {
   if (!Number.isFinite(aspect) || aspect <= 0) return { ...box };
   const ratio = Number.isFinite(pageRatio) && pageRatio > 0 ? pageRatio : 1;
@@ -292,7 +297,7 @@ export function resizePhotoBoxAnchored(
   const targetW = Math.abs(deltaW) >= Math.abs(deltaH * normalizedAspect) ? byWidth : byHeight;
   const maxW = right ? 1 - box.x : box.x + box.w;
   const maxH = bottom ? 1 - box.y : box.y + box.h;
-  const limit = Math.min(maxW, maxH * normalizedAspect);
+  const limit = allowOverflow ? 3 : Math.min(maxW, maxH * normalizedAspect);
   const w = Math.min(Math.max(targetW, min), Math.max(min, limit));
   const h = w / normalizedAspect;
   return {
@@ -326,9 +331,27 @@ export function resizeTextBox(
   };
 }
 
-export function clampPosition(x: number, y: number, w: number, h: number): { x: number; y: number } {
-  const width = Math.min(Math.max(w, 0.02), 1);
-  const height = Math.min(Math.max(h, 0.02), 1);
+/**
+ * 夹住元素位置。默认保证整块留在页面内；
+ * allowOverflow 用于照片：允许越出页边，但至少留一小截在页内，拖不丢。
+ */
+export function clampPosition(
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  allowOverflow = false,
+): { x: number; y: number } {
+  const width = Math.min(Math.max(w, 0.02), allowOverflow ? 3 : 1);
+  const height = Math.min(Math.max(h, 0.02), allowOverflow ? 3 : 1);
+  if (allowOverflow) {
+    const keepX = Math.min(0.15, width);
+    const keepY = Math.min(0.15, height);
+    return {
+      x: Math.min(Math.max(x, -width + keepX), 1 - keepX),
+      y: Math.min(Math.max(y, -height + keepY), 1 - keepY),
+    };
+  }
   return {
     x: Math.min(Math.max(x, 0), 1 - width),
     y: Math.min(Math.max(y, 0), 1 - height),
@@ -355,9 +378,12 @@ export function normalizeAlbumLayout(input: unknown): AlbumLayoutPage[] | null {
       const kind = el.kind === 'photo' || el.kind === 'text' ? el.kind : null;
       if (!kind) return;
       if (kind === 'photo' && typeof el.photoId !== 'string') return;
-      const w = Math.min(Math.max(toFinite(el.w, 0.5), 0.02), 1);
-      const h = Math.min(Math.max(toFinite(el.h, 0.5), 0.02), 1);
-      const pos = clampPosition(toFinite(el.x, 0.05), toFinite(el.y, 0.05), w, h);
+      // 照片允许越出版面：边框外的部分在阅读与 PDF 中会被页边界裁掉
+      const isPhoto = kind === 'photo';
+      const maxSize = isPhoto ? 3 : 1;
+      const w = Math.min(Math.max(toFinite(el.w, 0.5), 0.02), maxSize);
+      const h = Math.min(Math.max(toFinite(el.h, 0.5), 0.02), maxSize);
+      const pos = clampPosition(toFinite(el.x, 0.05), toFinite(el.y, 0.05), w, h, isPhoto);
       const element: AlbumLayoutElement = {
         id: typeof el.id === 'string' && el.id ? el.id : `page-${pageIndex + 1}-el-${elIndex + 1}`,
         kind,

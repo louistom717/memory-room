@@ -274,8 +274,14 @@ export default function AlbumEditor() {
     if (!drag || drag.id !== element.id) return;
     const dx = (event.clientX - drag.startX) / drag.width;
     const dy = (event.clientY - drag.startY) / drag.height;
-    // 用画面自身的宽高夹位置，照片才能贴住页面四边
-    const pos = clampPosition(drag.origX + dx, drag.origY + dy, drag.boxW, drag.boxH);
+    // 用画面自身的宽高夹位置；照片允许越出页边，阅读与导出时再裁到页内
+    const pos = clampPosition(
+      drag.origX + dx,
+      drag.origY + dy,
+      drag.boxW,
+      drag.boxH,
+      element.kind === 'photo',
+    );
     updateElement(element.id, { x: pos.x, y: pos.y, w: drag.boxW, h: drag.boxH });
   };
 
@@ -322,7 +328,7 @@ export default function AlbumEditor() {
     if (resize.corner === 'se') {
       updateElement(
         element.id,
-        scalePhotoBox(resize.box, resize.aspect, deltaW, deltaH, undefined, resize.pageRatio),
+        scalePhotoBox(resize.box, resize.aspect, deltaW, deltaH, undefined, resize.pageRatio, true),
       );
       return;
     }
@@ -336,6 +342,7 @@ export default function AlbumEditor() {
         deltaH,
         undefined,
         resize.pageRatio,
+        true,
       ),
     );
   };

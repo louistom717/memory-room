@@ -616,7 +616,8 @@
   aspect-ratio: 210 / 297;
   border: 1px solid var(--line-strong);
   box-shadow: var(--shadow-card);
-  overflow: hidden;
+  /* 排版时允许照片越出页边显示；阅读页与 PDF 再按页面裁切 */
+  overflow: visible;
   touch-action: none;
   user-select: none;
   /* 让文字字号可以用 cqw 跟随页面宽度缩放 */

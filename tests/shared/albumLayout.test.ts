@@ -7,6 +7,7 @@ import {
   fitPhotoBox,
   normalizeAlbumLayout,
   noteTextByPhoto,
+  resizePhotoBoxAnchored,
   scalePhotoBox,
 } from '../../src/shared/albumLayout.ts';
 import type { Album, AlbumLayoutPage, Note, Photo } from '../../src/shared/types.ts';
@@ -173,7 +174,7 @@ describe('影集自由排版', () => {
     expect(pages[0].textBlocks?.[0].role).toBe('title');
   });
 
-  it('normalizeAlbumLayout 把拖出页面的坐标夹回页面内，并丢弃无效元素', () => {
+  it('normalizeAlbumLayout 保留照片越界位置，文字仍夹回页面内，并丢弃无效元素', () => {
     const result = normalizeAlbumLayout([
       {
         id: 'p1',
@@ -188,8 +189,10 @@ describe('影集自由排版', () => {
     expect(result).not.toBeNull();
     expect(result![0].elements).toHaveLength(2);
     const photoEl = result![0].elements[0];
-    expect(photoEl.x).toBe(0);
-    expect(photoEl.y).toBeCloseTo(0.7, 6);
+    // 照片可以越出页边，但至少留 15% 在页内，拖不丢
+    expect(photoEl.x).toBeCloseTo(-0.35, 6);
+    expect(photoEl.y).toBeCloseTo(0.85, 6);
+    expect(photoEl.w).toBe(0.5);
     const textEl = result![0].elements[1];
     expect(textEl.x).toBeCloseTo(0.6, 6);
     expect(textEl.y).toBeCloseTo(0.6, 6);
@@ -227,6 +230,13 @@ describe('影集自由排版', () => {
   it('clampPosition 不让元素移出页面', () => {
     expect(clampPosition(-1, -1, 0.5, 0.5)).toEqual({ x: 0, y: 0 });
     expect(clampPosition(0.9, 0.9, 0.5, 0.5)).toEqual({ x: 0.5, y: 0.5 });
+  });
+
+  it('照片可以越出页边，但仍保留一小截在页内', () => {
+    expect(clampPosition(-0.4, -0.6, 0.5, 0.5, true)).toEqual({ x: -0.35, y: -0.35 });
+    expect(clampPosition(2, 2, 0.5, 0.5, true)).toEqual({ x: 0.85, y: 0.85 });
+    // 大于整页的照片也能放在页外
+    expect(clampPosition(-0.6, -0.6, 1.6, 1.6, true)).toEqual({ x: -0.6, y: -0.6 });
   });
 
   it('fitPhotoBox 把元素框收成照片比例，边界就是画面边界', () => {
@@ -271,5 +281,18 @@ describe('影集自由排版', () => {
     const tiny = scalePhotoBox(base, 2, -5, 0, 0.08);
     expect(tiny.w).toBeCloseTo(0.08, 6);
     expect(tiny.h).toBeCloseTo(0.04, 6);
+  });
+
+  it('照片允许放大到页外；成品仍只取页内部分', () => {
+    const base = { x: 0.2, y: 0.2, w: 0.4, h: 0.2 };
+    const over = scalePhotoBox(base, 2, 5, 0, undefined, 1, true);
+    expect(over.w).toBeCloseTo(3, 6);
+    expect(over.h).toBeCloseTo(1.5, 6);
+
+    const resized = resizePhotoBoxAnchored(base, 2, 'se', 5, 5, undefined, 1, true);
+    expect(resized.w).toBeCloseTo(3, 6);
+
+    // 不开越界时仍维持原页面边界约束
+    expect(scalePhotoBox(base, 2, 5, 0)).toEqual(scalePhotoBox(base, 2, 5, 0, undefined, 1, false));
   });
 });

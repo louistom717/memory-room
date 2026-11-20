@@ -4,6 +4,21 @@ import { describe, expect, it } from 'vitest';
 const editor = readFileSync(new URL('../../src/client/pages/AlbumEditor.tsx', import.meta.url), 'utf8');
 const css = readFileSync(new URL('../../src/client/styles/albums.css', import.meta.url), 'utf8');
 
+describe('影集编辑器布局：照片可越出页边', () => {
+  it('排版画布显示越界照片，阅读页仍裁到页边界', () => {
+    expect(css).toMatch(/\.layout-canvas\s*\{[^}]*overflow:\s*visible/s);
+    expect(css).toMatch(/\.reader-page\s*\{[^}]*overflow:\s*hidden/s);
+  });
+
+  it('拖动与缩放照片时传 allowOverflow，文字仍夹在页内', () => {
+    expect(editor).toMatch(/clampPosition\([\s\S]*?element\.kind === 'photo',\s*\)/);
+    expect(editor).toMatch(/scalePhotoBox\(resize\.box, resize\.aspect, deltaW, deltaH, undefined, resize\.pageRatio, true\)/);
+    expect(editor).toMatch(
+      /resizePhotoBoxAnchored\([\s\S]*?undefined,\s*resize\.pageRatio,\s*true,\s*\)/,
+    );
+  });
+});
+
 describe('影集编辑器布局：按参考图重排', () => {
   it('页面缩略图区只露出前六页，多余页面在区域内滚轮查看', () => {
     expect(css).toMatch(/\.layout-pages\s*\{[^}]*max-height:\s*186px/s);
