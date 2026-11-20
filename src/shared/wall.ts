@@ -206,8 +206,8 @@ export function upsertWallNote(notes: Note[], note: Note): Note[] {
   return [note, ...notes.filter((entry) => entry.id !== note.id)];
 }
 
-/** 右侧信息栏改便签正文或提醒时，替换对应随笔并刷新更新时间。 */
-export type WallNotePatch = Partial<Pick<Note, 'text' | 'calendarReminder'>>;
+/** 右侧信息栏改便签正文、字体或提醒时，替换对应随笔并刷新更新时间。 */
+export type WallNotePatch = Partial<Pick<Note, 'text' | 'calendarReminder' | 'fontFamily' | 'bold'>>;
 
 export function patchWallNote(
   notes: Note[],

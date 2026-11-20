@@ -215,3 +215,14 @@ describe('随心贴墙面数学与纸色', () => {
     expect(panWallView(start, Number.NaN, 5)).toEqual({ zoom: 1.5, panX: 10, panY: 1 });
   });
 });
+
+describe('便签字体', () => {
+  it('字体与加粗通过右侧信息栏补丁更新，未设置的旧便签保持原样', () => {
+    const notes = [note('a', '旧便签')];
+    const patched = patchWallNote(notes, 'a', { fontFamily: 'inter', bold: true }, '2026-01-01T00:00:00.000Z');
+    expect(patched[0].fontFamily).toBe('inter');
+    expect(patched[0].bold).toBe(true);
+    expect(patched[0].updatedAt).toBe('2026-01-01T00:00:00.000Z');
+    expect(notes[0].fontFamily).toBeUndefined();
+  });
+});

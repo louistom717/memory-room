@@ -179,6 +179,8 @@ export const api = {
       text?: string;
       photoIds?: string[];
       calendarReminder?: { enabled: boolean; month?: number; day?: number } | null;
+      fontFamily?: string | null;
+      bold?: boolean;
     },
   ) => request<Note>(`/api/notes/${id}`, jsonInit('PATCH', input)),
   deleteNote: (id: string) => request<{ ok: true }>(`/api/notes/${id}`, { method: 'DELETE' }),

@@ -6,6 +6,8 @@ import { api, ApiError, photoThumbUrlById, thumbUrl } from '../api.ts';
 import type { WallPayload } from '../api.ts';
 import { useApp } from '../state.ts';
 import ColorPicker from '../components/ColorPicker.tsx';
+import FontPicker from '../components/FontPicker.tsx';
+import { fontStack } from '../../shared/fonts.ts';
 import {
   PAPER_COLORS,
   WALLPAPERS,
@@ -350,6 +352,8 @@ export default function WallPage() {
         .updateNote(note.id, {
           text: note.text,
           calendarReminder: note.calendarReminder ?? null,
+          fontFamily: note.fontFamily ?? null,
+          bold: Boolean(note.bold),
         })
         .catch((err) => toast((err as ApiError).message, 'error'));
     }, 600);
@@ -878,6 +882,8 @@ export default function WallPage() {
                           height: `${WALL_NOTE_BASE * item.scale * (item.height ?? 1)}px`,
                           backgroundColor: item.paperColor,
                           color: ink,
+                          fontFamily: note?.fontFamily ? fontStack(note.fontFamily) : undefined,
+                          fontWeight: note?.bold ? 700 : undefined,
                           transform: `translate(-50%, -50%) rotate(${item.rotation}deg)`,
                           zIndex: item.zIndex,
                         }}
@@ -963,9 +969,30 @@ export default function WallPage() {
                         value={selectedNote.text}
                         rows={4}
                         maxLength={400}
+                        style={{
+                          fontFamily: fontStack(selectedNote.fontFamily ?? 'serif'),
+                          fontWeight: selectedNote.bold ? 700 : undefined,
+                        }}
                         onChange={(event) => updateNoteLocal(selectedNote.id, { text: event.target.value })}
                       />
                     </label>
+                    <div className="wall-field">
+                      <span>字体</span>
+                      <FontPicker
+                        value={selectedNote.fontFamily ?? 'serif'}
+                        onChange={(fontFamily) => updateNoteLocal(selectedNote.id, { fontFamily })}
+                      />
+                      <label className="wall-check">
+                        <input
+                          type="checkbox"
+                          checked={Boolean(selectedNote.bold)}
+                          onChange={(event) =>
+                            updateNoteLocal(selectedNote.id, { bold: event.target.checked })
+                          }
+                        />
+                        加粗
+                      </label>
+                    </div>
                     <div className="wall-field">
                       <span>纸色 / 自定义纸</span>
                       <div className="wall-swatches">

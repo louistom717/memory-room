@@ -37,6 +37,7 @@ import type {
 import { buildAlbumPages, normalizeAlbumLayout, normalizePageRatio, PAGE_PRESETS } from '../shared/albumLayout.ts';
 import { normalizeCoverPreset } from '../shared/coverPresets.ts';
 import { normalizeFootprintColors } from '../shared/footprintMap.ts';
+import { normalizeFontFamily } from '../shared/fonts.ts';
 import {
   normalizeAlbumCoverColor,
   normalizeAlbumCoverColors,
@@ -536,6 +537,15 @@ export async function registerRoutes(app: FastifyInstance, ctx: RouteContext): P
             repeatYearly: true,
           };
         }
+      }
+      if (body.fontFamily !== undefined) {
+        const family = normalizeFontFamily(body.fontFamily);
+        if (family) note.fontFamily = family;
+        else delete note.fontFamily;
+      }
+      if (typeof body.bold === 'boolean') {
+        if (body.bold) note.bold = true;
+        else delete note.bold;
       }
       note.updatedAt = nowIso();
     });

@@ -52,6 +52,10 @@ export interface Note {
   photoIds: string[];
   sourceModule: SourceModule;
   calendarReminder: CalendarReminder | null;
+  /** 便签字体（内置字体 id 或 serif / sans）；旧数据没有该字段时沿用默认衬线 */
+  fontFamily?: string;
+  /** 便签正文是否加粗 */
+  bold?: boolean;
 }
 
 export interface Location {

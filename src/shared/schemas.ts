@@ -49,6 +49,8 @@ export const noteSchema = z
     photoIds: z.array(z.string()).default([]),
     sourceModule: z.enum(['album', 'exhibition', 'wall', 'footprint', 'home', 'drawer']),
     calendarReminder: reminderSchema.nullable().default(null),
+    fontFamily: z.string().optional(),
+    bold: z.boolean().optional(),
   })
   .passthrough();
 
