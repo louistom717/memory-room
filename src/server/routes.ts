@@ -8,6 +8,7 @@ import type { JobRegistry } from './jobs.ts';
 import type { Store } from './store/store.ts';
 import { StoreError } from './store/store.ts';
 import { importPhotoFile } from './media/images.ts';
+import { relinkPhotos } from './media/relink.ts';
 import { loadCityGeoIndex } from './geoIndex.ts';
 import { collectPhotoRefs, removePhotoReferences } from './media/refs.ts';
 import { renderAlbumPdf, pdfSuggestedName } from './media/pdf.ts';
@@ -420,6 +421,18 @@ export async function registerRoutes(app: FastifyInstance, ctx: RouteContext): P
       removed: refs.length,
       affectedModules: [...new Set(refs.map((r) => r.label.split(' · ')[0]))],
     };
+  });
+
+  /** 把已导入的照片整理为硬链接：在用户指定的原图文件夹里按内容哈希找回原图，替换数据目录里的副本 */
+  app.post('/api/photos/relink', async (req) => {
+    if (store.readOnly) throw new StoreError('DATA_READONLY', store.readOnlyMessage ?? '只读模式', 503);
+    const body = (req.body ?? {}) as { folder?: unknown };
+    const folder = asString(body.folder, 'folder').trim();
+    if (!folder) bad('请填写原图所在的文件夹');
+    const abs = path.resolve(folder);
+    const info = await stat(abs).catch(() => null);
+    if (!info?.isDirectory()) bad('文件夹不存在或不可访问');
+    return relinkPhotos(store, abs);
   });
 
   app.get('/media/thumb/:id/:size', async (req, reply) => {

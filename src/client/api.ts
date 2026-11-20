@@ -9,6 +9,7 @@ import type {
   Note,
   Photo,
   PhotoRef,
+  PhotoRelinkResult,
   PostcardData,
   ReminderEntry,
   Wall,
@@ -154,6 +155,9 @@ export const api = {
     return pollJob(jobId);
   },
   job: (id: string) => request<ImportJobView>(`/api/jobs/${id}`),
+  /** 让服务端在指定文件夹里按内容哈希找回原图，把数据目录里的副本替换为硬链接 */
+  relinkPhotos: (folder: string) =>
+    request<PhotoRelinkResult>('/api/photos/relink', jsonInit('POST', { folder })),
 
   notes: (photoId?: string, limit?: number) => {
     const params = new URLSearchParams();

@@ -144,6 +144,36 @@
   font-size: 13px;
 }
 
+/* 整理照片存储：文件夹路径 + 开始按钮 */
+.settings-relink {
+  display: flex;
+  gap: 12px;
+  margin-top: 16px;
+  flex-wrap: wrap;
+}
+
+.settings-relink input {
+  flex: 1 1 320px;
+  min-width: 0;
+  padding: 9px 12px;
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 13px;
+  color: var(--ink);
+  background: rgba(255, 255, 255, 0.6);
+  border: 1px solid var(--line);
+}
+
+.settings-relink input:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+.settings-page.settings-dark .settings-relink input {
+  color: #f2eee6;
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(242, 238, 230, 0.3);
+}
+
 .settings-success {
   margin-top: 16px;
   padding: 14px 16px;

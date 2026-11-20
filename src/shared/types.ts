@@ -20,6 +20,21 @@ export interface Photo {
   deletedAt: string | null;
 }
 
+export interface PhotoRelinkResult {
+  /** 选中文件夹里检查过的文件数 */
+  scanned: number;
+  /** 库里待整理的照片总数 */
+  total: number;
+  /** 已替换为硬链接 */
+  converted: number;
+  /** 文件夹里找不到内容相同的原图 */
+  notFound: number;
+  /** 原图与数据目录不在同一分区，跳过 */
+  crossDevice: number;
+  /** 哈希 / 大小校验失败或替换失败 */
+  failed: number;
+}
+
 export interface CalendarReminder {
   enabled: boolean;
   month: number;

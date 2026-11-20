@@ -13,6 +13,7 @@ import {
   serializeHomeBackground,
   type HomeBackground,
 } from '../../shared/homeBackground.ts';
+import type { PhotoRelinkResult } from '../../shared/types.ts';
 import '../styles/settings.css';
 
 export default function SettingsPage() {
@@ -24,6 +25,10 @@ export default function SettingsPage() {
     null,
   );
   const [restoreError, setRestoreError] = useState<string | null>(null);
+  const [relinkFolder, setRelinkFolder] = useState('');
+  const [relinking, setRelinking] = useState(false);
+  const [relinkResult, setRelinkResult] = useState<PhotoRelinkResult | null>(null);
+  const [relinkError, setRelinkError] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const wallpaperRef = useRef<HTMLInputElement>(null);
   const [wallpaperBusy, setWallpaperBusy] = useState(false);
@@ -100,6 +105,31 @@ export default function SettingsPage() {
     } finally {
       setRestoring(false);
       if (fileRef.current) fileRef.current.value = '';
+    }
+  };
+
+  const runRelink = async () => {
+    const folder = relinkFolder.trim();
+    if (!folder) {
+      toast('请先填写照片原图所在的文件夹', 'error');
+      return;
+    }
+    setRelinking(true);
+    setRelinkError(null);
+    setRelinkResult(null);
+    try {
+      const result = await api.relinkPhotos(folder);
+      setRelinkResult(result);
+      if (result.converted > 0) {
+        refresh();
+        toast(`已把 ${result.converted} 张照片整理为硬链接`);
+      } else {
+        toast('这次没有需要整理的照片');
+      }
+    } catch (err) {
+      setRelinkError((err as ApiError).message);
+    } finally {
+      setRelinking(false);
     }
   };
 
@@ -252,6 +282,45 @@ export default function SettingsPage() {
             也可以直接整包拷贝这个目录完成备份；把整个目录放回新位置后，用 <code>MEMORY_DATA_DIR</code>{' '}
             指向它启动即可继续使用。
           </p>
+        </section>
+
+        <section className="settings-block">
+          <div className="settings-block-head">
+            <h2>整理照片存储</h2>
+            <span className="muted small">回收重复占用的空间</span>
+          </div>
+          <p className="muted">
+            导入时照片会在数据目录里再存一份。填写照片原图所在的文件夹，程序会按内容哈希找回匹配的原图，把数据目录里的副本替换为指向原图的硬链接：同一张照片只占一份磁盘空间，删除照片时也只移除数据目录里的那一份，不会动你的原始文件。
+          </p>
+          <p className="muted small">
+            只有与数据目录在同一分区的原图能转换；找不到、跨分区或校验不通过的照片会保持原样。
+          </p>
+          <div className="settings-relink">
+            <input
+              type="text"
+              value={relinkFolder}
+              placeholder="例如 D:\照片\2024"
+              disabled={relinking}
+              onChange={(e) => setRelinkFolder(e.target.value)}
+            />
+            <button className="btn" disabled={relinking} onClick={() => void runRelink()}>
+              {relinking ? '正在整理…' : '开始整理'}
+            </button>
+          </div>
+          {relinkError && <p className="settings-error">整理失败：{relinkError}</p>}
+          {relinkResult && (
+            <div className="settings-success">
+              <p>
+                整理完成，共 {relinkResult.total} 张已导入照片，文件夹内检查了 {relinkResult.scanned} 个文件。
+              </p>
+              <ul>
+                <li>已转换为硬链接：{relinkResult.converted}</li>
+                <li>找不到原图：{relinkResult.notFound}</li>
+                <li>跨分区跳过：{relinkResult.crossDevice}</li>
+                <li>校验失败：{relinkResult.failed}</li>
+              </ul>
+            </div>
+          )}
         </section>
 
         <footer className="settings-foot">
