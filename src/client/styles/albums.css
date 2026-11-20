@@ -1977,3 +1977,92 @@
     height: 64vh;
   }
 }
+
+/* 字体选择：每个选项用对应字体渲染，避免原生 option 一律用系统菜单字体 */
+.font-picker {
+  position: relative;
+  width: 100%;
+}
+
+.font-picker-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.font-picker-value {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 15px;
+}
+
+.font-picker-caret {
+  flex: none;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.font-picker-menu {
+  position: absolute;
+  z-index: 40;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  max-height: 320px;
+  overflow-y: auto;
+  padding: 6px;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: var(--shadow-card);
+}
+
+.font-picker-group {
+  margin: 8px 6px 2px;
+  color: var(--muted);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+}
+
+.font-picker-option {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 7px 8px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+  text-align: left;
+}
+
+.font-picker-option:hover:not(:disabled) {
+  background: rgba(36, 33, 29, 0.06);
+}
+
+.font-picker-option.active {
+  background: rgba(138, 106, 72, 0.14);
+}
+
+.font-picker-option:disabled {
+  color: var(--muted);
+  cursor: not-allowed;
+  opacity: 0.7;
+}
+
+.font-picker-label {
+  font-size: 17px;
+}
+
+.font-picker-sample {
+  flex: none;
+  color: var(--muted);
+  font-size: 12px;
+}
