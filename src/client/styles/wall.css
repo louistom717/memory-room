@@ -909,6 +909,65 @@
   }
 }
 
+/* ---------- 贴在墙上的贴纸 ---------- */
+.wall-sticker {
+  position: absolute;
+  margin: 0;
+  padding: 0;
+  touch-action: none;
+  cursor: grab;
+  transform-origin: center center;
+  user-select: none;
+}
+
+.wall-sticker img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+  filter: drop-shadow(0 6px 10px rgba(52, 38, 22, 0.18));
+}
+
+.wall-sticker.is-selected::after {
+  content: '';
+  position: absolute;
+  inset: -6px;
+  border: 1px dashed rgba(90, 66, 34, 0.55);
+  border-radius: 6px;
+  pointer-events: none;
+}
+
+.wall-sticker-resize {
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  width: 24px;
+  height: 24px;
+  cursor: nwse-resize;
+  touch-action: none;
+  z-index: 2;
+}
+
+.wall-sticker-resize::before {
+  content: '';
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  width: 8px;
+  height: 8px;
+  border-right: 2px solid rgba(90, 66, 34, 0.6);
+  border-bottom: 2px solid rgba(90, 66, 34, 0.6);
+  border-radius: 0 0 2px 0;
+  opacity: 0.4;
+  transition: opacity 160ms var(--ease);
+}
+
+.wall-sticker:hover .wall-sticker-resize::before,
+.wall-sticker.is-selected .wall-sticker-resize::before {
+  opacity: 0.95;
+}
+
 /* ---------- 贴纸库 ---------- */
 .sticker-shelf {
   position: fixed;
@@ -1041,6 +1100,22 @@
   font-size: 16px;
   border-radius: 50%;
   background: rgba(255, 253, 247, 0.9);
+}
+
+.sticker-card-put {
+  width: 100%;
+  padding: 5px 0;
+  border: 1px solid rgba(90, 72, 50, 0.3);
+  background: #f3ead9;
+  color: #3a322a;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.sticker-card-put:hover {
+  background: #6b5b45;
+  border-color: #6b5b45;
+  color: #fdf8ee;
 }
 
 /* ---------- 做贴纸 ---------- */

@@ -8,10 +8,12 @@ import { StickerStudio } from './StickerStudio.tsx';
 export interface StickerShelfProps {
   open: boolean;
   onClose: () => void;
+  /** 把贴纸贴上墙 */
+  onPick?: (sticker: Sticker) => void;
 }
 
 /** 贴纸库：查看、改名、删除，以及从图片导入新贴纸。 */
-export function StickerShelf({ open, onClose }: StickerShelfProps) {
+export function StickerShelf({ open, onClose, onPick }: StickerShelfProps) {
   const { toast } = useApp();
   const queryClient = useQueryClient();
   const [studioFile, setStudioFile] = useState<File | null>(null);
@@ -136,6 +138,11 @@ export function StickerShelf({ open, onClose }: StickerShelfProps) {
               >
                 ×
               </button>
+              {onPick ? (
+                <button className="sticker-card-put" onClick={() => onPick(sticker)}>
+                  贴上墙
+                </button>
+              ) : null}
             </li>
           ))}
         </ul>

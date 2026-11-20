@@ -49,3 +49,37 @@ describe('贴纸：抠图预览、手动补救与贴纸库', () => {
     expect(wallCss).toMatch(/\.sticker-shelf-grid\s*\{/);
   });
 });
+
+describe('贴纸：上墙交互', () => {
+  it('贴纸作为独立元素贴在墙的世界层里（跟随缩放平移）', () => {
+    // 与便签、拍立得同一层，随 wall-world 的 transform 一起缩放平移
+    expect(wallPage).toMatch(/item\.type === 'sticker'/);
+    expect(wallPage).toMatch(/className=\{`wall-sticker /);
+    expect(wallPage).toMatch(/left: `\$\{item\.x \* 100\}%`/);
+    expect(wallPage).toMatch(/zIndex: item\.zIndex/);
+    expect(wallPage).toMatch(/WALL_STICKER_BASE \* item\.scale/);
+  });
+
+  it('可拖动、可拖右下角改大小，并复用同一套选中与保存逻辑', () => {
+    expect(wallPage).toMatch(/onPointerDown=\{\(event\) => beginDrag\(event, item\)\}/);
+    expect(wallPage).toMatch(/className="wall-sticker-resize"/);
+    expect(wallPage).toMatch(/onPointerDown=\{\(event\) => beginResize\(event, item\)\}/);
+    expect(wallPage).toMatch(/entry\.type === 'sticker' && item\.type === 'sticker'/);
+    expect(wallPage).toMatch(/if \(moved\) queueSave\(\{ items: itemsRef\.current \}\)/);
+  });
+
+  it('从贴纸库贴上墙，按原比例初始化', () => {
+    expect(wallPage).toMatch(/onPick=\{addStickerToWall\}/);
+    expect(wallPage).toMatch(/type: 'sticker'/);
+    expect(wallPage).toMatch(/height: clampWallShape\(sticker\.height \/ sticker\.width\)/);
+    expect(shelf).toMatch(/onPick\(sticker\)/);
+    expect(shelf).toMatch(/贴上墙/);
+  });
+
+  it('贴纸被删掉时墙上不留坏图，层级与信息栏可用', () => {
+    expect(wallPage).toMatch(/if \(!sticker\) return null/);
+    expect(wallPage).toMatch(/selected\.type === 'sticker' \? '贴纸'/);
+    expect(wallCss).toMatch(/\.wall-sticker\s*\{/);
+    expect(wallCss).toMatch(/\.wall-sticker-resize\s*\{/);
+  });
+});

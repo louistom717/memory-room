@@ -247,6 +247,18 @@ export const wallItemSchema = z.discriminatedUnion('type', [
       zIndex: z.number(),
     })
     .passthrough(),
+  z
+    .object({
+      id: z.string(),
+      type: z.literal('sticker'),
+      stickerId: z.string(),
+      x: z.number(),
+      y: z.number(),
+      scale: z.number(),
+      rotation: z.number(),
+      zIndex: z.number(),
+    })
+    .passthrough(),
 ]);
 
 export const wallSchema = z

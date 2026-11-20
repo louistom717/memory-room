@@ -36,6 +36,8 @@ export const WALL_DEFAULT_SCALE = 1;
 /** 便签纸基准边长（px），实际宽高 = 基准 × scale × width/height */
 export const WALL_NOTE_BASE = 150;
 export const WALL_POLAROID_BASE = 158;
+/** 墙上贴纸的基准边长（px），实际宽高 = 基准 × scale × width/height */
+export const WALL_STICKER_BASE = 160;
 export const WALL_MIN_SHAPE = 0.5;
 export const WALL_MAX_SHAPE = 2.4;
 

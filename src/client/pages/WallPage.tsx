@@ -18,8 +18,10 @@ import {
   WALL_NOTE_BASE,
   WALL_PAN_START_PX,
   WALL_POLAROID_BASE,
+  WALL_STICKER_BASE,
   clampTilt,
   clampWallScale,
+  clampWallShape,
   inkForPaper,
   nextWallPlacement,
   normalizeCustomPapers,
@@ -37,7 +39,7 @@ import {
   zoomWallView,
 } from '../../shared/wall.ts';
 import type { WallNotePatch, WallView } from '../../shared/wall.ts';
-import type { Note, Photo, Wall, WallItem } from '../../shared/types.ts';
+import type { Note, Photo, Sticker, Wall, WallItem } from '../../shared/types.ts';
 import '../styles/wall.css';
 
 function todayMonthDay(): { month: number; day: number } {
@@ -58,6 +60,12 @@ export default function WallPage() {
   const { toast, openDrawer } = useApp();
   const queryClient = useQueryClient();
   const wallQuery = useQuery({ queryKey: ['wall'], queryFn: api.wall });
+  // 墙上贴纸要按 id 取图；与贴纸库面板共用同一份缓存
+  const stickerQuery = useQuery({ queryKey: ['stickers'], queryFn: api.stickers });
+  const stickerMap = useMemo(
+    () => new Map((stickerQuery.data?.items ?? []).map((sticker) => [sticker.id, sticker])),
+    [stickerQuery.data],
+  );
 
   const [walls, setWalls] = useState<Wall[]>([]);
   const [currentWallId, setCurrentWallId] = useState('');
@@ -295,7 +303,8 @@ export default function WallPage() {
             caption: string;
             width?: number;
             height?: number;
-          },
+          }
+        | { type: 'sticker'; stickerId: string; width: number; height: number },
     ) => {
       const spot = nextWallPlacement(itemsRef.current);
       const item = {
@@ -357,6 +366,18 @@ export default function WallPage() {
         toast('拍立得贴好了，可以写一行字');
       },
     });
+  };
+
+  const addStickerToWall = (sticker: Sticker) => {
+    addItem({
+      type: 'sticker',
+      stickerId: sticker.id,
+      width: 1,
+      // 按贴纸原比例初始化，贴上去不会被拉变形
+      height: clampWallShape(sticker.height / sticker.width),
+    });
+    setShelfOpen(false);
+    toast(`「${sticker.name}」贴上墙了`);
   };
 
   const queueNoteSave = (note: Note) => {
@@ -435,7 +456,12 @@ export default function WallPage() {
     if (event.button !== 0) return;
     setSelectedId(item.id);
     const zoom = viewRef.current.zoom || 1;
-    const base = item.type === 'polaroid' ? WALL_POLAROID_BASE : WALL_NOTE_BASE;
+    const base =
+      item.type === 'polaroid'
+        ? WALL_POLAROID_BASE
+        : item.type === 'sticker'
+          ? WALL_STICKER_BASE
+          : WALL_NOTE_BASE;
     const unit = base * (item.scale || 1) * zoom;
     if (unit <= 0) return;
     const startX = event.clientX;
@@ -457,6 +483,9 @@ export default function WallPage() {
             return { ...entry, width: shaped.width, height: shaped.height };
           }
           if (entry.type === 'polaroid' && item.type === 'polaroid') {
+            return { ...entry, width: shaped.width, height: shaped.height };
+          }
+          if (entry.type === 'sticker' && item.type === 'sticker') {
             return { ...entry, width: shaped.width, height: shaped.height };
           }
           return entry;
@@ -931,6 +960,33 @@ export default function WallPage() {
                       </figure>
                     );
                   }
+                  if (item.type === 'sticker') {
+                    const sticker = stickerMap.get(item.stickerId);
+                    // 贴纸在库里被删掉时，墙面上的这一处直接不渲染，不会留坏图
+                    if (!sticker) return null;
+                    return (
+                      <figure
+                        key={item.id}
+                        className={`wall-sticker ${selectedId === item.id ? 'is-selected' : ''}`}
+                        style={{
+                          left: `${item.x * 100}%`,
+                          top: `${item.y * 100}%`,
+                          width: `${WALL_STICKER_BASE * item.scale * (item.width ?? 1)}px`,
+                          height: `${WALL_STICKER_BASE * item.scale * (item.height ?? 1)}px`,
+                          transform: `translate(-50%, -50%) rotate(${item.rotation}deg)`,
+                          zIndex: item.zIndex,
+                        }}
+                        onPointerDown={(event) => beginDrag(event, item)}
+                      >
+                        <img src={api.stickerUrl(sticker.id)} alt={sticker.name} draggable={false} />
+                        <span
+                          className="wall-sticker-resize"
+                          title="拖动改变贴纸大小"
+                          onPointerDown={(event) => beginResize(event, item)}
+                        />
+                      </figure>
+                    );
+                  }
                   const photo = photoMap.get(item.photoId);
                   return (
                     <figure
@@ -983,7 +1039,9 @@ export default function WallPage() {
             {selected ? (
               <>
                 <div className="wall-inspector-head">
-                  <span>{selected.type === 'note' ? '便签' : '拍立得'}</span>
+                  <span>
+                    {selected.type === 'note' ? '便签' : selected.type === 'sticker' ? '贴纸' : '拍立得'}
+                  </span>
                   <button className="wall-text-btn" onClick={() => setSelectedId(null)}>
                     完成
                   </button>
@@ -1232,7 +1290,7 @@ export default function WallPage() {
         </div>
       ) : null}
 
-      <StickerShelf open={shelfOpen} onClose={() => setShelfOpen(false)} />
+      <StickerShelf open={shelfOpen} onClose={() => setShelfOpen(false)} onPick={addStickerToWall} />
     </div>
   );
 }

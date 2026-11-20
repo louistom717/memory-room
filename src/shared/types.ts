@@ -268,7 +268,22 @@ export interface WallPolaroidItem {
   height?: number;
 }
 
-export type WallItem = WallNoteItem | WallPolaroidItem;
+export type WallItem = WallNoteItem | WallPolaroidItem | WallStickerItem;
+
+/** 贴在墙上的贴纸：引用贴纸库里的一张透明 PNG。 */
+export interface WallStickerItem {
+  id: string;
+  type: 'sticker';
+  stickerId: string;
+  x: number;
+  y: number;
+  scale: number;
+  rotation: number;
+  zIndex: number;
+  /** 宽高相对基准尺寸的倍数，拖动右下角可单独拉伸 */
+  width?: number;
+  height?: number;
+}
 
 /** 随心贴的贴纸：抠好的透明 PNG，文件存在数据目录里，随数据一起备份。 */
 export interface Sticker {

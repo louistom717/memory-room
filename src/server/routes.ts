@@ -567,7 +567,7 @@ export async function registerRoutes(app: FastifyInstance, ctx: RouteContext): P
     await store.update(['notes', 'wall', 'locations'], (draft) => {
       draft.notes = draft.notes.filter((n) => n.id !== id);
       for (const wall of draft.wall.walls) {
-        wall.items = wall.items.filter((item) => item.noteId !== id);
+        wall.items = wall.items.filter((item) => !(item.type === 'note' && item.noteId === id));
         for (const item of wall.items) {
           if (item.type === 'polaroid' && item.noteId === id) item.noteId = null;
         }
@@ -997,11 +997,20 @@ export async function registerRoutes(app: FastifyInstance, ctx: RouteContext): P
     const { id } = req.params as { id: string };
     const sticker = store.state.stickers.find((entry) => entry.id === id);
     if (!sticker) throw new StoreError('STICKER_NOT_FOUND', '贴纸不存在', 404);
-    await store.update(['stickers'], (draft) => {
+    let removedFromWalls = 0;
+    await store.update(['stickers', 'wall'], (draft) => {
       draft.stickers = draft.stickers.filter((entry) => entry.id !== id);
+      // 墙面上引用这张贴纸的位置一并清掉，避免留下空白或坏图
+      for (const wall of draft.wall.walls) {
+        const before = wall.items.length;
+        wall.items = wall.items.filter(
+          (item) => !(item.type === 'sticker' && item.stickerId === id),
+        );
+        removedFromWalls += before - wall.items.length;
+      }
     });
     await rm(stickerAbs(sticker.path), { force: true }).catch(() => undefined);
-    return { ok: true };
+    return { ok: true, removedFromWalls };
   });
 
   app.get('/media/sticker/:id', async (req, reply) => {
@@ -1030,6 +1039,7 @@ export async function registerRoutes(app: FastifyInstance, ctx: RouteContext): P
 
     const photoIds = new Set(activePhotos(store).map((p) => p.id));
     const noteIds = new Set(store.state.notes.map((n) => n.id));
+    const stickerIds = new Set(store.state.stickers.map((s) => s.id));
     const seen = new Set<string>();
     const normalized = items.map((item) => {
       const next = normalizeWallItem(item);
@@ -1037,6 +1047,7 @@ export async function registerRoutes(app: FastifyInstance, ctx: RouteContext): P
       seen.add(next.id);
       if (next.type === 'note' && !noteIds.has(next.noteId)) bad('便签对应的随笔不存在');
       if (next.type === 'polaroid' && !photoIds.has(next.photoId)) bad('拍立得的照片不存在或已被删除');
+      if (next.type === 'sticker' && !stickerIds.has(next.stickerId)) bad('贴纸不存在或已被删除');
       // 自定义纸张引用的图片被删掉时退回纯色纸，不阻断整面墙的保存
       if (next.type === 'note' && next.paperImage && !photoIds.has(next.paperImage)) {
         next.paperImage = null;
@@ -1492,7 +1503,7 @@ export async function registerRoutes(app: FastifyInstance, ctx: RouteContext): P
 }
 
 function normalizeWallItem(item: Record<string, unknown>): WallItem {
-  const type = item.type === 'polaroid' ? 'polaroid' : 'note';
+  const type = item.type === 'polaroid' ? 'polaroid' : item.type === 'sticker' ? 'sticker' : 'note';
   const x = Number(item.x);
   const y = Number(item.y);
   const scale = Number(item.scale);
@@ -1506,6 +1517,15 @@ function normalizeWallItem(item: Record<string, unknown>): WallItem {
     rotation: clampTilt(rotation),
     zIndex: Number.isFinite(Number(item.zIndex)) ? Number(item.zIndex) : 1,
   };
+  if (type === 'sticker') {
+    return {
+      ...base,
+      type: 'sticker',
+      stickerId: asString(item.stickerId, 'stickerId'),
+      width: clampWallShape(Number(item.width ?? 1)),
+      height: clampWallShape(Number(item.height ?? 1)),
+    };
+  }
   if (type === 'polaroid') {
     return {
       ...base,
