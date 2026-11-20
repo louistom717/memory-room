@@ -54,6 +54,18 @@ export const TEXT_FONT_SIZE_MAX = 20;
 export const DEFAULT_TITLE_FONT_SIZE = 6;
 export const DEFAULT_BODY_FONT_SIZE = 2.6;
 
+/** 「文字内容」输入框的默认高度与可拖拽范围（px）。 */
+export const TEXT_BOX_DEFAULT_HEIGHT = 96;
+export const TEXT_BOX_MIN_HEIGHT = 60;
+export const TEXT_BOX_MAX_HEIGHT = 360;
+
+/** 拖拽左下角时按起始高度与位移算新高度，越界时夹回可读区间。 */
+export function clampTextBoxHeight(startHeight: number, deltaY: number): number {
+  const start = Number.isFinite(startHeight) ? startHeight : TEXT_BOX_DEFAULT_HEIGHT;
+  const delta = Number.isFinite(deltaY) ? deltaY : 0;
+  return Math.round(Math.max(TEXT_BOX_MIN_HEIGHT, Math.min(TEXT_BOX_MAX_HEIGHT, start + delta)));
+}
+
 /** 只接受 #rrggbb，避免把奇怪的字符串写进样式和 PDF。 */
 export function normalizeTextColor(value: unknown): string | undefined {
   return typeof value === 'string' && COLOR_PATTERN.test(value) ? value : undefined;

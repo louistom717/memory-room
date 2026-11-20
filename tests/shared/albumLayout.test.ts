@@ -1,9 +1,13 @@
 ﻿import { describe, expect, it } from 'vitest';
 import {
   STYLE_PRESETS,
+  TEXT_BOX_DEFAULT_HEIGHT,
+  TEXT_BOX_MAX_HEIGHT,
+  TEXT_BOX_MIN_HEIGHT,
   applyFontToRange,
   buildAlbumPages,
   clampPosition,
+  clampTextBoxHeight,
   defaultLayoutFor,
   fitPhotoBox,
   normalizeAlbumLayout,
@@ -497,6 +501,17 @@ describe('块内分段字体', () => {
     expect(pages[0].textBlocks?.[0].text).toBe('甲乙丙');
     expect(pages[0].textBlocks?.[0].fontRuns).toEqual([{ start: 0, end: 1, fontFamily: 'kaiti' }]);
     expect(pages[0].textBlocks?.[1].fontRuns).toBeUndefined();
+  });
+});
+
+describe('文字内容框高度', () => {
+  it('拖拽位移直接加到起始高度上，越界时夹在可读区间', () => {
+    expect(clampTextBoxHeight(TEXT_BOX_DEFAULT_HEIGHT, 40)).toBe(TEXT_BOX_DEFAULT_HEIGHT + 40);
+    expect(clampTextBoxHeight(TEXT_BOX_DEFAULT_HEIGHT, -20)).toBe(TEXT_BOX_DEFAULT_HEIGHT - 20);
+    expect(clampTextBoxHeight(80, -500)).toBe(TEXT_BOX_MIN_HEIGHT);
+    expect(clampTextBoxHeight(80, 5000)).toBe(TEXT_BOX_MAX_HEIGHT);
+    expect(clampTextBoxHeight(Number.NaN, Number.NaN)).toBe(TEXT_BOX_DEFAULT_HEIGHT);
+    expect(clampTextBoxHeight(90.4, 10.2)).toBe(101);
   });
 });
 

@@ -9,14 +9,25 @@ const albumsPage = readFileSync(new URL('../../src/client/pages/AlbumsPage.tsx',
 const pdf = readFileSync(new URL('../../src/server/media/pdf.ts', import.meta.url), 'utf8');
 
 describe('文字检查器留白', () => {
-  it('文字内容跨两行、字体与颜色叠在右栏，文字排列独占整行', () => {
+  it('文字内容不再被拉长，右栏从顶部起排，字体组整体上收', () => {
     expect(css).toMatch(
       /\.layout-inspector-inline\s*\{[^}]*grid-template-areas:\s*"text font"\s*"text style"\s*"flow flow"/s,
     );
     // 旧的三列并排会让颜色盘撑高整行，留下大片空白
     expect(css).not.toMatch(/grid-template-columns:\s*minmax\(0,\s*1\.4fr\)/);
     expect(css).toMatch(/\.layout-inspector-inline \.layout-text-flow\s*\{[^}]*grid-area:\s*flow/s);
-    expect(css).toMatch(/\.layout-inspector-inline \.layout-inspect-text \.textarea\s*\{[^}]*flex:\s*1/s);
+    // 右列不再被拉伸，输入框也不再 flex:1 撑满
+    expect(css).toMatch(/\.layout-inspector-inline\s*\{[^}]*align-items:\s*start/s);
+    expect(css).toMatch(/\.layout-inspector-inline \.layout-inspect-text \.textarea\s*\{[^}]*flex:\s*none/s);
+  });
+
+  it('文字内容框改为左下角把手拖拽调高，关闭原生右下角缩放', () => {
+    expect(css).toMatch(/\.layout-inspect-text\s*\{[^}]*position:\s*relative/s);
+    expect(css).toMatch(/\.layout-textarea-grip\s*\{[^}]*bottom:\s*0/s);
+    expect(css).toMatch(/\.layout-textarea-grip\s*\{[^}]*cursor:\s*nesw-resize/s);
+    expect(css).toMatch(/\.layout-inspector-inline \.layout-inspect-text \.textarea\s*\{[^}]*resize:\s*none/s);
+    expect(editor).toContain('clampTextBoxHeight(state.startHeight, event.clientY - state.startY)');
+    expect(editor).toContain('aria-label="拖动调整文字内容框高度"');
   });
 });
 

@@ -18,8 +18,10 @@ import {
   STYLE_PRESETS,
   TEXT_FONT_SIZE_MAX,
   TEXT_FONT_SIZE_MIN,
+  TEXT_BOX_DEFAULT_HEIGHT,
   applyFontToRange,
   clampPosition,
+  clampTextBoxHeight,
   defaultLayoutFor,
   planPhotoPlacement,
   fitPhotoBoxAnchored,
@@ -135,6 +137,8 @@ export default function AlbumEditor() {
   const pageDragIndex = useRef<number | null>(null);
   /** 「文字内容」框最后一次选区；改字体时用它判断是否只改选中段。 */
   const textSelectionRef = useRef<{ id: string; start: number; end: number } | null>(null);
+  const textBoxResizeRef = useRef<{ startY: number; startHeight: number } | null>(null);
+  const [textBoxHeight, setTextBoxHeight] = useState(TEXT_BOX_DEFAULT_HEIGHT);
 
   useEffect(() => {
     if (!isEdit || !albumQuery.data || hydrated) return;
@@ -1108,6 +1112,7 @@ export default function AlbumEditor() {
                               <span>文字内容</span>
                               <textarea
                                 className="textarea"
+                                style={{ height: textBoxHeight }}
                                 value={selectedElement.text ?? ''}
                                 onSelect={(event) => {
                                   textSelectionRef.current = {
@@ -1133,6 +1138,34 @@ export default function AlbumEditor() {
                                       selectedElement.fontRuns,
                                     ),
                                   });
+                                }}
+                              />
+                              <span
+                                className="layout-textarea-grip"
+                                role="separator"
+                                aria-label="拖动调整文字内容框高度"
+                                title="拖动调整高度"
+                                onPointerDown={(event) => {
+                                  event.preventDefault();
+                                  event.currentTarget.setPointerCapture(event.pointerId);
+                                  textBoxResizeRef.current = {
+                                    startY: event.clientY,
+                                    startHeight: textBoxHeight,
+                                  };
+                                }}
+                                onPointerMove={(event) => {
+                                  const state = textBoxResizeRef.current;
+                                  if (!state) return;
+                                  setTextBoxHeight(
+                                    clampTextBoxHeight(state.startHeight, event.clientY - state.startY),
+                                  );
+                                }}
+                                onPointerUp={(event) => {
+                                  textBoxResizeRef.current = null;
+                                  event.currentTarget.releasePointerCapture(event.pointerId);
+                                }}
+                                onPointerCancel={() => {
+                                  textBoxResizeRef.current = null;
                                 }}
                               />
                             </div>
