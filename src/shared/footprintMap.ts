@@ -1,5 +1,7 @@
 import { geoMercator, geoNaturalEarth1, type GeoProjection } from 'd3-geo';
 import type { Feature, Geometry } from 'geojson';
+import { hexToRgb, normalizeHexColor, rgbToHex } from './color.ts';
+import type { FootprintColors } from './types.ts';
 
 /**
  * 世界地图以太平洋为中心：把 180° 经线放到画面正中，
@@ -34,6 +36,43 @@ export const CITY_BOUNDARY_STROKE = {
   color: 'rgba(36, 88, 78, 0.7)',
   width: 1.1,
 } as const;
+
+/** 足迹默认配色：未点亮区域沿用原来的米灰纸色，已点亮沿用城市标记的深青绿。 */
+export const DEFAULT_UNLIT_COLOR = '#e7e6e0';
+export const DEFAULT_FOOTPRINT_COLORS: FootprintColors = {
+  unlit: DEFAULT_UNLIT_COLOR,
+  lit: LIT_CITY_COLOR,
+};
+
+/** 校验并归一化用户保存的足迹配色；任一颜色缺失或非法都返回 null，由调用方回退默认值。 */
+export function normalizeFootprintColors(input: unknown): FootprintColors | null {
+  if (!input || typeof input !== 'object') return null;
+  const value = input as Record<string, unknown>;
+  const unlit = normalizeHexColor(value.unlit);
+  const lit = normalizeHexColor(value.lit);
+  return unlit && lit ? { unlit, lit } : null;
+}
+
+export function resolveFootprintColors(input: unknown): FootprintColors {
+  return normalizeFootprintColors(input) ?? DEFAULT_FOOTPRINT_COLORS;
+}
+
+/** 按比例混合到黑（target=0）或白（target=255），用于从底色派生海面与陆地。 */
+export function footprintShade(hex: string, target: 0 | 255, amount: number): string {
+  const { r, g, b } = hexToRgb(normalizeHexColor(hex) ?? DEFAULT_UNLIT_COLOR);
+  const ratio = Math.max(0, Math.min(1, amount));
+  return rgbToHex(
+    Math.round(r + (target - r) * ratio),
+    Math.round(g + (target - g) * ratio),
+    Math.round(b + (target - b) * ratio),
+  );
+}
+
+/** #rrggbb → rgba(...)，让已点亮色可以带透明度铺在底图上。 */
+export function footprintAlpha(hex: string, alpha: number): string {
+  const { r, g, b } = hexToRgb(normalizeHexColor(hex) ?? LIT_CITY_COLOR);
+  return `rgba(${r}, ${g}, ${b}, ${Math.max(0, Math.min(1, alpha))})`;
+}
 
 /**
  * 中国地图的省份分界线要画在雾层之上：细、半透明，朦胧可见但不抢城市点位。

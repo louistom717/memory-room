@@ -2,11 +2,16 @@ import { describe, expect, it } from 'vitest';
 import {
   CHINA_MAIN_BOUNDS,
   CHINA_PROVINCE_STROKE,
+  DEFAULT_FOOTPRINT_COLORS,
   LIT_CITY_COLOR,
   WORLD_ROTATION,
   chinaProvinceStroke,
   createChinaProjection,
   createWorldProjection,
+  footprintAlpha,
+  footprintShade,
+  normalizeFootprintColors,
+  resolveFootprintColors,
 } from '../../src/shared/footprintMap.ts';
 
 function alphaOf(color: string): number {
@@ -49,6 +54,38 @@ describe('已点亮城市的标记色', () => {
     const distance = colorDistance(LIT_CITY_COLOR, base);
     expect(distance).toBeGreaterThan(200);
     expect(distance).toBeGreaterThan(colorDistance('#b8875a', base));
+  });
+});
+
+describe('足迹配色', () => {
+  it('默认两色与既有视觉一致：米灰底色 + 深青绿点亮', () => {
+    expect(DEFAULT_FOOTPRINT_COLORS).toEqual({ unlit: '#e7e6e0', lit: LIT_CITY_COLOR });
+    expect(resolveFootprintColors(null)).toEqual(DEFAULT_FOOTPRINT_COLORS);
+    expect(resolveFootprintColors('nope')).toEqual(DEFAULT_FOOTPRINT_COLORS);
+  });
+
+  it('只接受两个合法的 #rrggbb，非法值不会被保存', () => {
+    expect(normalizeFootprintColors({ unlit: '#123abc', lit: '#ABCDEF' })).toEqual({
+      unlit: '#123abc',
+      lit: '#abcdef',
+    });
+    expect(normalizeFootprintColors({ unlit: '#123abc' })).toBeNull();
+    expect(normalizeFootprintColors({ unlit: 'red', lit: '#ffffff' })).toBeNull();
+    expect(normalizeFootprintColors({ unlit: '#ffffff', lit: 'rgb(0,0,0)' })).toBeNull();
+    // 3 位缩写按既有规则展开
+    expect(normalizeFootprintColors({ unlit: '#fff', lit: '#123' })).toEqual({
+      unlit: '#ffffff',
+      lit: '#112233',
+    });
+  });
+
+  it('派生海面/陆地与雾层颜色，保持同色系', () => {
+    expect(footprintShade('#808080', 255, 0.5)).toBe('#c0c0c0');
+    expect(footprintShade('#808080', 0, 0.5)).toBe('#404040');
+    expect(footprintAlpha('#2f6f63', 0.3)).toBe('rgba(47, 111, 99, 0.3)');
+    // 越界比例会被夹到 0～1，避免生成非法颜色
+    expect(footprintShade('#000000', 255, 5)).toBe('#ffffff');
+    expect(footprintAlpha('#000000', -1)).toBe('rgba(0, 0, 0, 0)');
   });
 });
 

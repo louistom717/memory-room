@@ -14,7 +14,9 @@ describe('中国地图省界画在雾层之上', () => {
   });
 
   it('中国模式的雾比世界模式更透，薄雾下仍能看见陆地轮廓', () => {
-    const chinaFog = source.match(/mode === 'world' \? 'rgba\(233, 231, 224, [\d.]+\)' : 'rgba\(230, 228, 221, ([\d.]+)\)'/);
+    // 雾色由「未点亮」色派生，透明度仍按模式区分
+    expect(source).toMatch(/fctx\.fillStyle = footprintAlpha\(unlit, mode === 'world' \? 0\.93 : [\d.]+\)/);
+    const chinaFog = source.match(/mode === 'world' \? 0\.93 : ([\d.]+)\)/);
     expect(chinaFog).not.toBeNull();
     const alpha = Number(chinaFog?.[1]);
     expect(alpha).toBeGreaterThan(0.65);
@@ -31,8 +33,10 @@ describe('足迹地图位置', () => {
 });
 
 describe('点亮城市更醒目且没有扩散效果', () => {
-  it('点亮标记使用统一的高对比色，图例颜色同步', () => {
-    expect(source).toMatch(/LIT_CITY_COLOR/);
+  it('点亮标记使用用户选定的高对比色，图例颜色同步', () => {
+    expect(source).toMatch(/const litColor = footprintColors\.lit/);
+    expect(source).toMatch(/ctx\.fillStyle = litColor/);
+    expect(source).toMatch(/className="fp-legend-dot" style=\{\{ background: footprintColors\.lit \}\}/);
     expect(source).not.toMatch(/#b8875a/);
     expect(css).toMatch(/\.fp-legend-dot\s*\{[^}]*background:\s*#2f6f63/);
   });
@@ -42,6 +46,24 @@ describe('点亮城市更醒目且没有扩散效果', () => {
     expect(source).not.toMatch(/波纹/);
     expect(source).not.toMatch(/easeOut/);
     expect(source).not.toMatch(/const pulse =/);
+  });
+});
+
+describe('足迹配色可自定义', () => {
+  it('提供未点亮/已点亮两个色块，复用同一套选色盘', () => {
+    expect(source).toMatch(/className=\{`fp-swatch \$\{colorTarget === 'unlit'/);
+    expect(source).toMatch(/className=\{`fp-swatch \$\{colorTarget === 'lit'/);
+    expect(source).toMatch(/未点亮区域（背景）/);
+    expect(source).toMatch(/<ColorPicker/);
+    expect(css).toMatch(/\.fp-palette\s*\{/);
+    expect(css).toMatch(/\.fp-swatch\s*\{/);
+  });
+
+  it('选色后落盘保存，启动时回显已保存颜色', () => {
+    expect(source).toMatch(/api\.saveFootprintColors\(next\)/);
+    expect(source).toMatch(/resolveFootprintColors\(bootstrap\?\.app\.ui\.footprintColors\)/);
+    // 拖动选色盘会连续触发，需防抖后再写 app.json
+    expect(source).toMatch(/window\.setTimeout\(\(\) => \{/);
   });
 });
 

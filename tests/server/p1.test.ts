@@ -138,6 +138,29 @@ describe('P1 地基：数据持久化 / 导入 / 首页', () => {
     expect(bootstrap.app.appName).toBe('海边小屋');
   });
 
+  it('足迹配色持久化，重启后仍在；非法颜色被拒绝', async () => {
+    const invalid = await server.app.inject({
+      method: 'PATCH',
+      url: '/api/app',
+      payload: { footprintColors: { unlit: 'red', lit: '#ffffff' } },
+    });
+    expect(invalid.statusCode).toBe(400);
+
+    const res = await server.app.inject({
+      method: 'PATCH',
+      url: '/api/app',
+      payload: { footprintColors: { unlit: '#1a2b3c', lit: '#ABCDEF' } },
+    });
+    expect(res.statusCode).toBe(200);
+    expect(res.json().app.ui.footprintColors).toEqual({ unlit: '#1a2b3c', lit: '#abcdef' });
+
+    await server.close();
+    server = await startServer(dataDir);
+
+    const bootstrap = (await server.app.inject({ method: 'GET', url: '/api/bootstrap' })).json();
+    expect(bootstrap.app.ui.footprintColors).toEqual({ unlit: '#1a2b3c', lit: '#abcdef' });
+  });
+
   it('JSON 损坏时从 .bak 自动恢复；主备都损坏时进入只读且不清空数据', async () => {
     const photo = await importOne(server.app);
     const notesFile = path.join(dataDir, 'library', 'notes.json');

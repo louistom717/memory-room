@@ -280,7 +280,15 @@ export interface AppConfig {
     lastPostcardShownOn: string | null;
     /** 作品展下线迁移的时间；存在即表示该数据目录已完成一次清空，不再重复迁移 */
     exhibitionsRetiredAt?: string | null;
+    /** 足迹地图配色：未点亮区域（背景）与已点亮区域 */
+    footprintColors?: FootprintColors | null;
   };
+}
+
+/** 足迹地图的两档颜色，均为 #rrggbb */
+export interface FootprintColors {
+  unlit: string;
+  lit: string;
 }
 
 export interface DataState {

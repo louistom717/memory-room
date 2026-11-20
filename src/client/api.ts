@@ -2,6 +2,7 @@ import type {
   Album,
   AppConfig,
   Exhibition,
+  FootprintColors,
   HomeData,
   ImportJobView,
   Location,
@@ -127,6 +128,8 @@ export const api = {
   bootstrap: () => request<Bootstrap>('/api/bootstrap'),
   home: () => request<HomeData>('/api/home'),
   rename: (appName: string) => request<{ app: AppConfig }>('/api/app', jsonInit('PATCH', { appName })),
+  saveFootprintColors: (footprintColors: FootprintColors) =>
+    request<{ app: AppConfig }>('/api/app', jsonInit('PATCH', { footprintColors })),
 
   photos: (offset = 0, limit = 120) =>
     request<PhotoPage>(`/api/photos?offset=${offset}&limit=${limit}`),

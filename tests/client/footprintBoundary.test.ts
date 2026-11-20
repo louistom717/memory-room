@@ -28,24 +28,26 @@ describe('点亮城市绘制行政边界', () => {
   });
 
   it('点亮城市先整块填充并描边，再画城市圆圈与地区名', () => {
-    const fillAt = source.indexOf('ctx.fillStyle = CITY_BOUNDARY_FILL');
+    const fillAt = source.indexOf('ctx.fillStyle = footprintAlpha(litColor, 0.3)');
     const dotsAt = source.indexOf('// 已点亮的城市');
     const labelsAt = source.indexOf('// 城市名');
     expect(fillAt).toBeGreaterThan(-1);
     expect(dotsAt).toBeGreaterThan(fillAt);
     expect(labelsAt).toBeGreaterThan(dotsAt);
-    expect(source).toMatch(/ctx\.fillStyle = CITY_BOUNDARY_FILL/);
-    expect(source).toMatch(/ctx\.strokeStyle = CITY_BOUNDARY_STROKE\.color/);
+    // 填充与描边都由用户选定的「已点亮」色派生，改色后边界同步变化
+    expect(source).toMatch(/const litColor = footprintColors\.lit/);
+    expect(source).toMatch(/ctx\.fillStyle = footprintAlpha\(litColor, 0\.3\)/);
+    expect(source).toMatch(/ctx\.strokeStyle = footprintAlpha\(footprintShade\(litColor, 0, 0\.2\), 0\.7\)/);
     expect(source).toMatch(/for \(const location of lit\) \{\s*const path = cityPaths\.get\(location\.cityCode\);/);
     expect(source).toMatch(/ctx\.fill\(path\);\s*ctx\.stroke\(path\);/);
   });
 
   it('描边细、屏幕线宽恒定，放大时相对轮廓收细，并保留圆角连接避免锯齿', () => {
-    expect(source).toMatch(/ctx\.lineWidth = CITY_BOUNDARY_STROKE\.width \/ view\.scale/);
+    expect(source).toMatch(/ctx\.lineWidth = 1\.1 \/ view\.scale/);
     expect(source).toMatch(/ctx\.lineJoin = 'round'/);
     expect(source).toMatch(/ctx\.lineCap = 'round'/);
     // 不再把线宽夹回变粗的区间，缩放后屏幕上始终是一条细线
-    expect(source).not.toMatch(/CITY_BOUNDARY_STROKE\.(minWidth|maxWidth)/);
+    expect(source).not.toMatch(/lineWidth = Math\.(min|max)\(/);
   });
 
   it('边界数据到达后重新绘制，点亮状态变化也会重绘', () => {
