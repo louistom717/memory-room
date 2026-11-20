@@ -8,7 +8,7 @@ import CoverWash from '../components/CoverWash.tsx';
 import FontPicker from '../components/FontPicker.tsx';
 import ColorPicker from '../components/ColorPicker.tsx';
 import { fontStack } from '../../shared/fonts.ts';
-import { COVER_BACKGROUND, COVER_PAPER, COVER_PRESETS, COVER_PRESET_IDS, normalizeCoverPreset } from '../../shared/coverPresets.ts';
+import { COVER_PAPER, COVER_PRESETS, COVER_PRESET_IDS, coverTintRegions, normalizeCoverPreset } from '../../shared/coverPresets.ts';
 import {
   DEFAULT_BODY_FONT_SIZE,
   DEFAULT_TITLE_FONT_SIZE,
@@ -39,6 +39,7 @@ import {
   normalizeAlbumTypography,
   normalizeSpineTexts,
   resolveAlbumPaper,
+  resolveCoverRegionColors,
 } from '../../shared/albumModel.ts';
 import { insertAt, moveItem, parsePosition } from '../../shared/order.ts';
 import type {
@@ -94,6 +95,8 @@ export default function AlbumEditor() {
   const [coverId, setCoverId] = useState<string | null>(null);
   const [coverPreset, setCoverPreset] = useState<CoverPreset>('travel');
   const [coverColor, setCoverColor] = useState<string | null>(null);
+  const [coverColors, setCoverColors] = useState<Record<string, string> | null>(null);
+  const [coverRegion, setCoverRegion] = useState('base');
   const [spineTexts, setSpineTexts] = useState<AlbumSpineText[]>(defaultSpineTexts);
   const [paper, setPaper] = useState<AlbumPaper | null>(null);
   const [saving, setSaving] = useState(false);
@@ -139,6 +142,8 @@ export default function AlbumEditor() {
     setCoverId(album.coverPhotoId);
     setCoverPreset(normalizeCoverPreset(album.coverPreset));
     setCoverColor(normalizeAlbumCoverColor(album.coverColor));
+    setCoverColors(album.coverColors ?? null);
+    setCoverRegion('base');
     setSpineTexts(normalizeSpineTexts(album.spineTexts));
     setPaper(normalizeAlbumPaper(album.paper));
     setLayoutPages(album.layout ?? null);
@@ -500,6 +505,7 @@ export default function AlbumEditor() {
           pageRatio,
           coverPreset,
           coverColor,
+          coverColors,
           spineTexts,
           paper,
         });
@@ -517,6 +523,7 @@ export default function AlbumEditor() {
           pageRatio,
           coverPreset,
           coverColor,
+          coverColors,
           spineTexts,
           paper,
         });
@@ -546,6 +553,28 @@ export default function AlbumEditor() {
   const selectedElement = currentPage?.elements.find((el) => el.id === selectedElementId);
   // 内页纸张默认跟随封面预设，用户单独覆盖后以覆盖为准。
   const resolvedPaper = resolveAlbumPaper({ paper, coverPreset });
+  // 封面多区域调色：只改当前区域，未改动区域沿用预设颜色。
+  const coverRegions = coverTintRegions(coverPreset);
+  const activeRegion = coverRegions.find((region) => region.id === coverRegion) ?? coverRegions[0];
+  const resolvedCoverColors = resolveCoverRegionColors({ coverColor, coverPreset, coverColors });
+  const activeRegionColor = resolvedCoverColors[activeRegion.id] ?? activeRegion.color;
+
+  const setRegionColor = (color: string) => {
+    setCoverColors((prev) => ({ ...(prev ?? {}), [`${coverPreset}:${activeRegion.id}`]: color }));
+    // 底色继续写回 coverColor，书架、阅读页与 PDF 的旧字段保持一致。
+    if (activeRegion.id === 'base') setCoverColor(color);
+  };
+
+  const resetRegionColor = () => {
+    if (activeRegion.id === 'base') setCoverColor(null);
+    setCoverColors((prev) => {
+      if (!prev) return null;
+      const next = { ...prev };
+      delete next[`${coverPreset}:${activeRegion.id}`];
+      delete next[activeRegion.id];
+      return Object.keys(next).length > 0 ? next : null;
+    });
+  };
 
   return (
     <div className="page editor-page">
@@ -735,7 +764,7 @@ export default function AlbumEditor() {
                   photoCount={ids.length}
                   photoSize="original"
                   pageRatio={pageRatio}
-                  themeColor={coverColor}
+                  themeColors={resolvedCoverColors}
                   typography={typo}
                   className="cover-preview-art"
                 />
@@ -767,7 +796,6 @@ export default function AlbumEditor() {
                         photoId={coverId}
                         photoCount={ids.length}
                         pageRatio={pageRatio}
-                        themeColor={coverColor}
                         typography={typo}
                         className="cover-preset-thumb"
                       />
@@ -781,26 +809,53 @@ export default function AlbumEditor() {
               </div>
               <div className="field" style={{ marginTop: 22 }}>
                 <span>封面主题色</span>
+                {coverRegions.length > 1 ? (
+                  <>
+                    <div className="chips cover-tint-regions">
+                      {coverRegions.map((region) => (
+                        <button
+                          key={region.id}
+                          className={`chip ${activeRegion.id === region.id ? 'active' : ''}`}
+                          onClick={() => setCoverRegion(region.id)}
+                        >
+                          <span
+                            className="cover-tint-dot"
+                            style={{ background: resolvedCoverColors[region.id] ?? region.color }}
+                          />
+                          {region.label}
+                        </button>
+                      ))}
+                    </div>
+                    <p className="muted small">
+                      这套版式有多个颜色区域，先选择要改的区域，再调整这一块的颜色，其他区域保持原样。
+                    </p>
+                  </>
+                ) : (
+                  <p className="muted small">这套版式只有一块底色。</p>
+                )}
                 <div className="cover-tone-row">
                   <ColorPicker
-                    value={coverColor ?? COVER_BACKGROUND[coverPreset]}
-                    onChange={setCoverColor}
-                    label="封面主题色"
+                    value={activeRegionColor}
+                    onChange={setRegionColor}
+                    label={`封面${activeRegion.label}`}
                   />
                   <div className="cover-tone-hint">
-                    <span className="cover-tone-chip" style={{ background: coverColor ?? COVER_BACKGROUND[coverPreset] }} />
+                    <span className="cover-tone-chip" style={{ background: activeRegionColor }} />
                     <button
                       type="button"
                       className="btn ghost small"
-                      disabled={coverColor === null}
-                      onClick={() => setCoverColor(null)}
+                      disabled={
+                        !coverColors?.[`${coverPreset}:${activeRegion.id}`] &&
+                        !(activeRegion.id === 'base' && coverColor !== null)
+                      }
+                      onClick={resetRegionColor}
                     >
-                      恢复版式默认
+                      恢复该区域默认
                     </button>
                   </div>
                 </div>
                 <p className="muted small">
-                  主题色决定封面的底色，不再由版式锁死；不单独选择时跟随当前版式。
+                  主题色只作用于当前选中版式的主预览；其他版式的缩略图保持各自预设颜色。
                 </p>
               </div>
               <div className="field" style={{ marginTop: 22 }}>
@@ -936,7 +991,7 @@ export default function AlbumEditor() {
                         // 封面页与阅读页共用预设底色；内页仍用纸张色。
                         background:
                           layoutPageIndex === 0
-                            ? (coverColor ?? COVER_BACKGROUND[normalizeCoverPreset(coverPreset)])
+                            ? resolvedCoverColors.base
                             : resolvedPaper.background,
                         color: resolvedPaper.ink,
                         aspectRatio: pageRatioCss(pageRatio),
@@ -1208,7 +1263,7 @@ export default function AlbumEditor() {
                   photoCount={ids.length}
                   photoSize="original"
                   pageRatio={pageRatio}
-                  themeColor={coverColor}
+                  themeColors={resolvedCoverColors}
                   typography={typo}
                   className="cover-preview-art small"
                 />

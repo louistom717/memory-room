@@ -6,7 +6,7 @@ import { useApp } from '../state.ts';
 import { normalizePageRatio, pageRatioCss, textFlow, textFlowStyle, textFontSize } from '../../shared/albumLayout.ts';
 import { normalizeCoverPreset } from '../../shared/coverPresets.ts';
 import { fontStack } from '../../shared/fonts.ts';
-import { resolveAlbumPaper, resolveCoverTone } from '../../shared/albumModel.ts';
+import { resolveAlbumPaper, resolveCoverRegionColors, resolveCoverTone } from '../../shared/albumModel.ts';
 import AlbumCover from '../components/AlbumCover.tsx';
 import type { AlbumPage } from '../../shared/albumLayout.ts';
 import type { Album } from '../../shared/types.ts';
@@ -67,7 +67,7 @@ function PageSheet({
           photoCount={album.photoIds.length}
           textBlocks={page.textBlocks}
           photoSize="original"
-          themeColor={album.coverColor}
+          themeColors={resolveCoverRegionColors(album)}
           typography={album.typography}
         />
       ) : (

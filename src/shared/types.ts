@@ -136,6 +136,8 @@ export interface Album {
   coverPreset?: CoverPreset;
   /** 封面主题色；null 或缺省表示跟随封面版式 */
   coverColor?: string | null;
+  /** 多区域封面调色：键为「版式:区域」，缺省区域沿用版式颜色 */
+  coverColors?: Record<string, string> | null;
   /** 封面默认文字是否已按版式铺好（只在迁移时铺一次，之后增删都由用户决定） */
   coverTextsSeeded?: boolean;
   /** 书脊上的作者 / 期数 / 出版社等可选版面文字，可增删、可留空 */

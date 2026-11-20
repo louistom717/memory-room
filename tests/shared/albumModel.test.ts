@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest';
 import {
   albumTitle,
   defaultSpineTexts,
+  normalizeAlbumCoverColors,
   normalizeAlbumRecord,
   normalizeSpineTexts,
+  resolveCoverRegionColors,
 } from '../../src/shared/albumModel.ts';
 import { normalizeAlbumLayout } from '../../src/shared/albumLayout.ts';
 
@@ -113,6 +115,73 @@ describe('影集数据模型迁移', () => {
     expect(texts[1].text).toBe('');
     expect(texts[1].fontFamily).toBe('sans');
     expect(defaultSpineTexts()).toHaveLength(3);
+  });
+});
+
+describe('封面多区域调色', () => {
+  it('未改动时每个区域都取版式预设颜色', () => {
+    expect(resolveCoverRegionColors({ coverPreset: 'travel', coverColor: null, coverColors: null })).toEqual({
+      base: '#e6dfcd',
+      band: '#5f6b52',
+    });
+    expect(resolveCoverRegionColors({ coverPreset: 'academic', coverColor: null, coverColors: null })).toEqual({
+      base: '#16283a',
+      lower: '#2c3444',
+    });
+    expect(resolveCoverRegionColors({ coverPreset: 'minimal', coverColor: null, coverColors: null })).toEqual({
+      base: '#dfe9f1',
+    });
+  });
+
+  it('只改选中的区域，其他区域保持预设颜色', () => {
+    expect(
+      resolveCoverRegionColors({
+        coverPreset: 'travel',
+        coverColor: null,
+        coverColors: { 'travel:band': '#123456' },
+      }),
+    ).toEqual({ base: '#e6dfcd', band: '#123456' });
+    expect(
+      resolveCoverRegionColors({
+        coverPreset: 'lifestyle',
+        coverColor: null,
+        coverColors: { 'lifestyle:base': '#abcdef' },
+      }),
+    ).toEqual({ base: '#abcdef', band: '#c8703f' });
+  });
+
+  it('旧版单一 coverColor 仍作为底色，新版区域键优先', () => {
+    expect(resolveCoverRegionColors({ coverPreset: 'bw', coverColor: '#333333', coverColors: null })).toEqual({
+      base: '#333333',
+    });
+    expect(
+      resolveCoverRegionColors({
+        coverPreset: 'travel',
+        coverColor: '#333333',
+        coverColors: { 'travel:base': '#444444' },
+      }).base,
+    ).toBe('#444444');
+  });
+
+  it('不同版式的区域颜色互不串用', () => {
+    const colors = { 'minimal:base': '#112233' };
+    expect(
+      resolveCoverRegionColors({ coverPreset: 'travel', coverColor: null, coverColors: colors }).base,
+    ).toBe('#e6dfcd');
+  });
+
+  it('非法键名与非法颜色在归一化时丢弃，颜色统一小写', () => {
+    expect(
+      normalizeAlbumCoverColors({
+        'travel:band': '#ABCDEF',
+        base: '#AABBCC',
+        'BAD KEY': '#123456',
+        'travel:lower': 'red',
+        'travel:base': '#12345',
+      }),
+    ).toEqual({ 'travel:band': '#abcdef', base: '#aabbcc' });
+    expect(normalizeAlbumCoverColors({})).toBeNull();
+    expect(normalizeAlbumCoverColors(null)).toBeNull();
   });
 });
 

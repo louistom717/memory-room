@@ -142,6 +142,10 @@ export const albumSchema = z
       .regex(/^#[0-9a-f]{6}$/i)
       .nullable()
       .optional(),
+    coverColors: z
+      .record(z.string(), z.string().regex(/^#[0-9a-f]{6}$/i))
+      .nullable()
+      .optional(),
     coverTextsSeeded: z.boolean().optional(),
     spineTexts: z.array(albumSpineTextSchema).optional(),
     paper: albumPaperSchema.nullable().optional(),

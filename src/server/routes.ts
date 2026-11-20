@@ -35,6 +35,7 @@ import { buildAlbumPages, normalizeAlbumLayout, normalizePageRatio, PAGE_PRESETS
 import { normalizeCoverPreset } from '../shared/coverPresets.ts';
 import {
   normalizeAlbumCoverColor,
+  normalizeAlbumCoverColors,
   normalizeAlbumPaper,
   normalizeAlbumRecord,
   normalizeAlbumTypography,
@@ -540,6 +541,7 @@ export async function registerRoutes(app: FastifyInstance, ctx: RouteContext): P
       pageRatio: normalizePageRatio(body.pageRatio),
       coverPreset: normalizeCoverPreset(body.coverPreset),
       coverColor: normalizeAlbumCoverColor(body.coverColor),
+      coverColors: normalizeAlbumCoverColors(body.coverColors),
       spineTexts: normalizeSpineTexts(body.spineTexts),
       paper: normalizeAlbumPaper(body.paper),
       createdAt: now,
@@ -576,6 +578,7 @@ export async function registerRoutes(app: FastifyInstance, ctx: RouteContext): P
       if ('pageRatio' in body) album.pageRatio = normalizePageRatio(body.pageRatio);
       if ('coverPreset' in body) album.coverPreset = normalizeCoverPreset(body.coverPreset);
       if ('coverColor' in body) album.coverColor = normalizeAlbumCoverColor(body.coverColor);
+      if ('coverColors' in body) album.coverColors = normalizeAlbumCoverColors(body.coverColors);
       if ('spineTexts' in body) album.spineTexts = normalizeSpineTexts(body.spineTexts);
       if ('paper' in body) album.paper = normalizeAlbumPaper(body.paper);
       album.updatedAt = nowIso();

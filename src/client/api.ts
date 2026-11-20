@@ -188,6 +188,7 @@ export const api = {
     pageRatio?: string;
     coverPreset?: string;
     coverColor?: string | null;
+    coverColors?: Record<string, string> | null;
     spineTexts?: unknown;
     paper?: unknown;
   }) => request<Album>('/api/albums', jsonInit('POST', input)),

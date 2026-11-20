@@ -1,4 +1,4 @@
-import { COVER_PRESETS, coverTexts } from '../../shared/coverPresets.ts';
+import { COVER_PRESETS, coverTexts, coverTintRegions } from '../../shared/coverPresets.ts';
 import { pageRatioCss, textFlow, textFlowStyle, textFontSize, type AlbumTextBlock } from '../../shared/albumLayout.ts';
 import { fontStack } from '../../shared/fonts.ts';
 import CoverWash from './CoverWash.tsx';
@@ -15,6 +15,7 @@ export default function AlbumCover({
   photoSize = '1600',
   pageRatio,
   themeColor,
+  themeColors,
   typography,
 }: {
   preset: CoverPreset;
@@ -28,18 +29,27 @@ export default function AlbumCover({
   photoSize?: '640' | '1600' | 'original';
   /** 预览画幅：与影集页面比例一致；不传时沿用 2:3 默认（阅读页由容器拉伸，不需要传）。 */
   pageRatio?: AlbumPageRatio;
-  /** 封面主题色：覆盖版式默认底色，照片留白与占位一起跟随。 */
+  /** 封面主题色：只影响当前版式的底色，未改动区域沿用预设。 */
   themeColor?: string | null;
+  /** 多区域主题色：键为「版式:区域」或区域 id，覆盖对应区域颜色。 */
+  themeColors?: Record<string, string> | null;
   /** 文字排列：与阅读页、PDF 共用同一套写作方向与横竖排。 */
-  typography?: Pick<AlbumTypography, 'textDirection' | 'textOrientation'> | null;
+  typography?: Pick<AlbumTypography, 'textDirection' | 'textOrientation' | 'textVerticalAlign'> | null;
 }) {
   const meta = COVER_PRESETS[preset];
   const text = coverTexts(preset, title, photoCount);
   const hasBlocks = Boolean(textBlocks && textBlocks.length > 0);
   const flow = textFlowStyle(textFlow(typography));
+  const tint: Record<string, string> = {};
+  for (const region of coverTintRegions(preset)) {
+    const value = themeColors?.[`${preset}:${region.id}`] ?? themeColors?.[region.id];
+    if (value) tint[region.id] = value;
+  }
   const style = {
     ...(pageRatio ? { aspectRatio: pageRatioCss(pageRatio) } : {}),
-    ...(themeColor ? { '--cover-tone': themeColor } : {}),
+    ...(tint.base || themeColor ? { '--cover-tone': tint.base ?? themeColor } : {}),
+    ...(tint.band ? { '--cover-band': tint.band } : {}),
+    ...(tint.lower ? { '--cover-lower': tint.lower } : {}),
   } as CSSProperties;
 
   return (

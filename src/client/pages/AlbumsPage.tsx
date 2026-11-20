@@ -6,6 +6,7 @@ import { useApp } from '../state.ts';
 import { formatShortDate } from '../lib/format.ts';
 import { STYLE_PRESETS, normalizePageRatio, type AlbumTextBlock } from '../../shared/albumLayout.ts';
 import { normalizeCoverPreset } from '../../shared/coverPresets.ts';
+import { resolveCoverRegionColors } from '../../shared/albumModel.ts';
 import AlbumCover from '../components/AlbumCover.tsx';
 import type { Album } from '../../shared/types.ts';
 import '../styles/albums.css';
@@ -144,7 +145,7 @@ export default function AlbumsPage() {
                       photoCount={album.photoIds.length}
                       textBlocks={coverTextBlocks(album)}
                       photoSize="640"
-                      themeColor={album.coverColor}
+                      themeColors={resolveCoverRegionColors(album)}
                       typography={album.typography}
                       className="shelf-cover-art"
                     />

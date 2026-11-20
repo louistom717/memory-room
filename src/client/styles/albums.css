@@ -1132,7 +1132,7 @@
   right: 0;
   height: 1.1cqw;
   z-index: 2;
-  background: #5f6b52;
+  background: var(--cover-band, #5f6b52);
 }
 
 .cover-travel .cover-wash {
@@ -1289,7 +1289,7 @@
   right: 0;
   height: 19%;
   z-index: 2;
-  background: #c8703f;
+  background: var(--cover-band, #c8703f);
 }
 
 .cover-lifestyle .cover-wash {
@@ -1443,9 +1443,9 @@
     180deg,
     rgba(42, 38, 32, 0.34) 0%,
     rgba(42, 38, 32, 0.06) 38%,
-    rgba(44, 52, 68, 0.72) 50%,
-    #2c3444 64%,
-    #222936 100%
+    color-mix(in srgb, var(--cover-lower, #2c3444) 72%, transparent) 50%,
+    var(--cover-lower, #2c3444) 64%,
+    color-mix(in srgb, var(--cover-lower, #2c3444) 84%, #000) 100%
   );
 }
 
@@ -1567,6 +1567,25 @@
   align-items: flex-start;
   gap: 24px;
   margin-top: 10px;
+}
+
+/* 多区域调色：每个区域一个带色点的 chip，先选区域再调色 */
+.cover-tint-regions {
+  margin: 10px 0 4px;
+}
+
+.cover-tint-regions .chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.cover-tint-dot {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 1px solid var(--line-strong);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.35);
 }
 
 .cover-tone-hint {

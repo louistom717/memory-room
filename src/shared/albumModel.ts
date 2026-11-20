@@ -14,7 +14,7 @@ import {
   normalizePageRatio,
   normalizeTextFontFamily,
 } from './albumLayout.ts';
-import { normalizeCoverPreset, coverPaper, COVER_BACKGROUND } from './coverPresets.ts';
+import { normalizeCoverPreset, coverPaper, coverTintRegions, COVER_BACKGROUND } from './coverPresets.ts';
 import { defaultCoverBlocks } from './coverLayout.ts';
 import { nowIso } from './dates.ts';
 
@@ -87,8 +87,40 @@ export function normalizeAlbumCoverColor(input: unknown): string | null {
   return typeof input === 'string' && HEX_COLOR.test(input) ? input.toLowerCase() : null;
 }
 
-export function resolveCoverTone(album: Pick<Album, 'coverColor' | 'coverPreset'>): string {
-  return normalizeAlbumCoverColor(album.coverColor) ?? COVER_BACKGROUND[normalizeCoverPreset(album.coverPreset)];
+export function resolveCoverTone(album: Pick<Album, 'coverColor' | 'coverPreset' | 'coverColors'>): string {
+  return resolveCoverRegionColors(album).base;
+}
+
+/** 多区域封面调色：按区域返回最终颜色，未改动的区域沿用版式默认。 */
+export function resolveCoverRegionColors(
+  album: Pick<Album, 'coverColor' | 'coverPreset' | 'coverColors'>,
+): Record<string, string> {
+  const preset = normalizeCoverPreset(album.coverPreset);
+  const regions = coverTintRegions(preset);
+  const out: Record<string, string> = {};
+  for (const region of regions) out[region.id] = region.color;
+  const legacyBase = normalizeAlbumCoverColor(album.coverColor);
+  if (legacyBase) out.base = legacyBase;
+  const custom = normalizeAlbumCoverColors(album.coverColors);
+  if (custom) {
+    for (const region of regions) {
+      const value = custom[`${preset}:${region.id}`] ?? custom[region.id];
+      if (value) out[region.id] = value;
+    }
+  }
+  return out;
+}
+
+/** 多区域调色记录：键为「版式:区域」，值必须是十六进制颜色。 */
+export function normalizeAlbumCoverColors(input: unknown): Record<string, string> | null {
+  if (!input || typeof input !== 'object') return null;
+  const out: Record<string, string> = {};
+  for (const [key, value] of Object.entries(input as Record<string, unknown>)) {
+    if (!/^[a-z-]+(:[a-z-]+)?$/.test(key)) continue;
+    const color = normalizeAlbumCoverColor(value);
+    if (color) out[key] = color;
+  }
+  return Object.keys(out).length > 0 ? out : null;
 }
 
 /** 新建影集时的书脊版面文字：作者 / 期数 / 出版社三条，内容默认留空。 */
@@ -205,6 +237,7 @@ export function normalizeAlbumRecord(raw: Record<string, unknown>): Album {
     pageRatio: normalizeAlbumPageRatio(raw.pageRatio),
     coverPreset,
     coverColor: normalizeAlbumCoverColor(raw.coverColor),
+    coverColors: normalizeAlbumCoverColors(raw.coverColors),
     coverTextsSeeded: true,
     spineTexts: normalizeSpineTexts(raw.spineTexts),
     paper: normalizeAlbumPaper(raw.paper),

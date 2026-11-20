@@ -80,6 +80,38 @@ export const COVER_BACKGROUND: Record<CoverPreset, string> = {
   academic: '#16283a',
 };
 
+export interface CoverTintRegion {
+  id: string;
+  label: string;
+  /** 该区域的版式默认颜色 */
+  color: string;
+}
+
+/**
+ * 每套封面版式里可以单独调色的区域。
+ * 只有本来就存在第二块颜色的版式才列出多个区域，单色版式只有「底色」。
+ */
+export const COVER_TINT_REGIONS: Record<CoverPreset, CoverTintRegion[]> = {
+  travel: [
+    { id: 'base', label: '底色', color: COVER_BACKGROUND.travel },
+    { id: 'band', label: '顶部色带', color: '#5f6b52' },
+  ],
+  minimal: [{ id: 'base', label: '底色', color: COVER_BACKGROUND.minimal }],
+  lifestyle: [
+    { id: 'base', label: '底色', color: COVER_BACKGROUND.lifestyle },
+    { id: 'band', label: '顶部色带', color: '#c8703f' },
+  ],
+  bw: [{ id: 'base', label: '底色', color: COVER_BACKGROUND.bw }],
+  academic: [
+    { id: 'base', label: '底色', color: COVER_BACKGROUND.academic },
+    { id: 'lower', label: '下半版', color: '#2c3444' },
+  ],
+};
+
+export function coverTintRegions(preset: unknown): CoverTintRegion[] {
+  return COVER_TINT_REGIONS[normalizeCoverPreset(preset)];
+}
+
 export function coverPaper(preset: unknown): AlbumPaper {
   return { ...COVER_PAPER[normalizeCoverPreset(preset)] };
 }

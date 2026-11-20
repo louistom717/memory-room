@@ -94,8 +94,8 @@ describe('封面版式：五套杂志预设', () => {
     expect(css).toMatch(/\.cover-travel \.cover-masthead \{[^}]*font-size: 11\.4cqw/s);
     // 轻学术封面：上纹理与下图版之间是一段渐变，不再在 50% 处硬切
     const academicWash = css.match(/\.cover-academic \.cover-wash \{([^}]*)\}/s)?.[1] ?? '';
-    expect(academicWash).toContain('rgba(44, 52, 68, 0.72) 50%');
-    expect(academicWash).toContain('#2c3444 64%');
+    expect(academicWash).toContain('var(--cover-lower, #2c3444) 64%');
+    expect(academicWash).toContain('color-mix');
     expect(academicWash).not.toMatch(/#2c3444 50%/);
     expect(css).toMatch(/\.cover-academic::after \{[^}]*mask-image:\s*linear-gradient/s);
     expect(css).toMatch(/\.cover-bw::after \{[^}]*repeating-linear-gradient/s);
@@ -123,8 +123,8 @@ describe('封面版式：编辑器与成品共用同一套效果图层', () => {
 
   it('编辑画布封面页使用与阅读页相同的底色和图层顺序', () => {
     expect(editor).toContain('cover-page cover-${normalizeCoverPreset(coverPreset)}');
-    expect(editor).toContain('COVER_BACKGROUND[normalizeCoverPreset(coverPreset)]');
-    expect(editor).toContain("import { COVER_BACKGROUND");
+    expect(editor).toContain('resolvedCoverColors.base');
+    expect(editor).toContain('resolveCoverRegionColors');
     expect(css).toMatch(/\.album-cover-art \{[\s\S]*?container-type: inline-size/);
     // 照片 0 < 渐变 1 < 纹理 2 < 文字 3，与 AlbumCover 的层级一致
     expect(css).toMatch(/\.cover-wash \{[\s\S]*?z-index: 1/);
@@ -133,10 +133,14 @@ describe('封面版式：编辑器与成品共用同一套效果图层', () => {
   });
 });
 
-describe('封面主题色：选色盘覆盖版式底色', () => {
+describe('封面主题色：多区域调色只作用于当前版式', () => {
   it('AlbumCover 通过 CSS 变量接收主题色，样式与版式互不覆盖', () => {
     expect(component).toContain('themeColor?: string | null;');
-    expect(component).toContain("'--cover-tone': themeColor");
+    expect(component).toContain('themeColors?: Record<string, string> | null;');
+    expect(component).toContain("'--cover-tone': tint.base ?? themeColor");
+    expect(component).toContain("'--cover-band': tint.band");
+    expect(component).toContain("'--cover-lower': tint.lower");
+    expect(component).toContain('coverTintRegions(preset)');
     expect(css).toMatch(/\.album-cover-art \{[^}]*--cover-tone:\s*#[0-9a-f]{6}/s);
     expect(css).toMatch(/\.album-cover-art \{[^}]*background:\s*var\(--cover-tone\)/s);
     for (const id of COVER_PRESET_IDS) {
@@ -145,7 +149,14 @@ describe('封面主题色：选色盘覆盖版式底色', () => {
     expect(css).toMatch(/\.cover-travel \.cover-subject \{[^}]*background:\s*var\(--cover-tone\)/s);
   });
 
-  it('配封面步骤在「封面版式」与「内页纸张」之间提供同款选色盘', () => {
+  it('第二块颜色的区域使用独立 CSS 变量，改一区不影响另一区', () => {
+    expect(css).toMatch(/\.cover-travel::after \{[^}]*background:\s*var\(--cover-band/s);
+    expect(css).toMatch(/\.cover-lifestyle::before \{[^}]*background:\s*var\(--cover-band/s);
+    const academicWash = css.match(/\.cover-academic \.cover-wash \{([^}]*)\}/s)?.[1] ?? '';
+    expect(academicWash).toContain('var(--cover-lower, #2c3444)');
+  });
+
+  it('配封面步骤先选区域再调色，主预览与版式缩略图互不影响', () => {
     const tone = editor.indexOf('封面主题色');
     const preset = editor.indexOf('<span>封面版式</span>');
     const paper = editor.indexOf('<span>内页纸张</span>');
@@ -153,20 +164,27 @@ describe('封面主题色：选色盘覆盖版式底色', () => {
     expect(tone).toBeGreaterThan(preset);
     expect(tone).toBeLessThan(paper);
     const block = editor.slice(tone, paper);
+    expect(block).toContain('coverRegions.map');
+    expect(block).toContain('setCoverRegion(region.id)');
     expect(block).toContain('<ColorPicker');
-    expect(block).toContain('value={coverColor ?? COVER_BACKGROUND[coverPreset]}');
-    expect(block).toContain('onChange={setCoverColor}');
-    expect(block).toContain('恢复版式默认');
-    expect(editor).toContain('coverColor,');
+    expect(block).toContain('value={activeRegionColor}');
+    expect(block).toContain('onChange={setRegionColor}');
+    expect(block).toContain('恢复该区域默认');
+    expect(block).toContain('其他版式的缩略图保持各自预设颜色');
+    expect(editor).toContain('coverColors,');
+    // 版式缩略图不接收任何主题色，只有当前版式的主预览跟着变色
+    const thumbs = editor.slice(preset, tone);
+    expect(thumbs).toContain('className="cover-preset-thumb"');
+    expect(thumbs).not.toContain('themeColor');
   });
 
-  it('阅读页、书架与 PDF 与编辑预览使用同一主题色', () => {
-    expect(reader).toContain('themeColor={album.coverColor}');
+  it('阅读页、书架与 PDF 与编辑预览使用同一套颜色', () => {
+    expect(reader).toContain('themeColors={resolveCoverRegionColors(album)}');
     const shelf = readFileSync(new URL('../../src/client/pages/AlbumsPage.tsx', import.meta.url), 'utf8');
-    expect(shelf).toContain('themeColor={album.coverColor}');
+    expect(shelf).toContain('themeColors={resolveCoverRegionColors(album)}');
     const pdf = readFileSync(new URL('../../src/server/media/pdf.ts', import.meta.url), 'utf8');
     expect(pdf).toContain('resolveCoverTone(album)');
-    expect(editor).toContain('themeColor={coverColor}');
+    expect(editor).toContain('themeColors={resolvedCoverColors}');
   });
 });
 
@@ -220,6 +238,28 @@ describe('封面版式：写入接口', () => {
       payload: { coverPreset: 'vogue' },
     });
     expect(invalid.json().coverPreset).toBe('travel');
+  });
+
+  it('多区域主题色随创建与更新保存，非法区域被丢弃', async () => {
+    const created = await server.app.inject({
+      method: 'POST',
+      url: '/api/albums',
+      payload: {
+        title: '多区域调色',
+        photoIds: ['photo-1'],
+        coverPreset: 'travel',
+        coverColors: { 'travel:band': '#112233', 'unknown key': '#445566' },
+      },
+    });
+    expect(created.statusCode).toBe(201);
+    expect(created.json().coverColors).toEqual({ 'travel:band': '#112233' });
+
+    const patched = await server.app.inject({
+      method: 'PATCH',
+      url: `/api/albums/${created.json().id}`,
+      payload: { coverColors: { 'travel:base': '#AABBCC', 'travel:band': 'not-a-color' } },
+    });
+    expect(patched.json().coverColors).toEqual({ 'travel:base': '#aabbcc' });
   });
 
   it('改名后封面刊名文本框同步新书名，其余封面文字保持不变', async () => {
