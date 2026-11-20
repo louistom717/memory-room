@@ -1216,6 +1216,7 @@ export default function AlbumEditor() {
                       <div className="layout-inspector layout-inspector-inline">
                         {selectedElement.kind === 'text' ? (
                           <>
+                            <div className="layout-inspect-main">
                             <div className="field layout-inspect-text">
                               <span>文字内容</span>
                               <textarea
@@ -1271,6 +1272,41 @@ export default function AlbumEditor() {
                                 }}
                               />
                             </div>
+                            <div className="field layout-text-flow">
+                              <span>文字排列</span>
+                              <div className="chips">
+                                {(['ltr', 'rtl'] as const).map((direction) => (
+                                  <button
+                                    key={direction}
+                                    className={`chip ${(typo.textDirection ?? 'ltr') === direction ? 'active' : ''}`}
+                                    onClick={() => setTypo((prev) => ({ ...prev, textDirection: direction }))}
+                                  >
+                                    {direction === 'ltr' ? '从左到右' : '从右到左'}
+                                  </button>
+                                ))}
+                                {(['horizontal', 'vertical'] as const).map((orientation) => (
+                                  <button
+                                    key={orientation}
+                                    className={`chip ${(typo.textOrientation ?? 'horizontal') === orientation ? 'active' : ''}`}
+                                    onClick={() => setTypo((prev) => ({ ...prev, textOrientation: orientation }))}
+                                  >
+                                    {orientation === 'horizontal' ? '横排' : '竖排'}
+                                  </button>
+                                ))}
+                                {(['top', 'bottom'] as const).map((align) => (
+                                  <button
+                                    key={align}
+                                    className={`chip ${(typo.textVerticalAlign ?? 'top') === align ? 'active' : ''}`}
+                                    onClick={() => setTypo((prev) => ({ ...prev, textVerticalAlign: align }))}
+                                  >
+                                    {align === 'top' ? '上对齐' : '下对齐'}
+                                  </button>
+                                ))}
+                              </div>
+                              <p className="muted small">写作方向、横/竖排与上/下对齐会同步到阅读页与 PDF。</p>
+                            </div>
+                            </div>
+                            <div className="layout-inspect-side">
                             <div className="field layout-inspect-font">
                               <span>字体</span>
                               <div className="chips">
@@ -1353,38 +1389,6 @@ export default function AlbumEditor() {
                                 onChange={(color) => updateElement(selectedElement.id, { color })}
                               />
                             </div>
-                            <div className="field layout-text-flow">
-                              <span>文字排列</span>
-                              <div className="chips">
-                                {(['ltr', 'rtl'] as const).map((direction) => (
-                                  <button
-                                    key={direction}
-                                    className={`chip ${(typo.textDirection ?? 'ltr') === direction ? 'active' : ''}`}
-                                    onClick={() => setTypo((prev) => ({ ...prev, textDirection: direction }))}
-                                  >
-                                    {direction === 'ltr' ? '从左到右' : '从右到左'}
-                                  </button>
-                                ))}
-                                {(['horizontal', 'vertical'] as const).map((orientation) => (
-                                  <button
-                                    key={orientation}
-                                    className={`chip ${(typo.textOrientation ?? 'horizontal') === orientation ? 'active' : ''}`}
-                                    onClick={() => setTypo((prev) => ({ ...prev, textOrientation: orientation }))}
-                                  >
-                                    {orientation === 'horizontal' ? '横排' : '竖排'}
-                                  </button>
-                                ))}
-                                {(['top', 'bottom'] as const).map((align) => (
-                                  <button
-                                    key={align}
-                                    className={`chip ${(typo.textVerticalAlign ?? 'top') === align ? 'active' : ''}`}
-                                    onClick={() => setTypo((prev) => ({ ...prev, textVerticalAlign: align }))}
-                                  >
-                                    {align === 'top' ? '上对齐' : '下对齐'}
-                                  </button>
-                                ))}
-                              </div>
-                              <p className="muted small">写作方向、横/竖排与上/下对齐会同步到阅读页与 PDF。</p>
                             </div>
                           </>
                         ) : (

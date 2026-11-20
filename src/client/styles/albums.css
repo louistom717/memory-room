@@ -580,22 +580,34 @@
   border-top: 1px dashed var(--line);
 }
 
-/* 文字内容 / 字体 / 字号与颜色：左栏文字通栏两行，右栏字体与颜色上下排 */
+/* 文字内容与文字排列同栏上下排；字体、字号与颜色在右栏上下排 */
 .layout-inspector-inline {
   display: grid;
   grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.8fr);
-  grid-template-areas:
-    "text font"
-    "text style"
-    "flow flow";
+  grid-template-areas: "main side";
   gap: 10px 18px;
   width: 100%;
-  /* 右列从顶部开始排，不在高度上被拉长，字体组自然上收 */
+  /* 两栏都从顶部开始排，不在高度上互相拉长 */
   align-items: start;
 }
 
+/* 左栏：文字内容在上，文字排列紧接其下 */
+.layout-inspect-main {
+  grid-area: main;
+  display: grid;
+  gap: 10px;
+  align-content: start;
+}
+
+/* 右栏：字体在上，字号与颜色在下 */
+.layout-inspect-side {
+  grid-area: side;
+  display: grid;
+  gap: 10px;
+  align-content: start;
+}
+
 .layout-inspector-inline .layout-inspect-text {
-  grid-area: text;
   align-self: start;
   position: relative;
 }
@@ -629,12 +641,9 @@
   border-bottom-left-radius: 2px;
 }
 
-.layout-inspector-inline .layout-inspect-font {
-  grid-area: font;
-}
-
+.layout-inspector-inline .layout-inspect-font,
 .layout-inspector-inline .layout-inspect-style {
-  grid-area: style;
+  min-width: 0;
 }
 
 .layout-inspector-inline > .btn {
@@ -644,11 +653,6 @@
 
 .layout-inspector-inline > p {
   grid-column: 1 / -1;
-}
-
-/* 文字排列跟随选中文字，放在检查器底部整行 */
-.layout-inspector-inline .layout-text-flow {
-  grid-area: flow;
 }
 
 .layout-canvas-wrap {

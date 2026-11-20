@@ -10,12 +10,12 @@ const pdf = readFileSync(new URL('../../src/server/media/pdf.ts', import.meta.ur
 
 describe('文字检查器留白', () => {
   it('文字内容不再被拉长，右栏从顶部起排，字体组整体上收', () => {
-    expect(css).toMatch(
-      /\.layout-inspector-inline\s*\{[^}]*grid-template-areas:\s*"text font"\s*"text style"\s*"flow flow"/s,
-    );
+    expect(css).toMatch(/\.layout-inspector-inline\s*\{[^}]*grid-template-areas:\s*"main side"/s);
     // 旧的三列并排会让颜色盘撑高整行，留下大片空白
     expect(css).not.toMatch(/grid-template-columns:\s*minmax\(0,\s*1\.4fr\)/);
-    expect(css).toMatch(/\.layout-inspector-inline \.layout-text-flow\s*\{[^}]*grid-area:\s*flow/s);
+    // 左栏自己竖排：文字内容在上，文字排列紧接其下
+    expect(css).toMatch(/\.layout-inspect-main\s*\{[^}]*display:\s*grid/s);
+    expect(css).toMatch(/\.layout-inspect-side\s*\{[^}]*display:\s*grid/s);
     // 右列不再被拉伸，输入框也不再 flex:1 撑满
     expect(css).toMatch(/\.layout-inspector-inline\s*\{[^}]*align-items:\s*start/s);
     expect(css).toMatch(/\.layout-inspector-inline \.layout-inspect-text \.textarea\s*\{[^}]*flex:\s*none/s);
@@ -99,11 +99,21 @@ describe('影集排版：往本页加照片自动避让', () => {
 });
 
 describe('影集排版：文字排列', () => {
-  it('文字排列位于选中文字的检查器底部，而不是排版说明下方', () => {
-    expect(editor.indexOf('layout-inspect-style')).toBeLessThan(editor.indexOf('<span>文字排列</span>'));
-    expect(editor).toContain('className="field layout-text-flow"');
-    expect(css).toContain('.layout-inspector-inline .layout-text-flow');
-    expect(css).toContain('grid-column: 1 / -1;');
+  it('文字排列归入左栏、紧跟文字内容输入框，而不是检查器整行页脚', () => {
+    // 参考图：目标位置是左栏「文字内容」输入框正下方，与字体/字号颜色分居左右两栏
+    const main = editor.indexOf('className="layout-inspect-main"');
+    const text = editor.indexOf('className="field layout-inspect-text"');
+    const flow = editor.indexOf('className="field layout-text-flow"');
+    const side = editor.indexOf('className="layout-inspect-side"');
+    const font = editor.indexOf('className="field layout-inspect-font"');
+    expect(main).toBeGreaterThan(-1);
+    expect(main).toBeLessThan(text);
+    // 文字排列留在左栏内、紧接文字内容，整个右栏都排在它之后
+    expect(text).toBeLessThan(flow);
+    expect(flow).toBeLessThan(side);
+    expect(side).toBeLessThan(font);
+    expect(css).toMatch(/\.layout-inspect-main\s*\{[^}]*display:\s*grid/s);
+    expect(css).not.toContain('.layout-inspector-inline .layout-text-flow');
   });
 
   it('排版步骤提供从左到右 / 从右到左 / 横排 / 竖排四个选项', () => {
