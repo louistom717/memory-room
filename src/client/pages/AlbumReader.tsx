@@ -67,6 +67,7 @@ function PageSheet({
           photoCount={album.photoIds.length}
           textBlocks={page.textBlocks}
           photoSize="original"
+          themeColor={album.coverColor}
         />
       ) : (
         <>

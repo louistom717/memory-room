@@ -2,6 +2,7 @@ import { COVER_PRESETS, coverTexts } from '../../shared/coverPresets.ts';
 import { pageRatioCss, textFontSize, type AlbumTextBlock } from '../../shared/albumLayout.ts';
 import { fontStack } from '../../shared/fonts.ts';
 import CoverWash from './CoverWash.tsx';
+import type { CSSProperties } from 'react';
 import type { AlbumPageRatio, CoverPreset } from '../../shared/types.ts';
 
 export default function AlbumCover({
@@ -13,6 +14,7 @@ export default function AlbumCover({
   textBlocks,
   photoSize = '1600',
   pageRatio,
+  themeColor,
 }: {
   preset: CoverPreset;
   title: string;
@@ -25,16 +27,22 @@ export default function AlbumCover({
   photoSize?: '640' | '1600' | 'original';
   /** 预览画幅：与影集页面比例一致；不传时沿用 2:3 默认（阅读页由容器拉伸，不需要传）。 */
   pageRatio?: AlbumPageRatio;
+  /** 封面主题色：覆盖版式默认底色，照片留白与占位一起跟随。 */
+  themeColor?: string | null;
 }) {
   const meta = COVER_PRESETS[preset];
   const text = coverTexts(preset, title, photoCount);
   const hasBlocks = Boolean(textBlocks && textBlocks.length > 0);
+  const style = {
+    ...(pageRatio ? { aspectRatio: pageRatioCss(pageRatio) } : {}),
+    ...(themeColor ? { '--cover-tone': themeColor } : {}),
+  } as CSSProperties;
 
   return (
     <div
       className={`album-cover-art cover-${preset} ${className}`.trim()}
       data-cover-preset={preset}
-      style={pageRatio ? { aspectRatio: pageRatioCss(pageRatio) } : undefined}
+      style={Object.keys(style).length > 0 ? style : undefined}
     >
       {photoId ? (
         <img

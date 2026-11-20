@@ -31,6 +31,7 @@ import {
 import {
   DEFAULT_ALBUM_TYPOGRAPHY,
   defaultSpineTexts,
+  normalizeAlbumCoverColor,
   normalizeAlbumPaper,
   normalizeAlbumTypography,
   normalizeSpineTexts,
@@ -89,6 +90,7 @@ export default function AlbumEditor() {
   const [typo, setTypo] = useState<AlbumTypography>(DEFAULT_TYPO);
   const [coverId, setCoverId] = useState<string | null>(null);
   const [coverPreset, setCoverPreset] = useState<CoverPreset>('travel');
+  const [coverColor, setCoverColor] = useState<string | null>(null);
   const [spineTexts, setSpineTexts] = useState<AlbumSpineText[]>(defaultSpineTexts);
   const [paper, setPaper] = useState<AlbumPaper | null>(null);
   const [saving, setSaving] = useState(false);
@@ -133,6 +135,7 @@ export default function AlbumEditor() {
     setTypo(normalizeAlbumTypography(album.typography));
     setCoverId(album.coverPhotoId);
     setCoverPreset(normalizeCoverPreset(album.coverPreset));
+    setCoverColor(normalizeAlbumCoverColor(album.coverColor));
     setSpineTexts(normalizeSpineTexts(album.spineTexts));
     setPaper(normalizeAlbumPaper(album.paper));
     setLayoutPages(album.layout ?? null);
@@ -479,6 +482,7 @@ export default function AlbumEditor() {
           layout: layoutPages,
           pageRatio,
           coverPreset,
+          coverColor,
           spineTexts,
           paper,
         });
@@ -495,6 +499,7 @@ export default function AlbumEditor() {
           layout: layoutPages,
           pageRatio,
           coverPreset,
+          coverColor,
           spineTexts,
           paper,
         });
@@ -713,6 +718,7 @@ export default function AlbumEditor() {
                   photoCount={ids.length}
                   photoSize="original"
                   pageRatio={pageRatio}
+                  themeColor={coverColor}
                   className="cover-preview-art"
                 />
                 <div className="cover-choices">
@@ -743,6 +749,7 @@ export default function AlbumEditor() {
                         photoId={coverId}
                         photoCount={ids.length}
                         pageRatio={pageRatio}
+                        themeColor={coverColor}
                         className="cover-preset-thumb"
                       />
                       <span>{COVER_PRESETS[presetId].label}</span>
@@ -751,6 +758,30 @@ export default function AlbumEditor() {
                 </div>
                 <p className="muted small">
                   封面文字全部是独立文本框，可在第 5 步修改内容、字体字号与位置，也可以增删。
+                </p>
+              </div>
+              <div className="field" style={{ marginTop: 22 }}>
+                <span>封面主题色</span>
+                <div className="cover-tone-row">
+                  <ColorPicker
+                    value={coverColor ?? COVER_BACKGROUND[coverPreset]}
+                    onChange={setCoverColor}
+                    label="封面主题色"
+                  />
+                  <div className="cover-tone-hint">
+                    <span className="cover-tone-chip" style={{ background: coverColor ?? COVER_BACKGROUND[coverPreset] }} />
+                    <button
+                      type="button"
+                      className="btn ghost small"
+                      disabled={coverColor === null}
+                      onClick={() => setCoverColor(null)}
+                    >
+                      恢复版式默认
+                    </button>
+                  </div>
+                </div>
+                <p className="muted small">
+                  主题色决定封面的底色，不再由版式锁死；不单独选择时跟随当前版式。
                 </p>
               </div>
               <div className="field" style={{ marginTop: 22 }}>
@@ -886,7 +917,7 @@ export default function AlbumEditor() {
                         // 封面页与阅读页共用预设底色；内页仍用纸张色。
                         background:
                           layoutPageIndex === 0
-                            ? COVER_BACKGROUND[normalizeCoverPreset(coverPreset)]
+                            ? (coverColor ?? COVER_BACKGROUND[normalizeCoverPreset(coverPreset)])
                             : resolvedPaper.background,
                         color: resolvedPaper.ink,
                         aspectRatio: pageRatioCss(pageRatio),
@@ -1124,6 +1155,7 @@ export default function AlbumEditor() {
                   photoCount={ids.length}
                   photoSize="original"
                   pageRatio={pageRatio}
+                  themeColor={coverColor}
                   className="cover-preview-art small"
                 />
               </div>

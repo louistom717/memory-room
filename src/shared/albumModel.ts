@@ -14,7 +14,7 @@ import {
   normalizePageRatio,
   normalizeTextFontFamily,
 } from './albumLayout.ts';
-import { normalizeCoverPreset, coverPaper } from './coverPresets.ts';
+import { normalizeCoverPreset, coverPaper, COVER_BACKGROUND } from './coverPresets.ts';
 import { defaultCoverBlocks } from './coverLayout.ts';
 import { nowIso } from './dates.ts';
 
@@ -74,6 +74,15 @@ export function normalizeAlbumPaper(input: unknown): AlbumPaper | null {
 /** 内页最终纸张配色：优先用户覆盖，否则跟随所选封面预设。 */
 export function resolveAlbumPaper(album: Pick<Album, 'paper' | 'coverPreset'>): AlbumPaper {
   return album.paper ?? coverPaper(album.coverPreset);
+}
+
+/** 封面主题色：用户选过就用自己的，否则用版式默认底色。 */
+export function normalizeAlbumCoverColor(input: unknown): string | null {
+  return typeof input === 'string' && HEX_COLOR.test(input) ? input.toLowerCase() : null;
+}
+
+export function resolveCoverTone(album: Pick<Album, 'coverColor' | 'coverPreset'>): string {
+  return normalizeAlbumCoverColor(album.coverColor) ?? COVER_BACKGROUND[normalizeCoverPreset(album.coverPreset)];
 }
 
 /** 新建影集时的书脊版面文字：作者 / 期数 / 出版社三条，内容默认留空。 */
@@ -189,6 +198,7 @@ export function normalizeAlbumRecord(raw: Record<string, unknown>): Album {
     layout,
     pageRatio: normalizeAlbumPageRatio(raw.pageRatio),
     coverPreset,
+    coverColor: normalizeAlbumCoverColor(raw.coverColor),
     coverTextsSeeded: true,
     spineTexts: normalizeSpineTexts(raw.spineTexts),
     paper: normalizeAlbumPaper(raw.paper),

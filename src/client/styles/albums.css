@@ -981,11 +981,12 @@
 
 /* 封面版式预设：2:3 竖版，全部层级由代码排版 */
 .album-cover-art {
+  --cover-tone: #2c2722;
   position: relative;
   width: 100%;
   aspect-ratio: 2 / 3;
   overflow: hidden;
-  background: #2c2722;
+  background: var(--cover-tone);
   container-type: inline-size;
   isolation: isolate;
 }
@@ -1109,11 +1110,12 @@
 
 /* 山野来信：奶油纸、森林绿衬线刊头，照片如内页般留白 */
 .cover-travel {
-  background: #e6dfcd;
+  --cover-tone: #e6dfcd;
+  background: var(--cover-tone);
 }
 
 .cover-travel .cover-subject {
-  background: #e6dfcd;
+  background: var(--cover-tone);
 }
 
 .cover-travel::after {
@@ -1194,11 +1196,12 @@
 
 /* 蓝调时刻：浅蓝极简，左下大号粗体书名，顶部小字刊头 */
 .cover-minimal {
-  background: #dfe9f1;
+  --cover-tone: #dfe9f1;
+  background: var(--cover-tone);
 }
 
 .cover-minimal .cover-subject {
-  background: #dfe9f1;
+  background: var(--cover-tone);
 }
 
 .cover-minimal .cover-wash {
@@ -1264,11 +1267,12 @@
 
 /* 旅行日记：暖橙刊头带、粗体书名与底部手记式说明 */
 .cover-lifestyle {
-  background: #ecdfcb;
+  --cover-tone: #ecdfcb;
+  background: var(--cover-tone);
 }
 
 .cover-lifestyle .cover-subject {
-  background: #ecdfcb;
+  background: var(--cover-tone);
 }
 
 .cover-lifestyle::before {
@@ -1346,7 +1350,8 @@
 
 /* 黑白之间：黑白建筑、顶部超大粗体无衬线，胶片颗粒 */
 .cover-bw {
-  background: #151515;
+  --cover-tone: #151515;
+  background: var(--cover-tone);
 }
 
 .cover-bw .cover-wash {
@@ -1422,7 +1427,8 @@
 
 /* 深海笔记：深蓝潜水照片，低位衬线书名与期号 */
 .cover-academic {
-  background: #16283a;
+  --cover-tone: #16283a;
+  background: var(--cover-tone);
 }
 
 .cover-academic .cover-wash {
@@ -1547,6 +1553,29 @@
 .paper-choice.active {
   border-color: var(--accent);
   box-shadow: 0 0 0 1px var(--accent);
+}
+
+/* 封面主题色：与文字颜色同款选色盘，右侧给出当前色与恢复默认 */
+.cover-tone-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 24px;
+  margin-top: 10px;
+}
+
+.cover-tone-hint {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.cover-tone-chip {
+  width: 46px;
+  height: 46px;
+  border: 1px solid var(--line-strong);
+  border-radius: 2px;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.35);
 }
 
 .paper-swatch {

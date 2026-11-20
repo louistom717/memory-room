@@ -133,6 +133,43 @@ describe('封面版式：编辑器与成品共用同一套效果图层', () => {
   });
 });
 
+describe('封面主题色：选色盘覆盖版式底色', () => {
+  it('AlbumCover 通过 CSS 变量接收主题色，样式与版式互不覆盖', () => {
+    expect(component).toContain('themeColor?: string | null;');
+    expect(component).toContain("'--cover-tone': themeColor");
+    expect(css).toMatch(/\.album-cover-art \{[^}]*--cover-tone:\s*#[0-9a-f]{6}/s);
+    expect(css).toMatch(/\.album-cover-art \{[^}]*background:\s*var\(--cover-tone\)/s);
+    for (const id of COVER_PRESET_IDS) {
+      expect(css).toMatch(new RegExp(`\\.cover-${id} \\{[^}]*--cover-tone:`, 's'));
+    }
+    expect(css).toMatch(/\.cover-travel \.cover-subject \{[^}]*background:\s*var\(--cover-tone\)/s);
+  });
+
+  it('配封面步骤在「封面版式」与「内页纸张」之间提供同款选色盘', () => {
+    const tone = editor.indexOf('封面主题色');
+    const preset = editor.indexOf('<span>封面版式</span>');
+    const paper = editor.indexOf('<span>内页纸张</span>');
+    expect(preset).toBeGreaterThan(-1);
+    expect(tone).toBeGreaterThan(preset);
+    expect(tone).toBeLessThan(paper);
+    const block = editor.slice(tone, paper);
+    expect(block).toContain('<ColorPicker');
+    expect(block).toContain('value={coverColor ?? COVER_BACKGROUND[coverPreset]}');
+    expect(block).toContain('onChange={setCoverColor}');
+    expect(block).toContain('恢复版式默认');
+    expect(editor).toContain('coverColor,');
+  });
+
+  it('阅读页、书架与 PDF 与编辑预览使用同一主题色', () => {
+    expect(reader).toContain('themeColor={album.coverColor}');
+    const shelf = readFileSync(new URL('../../src/client/pages/AlbumsPage.tsx', import.meta.url), 'utf8');
+    expect(shelf).toContain('themeColor={album.coverColor}');
+    const pdf = readFileSync(new URL('../../src/server/media/pdf.ts', import.meta.url), 'utf8');
+    expect(pdf).toContain('resolveCoverTone(album)');
+    expect(editor).toContain('themeColor={coverColor}');
+  });
+});
+
 describe('封面版式：写入接口', () => {
   let dir: string;
   let server: TestServer;

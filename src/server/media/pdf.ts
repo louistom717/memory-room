@@ -14,8 +14,7 @@ import {
   type AlbumPage,
   type PagePreset,
 } from '../../shared/albumLayout.ts';
-import { COVER_BACKGROUND, normalizeCoverPreset } from '../../shared/coverPresets.ts';
-import { resolveAlbumPaper } from '../../shared/albumModel.ts';
+import { resolveAlbumPaper, resolveCoverTone } from '../../shared/albumModel.ts';
 import type { Album, Note, Photo } from '../../shared/types.ts';
 import { containRect } from '../../shared/fit.ts';
 import { fontFallback, bundledFontFile } from '../../shared/fonts.ts';
@@ -215,7 +214,7 @@ export async function renderAlbumPdf(input: RenderInput): Promise<Uint8Array> {
   const paper = resolveAlbumPaper(album);
   const paperInk = hexToRgb(paper.ink);
   const paperBg = hexToRgb(paper.background);
-  const coverBg = hexToRgb(COVER_BACKGROUND[normalizeCoverPreset(album.coverPreset)]);
+  const coverBg = hexToRgb(resolveCoverTone(album));
   const captionSize = (captionFontCqw(album.typography.bodySize) / 100) * W;
   const sheets = buildPdfSheets(pages, W, H, SPINE_GAP_MM * MM);
 

@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { COVER_PAPER, coverPaper } from '../../src/shared/coverPresets.ts';
-import { normalizeAlbumPaper, resolveAlbumPaper } from '../../src/shared/albumModel.ts';
+import { COVER_BACKGROUND, COVER_PAPER, coverPaper } from '../../src/shared/coverPresets.ts';
+import {
+  normalizeAlbumCoverColor,
+  normalizeAlbumPaper,
+  normalizeAlbumRecord,
+  resolveAlbumPaper,
+  resolveCoverTone,
+} from '../../src/shared/albumModel.ts';
 
 const HEX = /^#[0-9a-f]{6}$/i;
 
@@ -35,5 +41,37 @@ describe('内页纸张：默认跟随封面预设，也可单独覆盖', () => {
       background: '#fbfaf5',
       ink: '#1b1b1b',
     });
+  });
+});
+
+describe('封面主题色：覆盖版式底色', () => {
+  it('未设置时跟随版式默认底色', () => {
+    for (const preset of Object.keys(COVER_BACKGROUND)) {
+      expect(resolveCoverTone({ coverPreset: preset as keyof typeof COVER_BACKGROUND })).toBe(
+        COVER_BACKGROUND[preset as keyof typeof COVER_BACKGROUND],
+      );
+    }
+    expect(resolveCoverTone({ coverPreset: 'academic', coverColor: null })).toBe('#16283a');
+  });
+
+  it('设置后使用用户颜色，并与版式无关', () => {
+    expect(resolveCoverTone({ coverPreset: 'travel', coverColor: '#3A4B5C' })).toBe('#3a4b5c');
+    expect(resolveCoverTone({ coverPreset: 'bw', coverColor: '#f2ead9' })).toBe('#f2ead9');
+    expect(normalizeAlbumCoverColor('#AABBCC')).toBe('#aabbcc');
+    expect(normalizeAlbumCoverColor('teal')).toBeNull();
+  });
+
+  it('影集读写会保留主题色', () => {
+    const album = normalizeAlbumRecord({
+      id: 'a1',
+      title: '主题色测试',
+      photoIds: ['p1'],
+      coverPreset: 'academic',
+      coverColor: '#445566',
+    });
+    expect(album.coverColor).toBe('#445566');
+    const legacy = normalizeAlbumRecord({ id: 'a2', title: '旧影集', photoIds: ['p1'] });
+    expect(legacy.coverColor).toBeNull();
+    expect(resolveCoverTone(legacy)).toBe(COVER_BACKGROUND.travel);
   });
 });
