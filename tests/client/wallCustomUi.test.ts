@@ -50,6 +50,12 @@ describe('随心贴「自定义」：导入图片做背景板与便签纸', () =
     expect(wallCss).toMatch(/\.wall-note-text,\s*\.wall-note-mark\s*\{[^}]*z-index:\s*1/);
   });
 
+  it('自定义便签纸图片透明度可调，渲染时按保存值压到纸张图片上', () => {
+    expect(wallPage).toMatch(/纸张图片透明度/);
+    expect(wallPage).toMatch(/clampPaperOpacity\(Number\(event\.target\.value\) \/ 100\)/);
+    expect(wallPage).toMatch(/opacity: item\.paperOpacity \?\? WALL_PAPER_OPACITY_DEFAULT/);
+  });
+
   it('保存与回灌都带上自定义字段，照片地址可以由 id 直接拼出', () => {
     expect(wallPage).toMatch(/backgroundImage: string \| null;\s*customPapers: string\[\];/);
     expect(wallPage).toMatch(/setCustomPapers\(normalizeCustomPapers\(wall\.customPapers\)\)/);

@@ -73,6 +73,15 @@ export function normalizePaperColor(value: unknown): string {
   return PAPER_COLORS.some((color) => color.value === value) ? (value as string) : PAPER_COLORS[0].value;
 }
 
+/** 自定义便签纸的图片默认透明度，保持原来的观感 */
+export const WALL_PAPER_OPACITY_DEFAULT = 0.55;
+
+/** 便签纸图片透明度夹在 0～1，保留两位小数。 */
+export function clampPaperOpacity(value: number, fallback = WALL_PAPER_OPACITY_DEFAULT): number {
+  const n = Number.isFinite(value) ? value : fallback;
+  return Math.round(Math.min(1, Math.max(0, n)) * 100) / 100;
+}
+
 /** 自定义便签纸图片最多保留的张数 */
 export const WALL_MAX_CUSTOM_PAPERS = 12;
 

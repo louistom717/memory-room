@@ -71,6 +71,29 @@ describe('随心贴自定义背景板与便签纸', () => {
     expect(wall.items[0].paperImage).toBe(photoId);
   });
 
+  it('自定义便签纸图片透明度可保存、夹取，重启后保留', async () => {
+    const res = await server.app.inject({
+      method: 'PUT',
+      url: '/api/wall',
+      payload: { items: [{ ...noteItem(noteId, photoId), paperOpacity: 0.25 }] },
+    });
+    expect(res.statusCode).toBe(200);
+    expect(res.json().items[0].paperOpacity).toBe(0.25);
+
+    await server.close();
+    server = await startServer(dataDir);
+    const reread = await server.app.inject({ method: 'GET', url: '/api/wall' });
+    expect(reread.json().wall.items[0].paperOpacity).toBe(0.25);
+
+    const clamped = await server.app.inject({
+      method: 'PUT',
+      url: '/api/wall',
+      payload: { items: [{ ...noteItem(noteId, photoId), paperOpacity: 9 }] },
+    });
+    expect(clamped.statusCode).toBe(200);
+    expect(clamped.json().items[0].paperOpacity).toBe(1);
+  });
+
   it('引用不存在的照片时自动退回：背景清空、纸库过滤、便签回到纯色', async () => {
     const res = await server.app.inject({
       method: 'PUT',

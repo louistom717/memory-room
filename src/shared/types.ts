@@ -250,6 +250,8 @@ export interface WallNoteItem {
   height?: number;
   /** 自定义便签纸图片（照片 id）；设置后用图片做纸张底纹，null 表示用纯色 */
   paperImage?: string | null;
+  /** 自定义便签纸图片的透明度，0～1；纯色纸张忽略此字段 */
+  paperOpacity?: number;
 }
 
 export interface WallPolaroidItem {

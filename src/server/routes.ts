@@ -62,6 +62,7 @@ import {
 import {
   activeWall,
   clampTilt,
+  clampPaperOpacity,
   clampWallLineWidth,
   clampWallScale,
   clampWallShape,
@@ -76,6 +77,7 @@ import {
   normalizeWallpaper,
   normalizeWallPoint,
   WALL_MAX_ITEMS,
+  WALL_PAPER_OPACITY_DEFAULT,
   WALL_SHAPE_FILL,
   WALL_SHAPE_STROKE,
 } from '../shared/wall.ts';
@@ -1581,6 +1583,7 @@ function normalizeWallItem(item: Record<string, unknown>): WallItem {
     noteId: asString(item.noteId, 'noteId'),
     paperColor: normalizePaperColor(item.paperColor),
     paperImage: normalizePaperImage(item.paperImage),
+    paperOpacity: clampPaperOpacity(Number(item.paperOpacity ?? WALL_PAPER_OPACITY_DEFAULT)),
     width: clampWallShape(Number(item.width ?? 1)),
     height: clampWallShape(Number(item.height ?? 1)),
   };

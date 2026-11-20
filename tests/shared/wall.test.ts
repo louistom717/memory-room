@@ -11,6 +11,7 @@ import {
   WALL_MIN_ZOOM,
   WALL_PAN_START_PX,
   clampTilt,
+  clampPaperOpacity,
   clampWallLineWidth,
   clampWallScale,
   clampWallShape,
@@ -262,6 +263,17 @@ describe('贴纸整圈旋转', () => {
   it('非法角度退回 0', () => {
     expect(normalizeStickerRotation(Number.NaN)).toBe(0);
     expect(normalizeStickerRotation(Number.POSITIVE_INFINITY)).toBe(0);
+  });
+});
+
+describe('自定义便签纸透明度', () => {
+  it('夹在 0～1，非法值退回 0.55', () => {
+    expect(clampPaperOpacity(0.3)).toBe(0.3);
+    expect(clampPaperOpacity(0)).toBe(0);
+    expect(clampPaperOpacity(1)).toBe(1);
+    expect(clampPaperOpacity(-2)).toBe(0);
+    expect(clampPaperOpacity(9)).toBe(1);
+    expect(clampPaperOpacity(Number.NaN)).toBe(0.55);
   });
 });
 

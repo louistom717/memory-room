@@ -17,6 +17,7 @@ import {
   WALL_MIN_SCALE,
   WALL_NOTE_BASE,
   WALL_PAN_START_PX,
+  WALL_PAPER_OPACITY_DEFAULT,
   WALL_POLAROID_BASE,
   WALL_SHAPE_BASE,
   WALL_SHAPE_FILL,
@@ -24,6 +25,7 @@ import {
   WALL_STICKER_BASE,
   WALL_DEFAULT_LINE_WIDTH,
   clampTilt,
+  clampPaperOpacity,
   clampWallLineWidth,
   clampWallScale,
   clampWallShape,
@@ -1204,7 +1206,10 @@ export default function WallPage() {
                         {item.paperImage ? (
                           <span
                             className="wall-note-paper"
-                            style={{ backgroundImage: `url("${photoThumbUrlById(item.paperImage)}")` }}
+                            style={{
+                              backgroundImage: `url("${photoThumbUrlById(item.paperImage)}")`,
+                              opacity: item.paperOpacity ?? WALL_PAPER_OPACITY_DEFAULT,
+                            }}
                           />
                         ) : null}
                         <span className="wall-note-text">
@@ -1409,6 +1414,30 @@ export default function WallPage() {
                         }
                       />
                     </div>
+                    {selected.paperImage ? (
+                      <div className="wall-field">
+                        <span>
+                          纸张图片透明度{' '}
+                          <em>
+                            {Math.round((selected.paperOpacity ?? WALL_PAPER_OPACITY_DEFAULT) * 100)}%
+                          </em>
+                        </span>
+                        <input
+                          type="range"
+                          min={0}
+                          max={100}
+                          step={5}
+                          value={Math.round(
+                            (selected.paperOpacity ?? WALL_PAPER_OPACITY_DEFAULT) * 100,
+                          )}
+                          onChange={(event) =>
+                            updateSelected({
+                              paperOpacity: clampPaperOpacity(Number(event.target.value) / 100),
+                            } as Partial<WallItem>)
+                          }
+                        />
+                      </div>
+                    ) : null}
                     <label className="wall-check">
                       <input
                         type="checkbox"
