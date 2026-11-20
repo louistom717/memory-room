@@ -48,6 +48,8 @@ export interface Location {
   photoIds: string[];
   noteIds: string[];
   lit: boolean;
+  /** 单城自定义颜色（#rrggbb）：覆盖全局「已点亮」；null/缺省表示跟随全局 */
+  color?: string | null;
 }
 
 export type AlbumStyle = 'editorial' | 'gallery' | 'diary' | 'cinema';

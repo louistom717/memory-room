@@ -4,10 +4,35 @@ import { describe, expect, it } from 'vitest';
 const source = readFileSync(new URL('../../src/client/pages/FootprintPage.tsx', import.meta.url), 'utf8');
 const css = readFileSync(new URL('../../src/client/styles/footprint.css', import.meta.url), 'utf8');
 
+describe('单城自定义颜色', () => {
+  it('城市面板提供「自定义颜色」选色盘与「恢复默认」，仅作用于当前城市', () => {
+    expect(source).toMatch(/<h4>颜色<\/h4>/);
+    expect(source).toMatch(/aria-expanded=\{cityColorOpen\}/);
+    expect(source).toMatch(/\n\s+自定义颜色\n/);
+    expect(source).toMatch(/label=\{`\$\{selectedCity\.nameZh\}的自定义颜色`\}/);
+    expect(source).toMatch(/value=\{cityColor \?\? footprintColors\.lit\}/);
+    expect(source).toMatch(/onClick=\{\(\) => patchCityColor\(null\)\}/);
+    expect(source).toMatch(/\n\s+恢复默认\n/);
+  });
+
+  it('保存走 PATCH /api/locations 的 color 字段，并先乐观更新本地列表', () => {
+    expect(source).toMatch(/const patchCityColor = \(color: string \| null\)/);
+    expect(source).toMatch(/queryClient\.setQueryData<\{ locations: Location\[\]; notes: Note\[\] \}>\(\['locations'\]/);
+    expect(source).toMatch(/api\s*\.updateLocation\(id, \{ color \}\)/);
+  });
+
+  it('全局「恢复默认颜色」只重置全局三档，不触碰单城颜色', () => {
+    expect(source).toMatch(/commitFootprintColors\(DEFAULT_FOOTPRINT_COLORS\)/);
+    // 单城的恢复默认只清当前城市的 color，不调用全局重置。
+    const resetBlock = source.split('恢复默认')[1] ?? '';
+    expect(resetBlock).not.toMatch(/commitFootprintColors/);
+  });
+});
+
 describe('两套渲染分支', () => {
   it('两种地图共用同一套不透明配色，不再按模式分叉', () => {
-    // 点亮填充与边界描边都直接取用户色，不叠底、不半透明。
-    expect(source).toMatch(/ctx\.fillStyle = litColor;/);
+    // 点亮填充与边界描边都直接取用户色；单城颜色优先，未设置才用全局「已点亮」。
+    expect(source).toMatch(/ctx\.fillStyle = resolveCityLitColor\(location\.color, litColor\);/);
     expect(source).toMatch(/ctx\.strokeStyle = borderColor;/);
     expect(source).not.toMatch(/CHINA_LIT_FILL_ALPHA|litAreaFill|footprintAlpha/);
     // 模式分支只在几何缓存与按钮上，不再用来切换颜色。

@@ -21,6 +21,7 @@ import {
   footprintShade,
   migrateFootprintColors,
   normalizeFootprintColors,
+  resolveCityLitColor,
   resolveFootprintColors,
   rewindForD3,
 } from '../../src/shared/footprintMap.ts';
@@ -92,6 +93,15 @@ describe('中国地图市界分层', () => {
 });
 
 describe('已点亮城市的标记色', () => {
+  it('单城自定义色覆盖全局「已点亮」，未设置或非法值回退全局', () => {
+    const lit = DEFAULT_FOOTPRINT_COLORS.lit;
+    expect(resolveCityLitColor('#A1B2C3', lit)).toBe('#a1b2c3');
+    expect(resolveCityLitColor('  #00ff88  ', lit)).toBe('#00ff88');
+    for (const value of [null, undefined, '', 'red', '#fff', '#12345', '#1234567', '#gggggg']) {
+      expect(resolveCityLitColor(value, lit)).toBe(lit);
+    }
+  });
+
   it('比青蓝底图更深，区域填充与标记点都能一眼分辨', () => {
     expect(LIT_CITY_COLOR).toBe('#0f2f45');
     const land = footprintShade(DEFAULT_FOOTPRINT_COLORS.unlit, 0, 0.08);

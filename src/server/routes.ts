@@ -1161,12 +1161,23 @@ export async function registerRoutes(app: FastifyInstance, ctx: RouteContext): P
       const known = new Set(store.state.notes.map((n) => n.id));
       if (noteIds.some((nid) => !known.has(nid))) bad('关联的随笔不存在');
     }
+    // 单城颜色：只接受 #rrggbb；null 表示清除并跟随全局。非法值在落盘前拒绝。
+    let color: string | null | undefined;
+    if (body.color === null) {
+      color = null;
+    } else if (body.color !== undefined) {
+      if (typeof body.color !== 'string' || !/^#[0-9a-fA-F]{6}$/.test(body.color.trim())) {
+        bad('颜色格式应为 #rrggbb');
+      }
+      color = body.color.trim().toLowerCase();
+    }
     await store.update(['locations'], (draft) => {
       const location = draft.locations.find((l) => l.id === id)!;
       if (visits) location.visits = visits;
       if (photoIds) location.photoIds = photoIds;
       if (noteIds) location.noteIds = noteIds;
       if (typeof body.lit === 'boolean') location.lit = body.lit;
+      if (color !== undefined) location.color = color;
     });
     return store.state.locations.find((l) => l.id === id);
   });

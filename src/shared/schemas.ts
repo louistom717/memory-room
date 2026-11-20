@@ -69,6 +69,12 @@ export const locationSchema = z
     photoIds: z.array(z.string()).default([]),
     noteIds: z.array(z.string()).default([]),
     lit: z.boolean(),
+    // 单城自定义颜色：#rrggbb 或 null（跟随全局）；旧数据没有该字段也能读。
+    color: z
+      .string()
+      .regex(/^#[0-9a-f]{6}$/)
+      .nullable()
+      .optional(),
   })
   .passthrough();
 

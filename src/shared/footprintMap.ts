@@ -170,6 +170,17 @@ export function footprintShade(hex: string, target: 0 | 255, amount: number): st
 }
 
 /**
+ * 单城颜色的最终取值：合法 #rrggbb 自定义色覆盖全局「已点亮」，未设置或非法值回退全局。
+ * 两种地图共用，保证同一城市在世界/中国模式下颜色一致。
+ */
+export function resolveCityLitColor(custom: string | null | undefined, litColor: string): string {
+  if (typeof custom === 'string' && /^#[0-9a-f]{6}$/i.test(custom.trim())) {
+    return custom.trim().toLowerCase();
+  }
+  return litColor;
+}
+
+/**
  * 中国地图的省份分界线：只约定线宽，颜色由「边界线」这一档传入。
  * 省界与国境线比分市界更浓、稍粗，突出整体轮廓；放大时按比例收窄。
  */

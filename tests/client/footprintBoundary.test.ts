@@ -57,7 +57,7 @@ describe('点亮城市绘制行政边界', () => {
     expect(source).toMatch(/const litColor = footprintColors\.lit/);
     expect(source).toMatch(/const unlitColor = footprintColors\.unlit/);
     expect(source).toMatch(/const borderColor = footprintColors\.border/);
-    expect(source).toMatch(/ctx\.fillStyle = litColor;/);
+    expect(source).toMatch(/ctx\.fillStyle = resolveCityLitColor\(location\.color, litColor\);/);
     expect(source).toMatch(/ctx\.strokeStyle = borderColor;/);
     // 旧的按模式叠色、半透明工具与写死颜色全部移除，避免再次耦合。
     expect(source).not.toMatch(/CHINA_LIT_FILL_ALPHA|litAreaFill|footprintAlpha/);
@@ -66,7 +66,7 @@ describe('点亮城市绘制行政边界', () => {
       /mode === 'china' \? (?:footprintAlpha|litColor|borderColor|litAreaFill)/,
     );
 
-    const fillAt = source.indexOf('ctx.fillStyle = litColor;');
+    const fillAt = source.indexOf('ctx.fillStyle = resolveCityLitColor(location.color, litColor);');
     const unlitCityAt = source.indexOf('ctx.stroke(cityOutline)');
     const provinceAt = source.indexOf('ctx.stroke(chinaPath);');
     const dotsAt = source.indexOf('// 已点亮的城市');
@@ -79,12 +79,14 @@ describe('点亮城市绘制行政边界', () => {
     expect(labelsAt).toBeGreaterThan(dotsAt);
     // 点亮区域在城市几何上整块填充，不描城市自己的轮廓（市界随后统一描）。
     expect(source).toMatch(
-      /for \(const location of lit\) \{\s*const path = cityPaths\.get\(location\.cityCode\);\s*if \(path\) ctx\.fill\(path\);/,
+      /for \(const location of lit\) \{\s*const path = cityPaths\.get\(location\.cityCode\);\s*if \(!path\) continue;[\s\S]{0,160}ctx\.fill\(path\);/,
     );
     // 省界颜色由「边界线」传入，不再内置写死。
     expect(source).not.toMatch(/CHINA_PROVINCE_STROKE\.color/);
-    // 点亮标记同样是不透明的 litColor，两种模式共用。
-    expect(source).toMatch(/\/\/ 已点亮的城市[\s\S]{0,800}ctx\.fillStyle = litColor;/);
+    // 点亮标记同样按单城色/全局 litColor 取不透明实色，两种模式共用。
+    expect(source).toMatch(
+      /\/\/ 已点亮的城市[\s\S]{0,800}ctx\.fillStyle = resolveCityLitColor\(location\.color, litColor\);/,
+    );
   });
 
   it('市界分两层：未点亮更淡更细、已点亮更浓稍粗；颜色仍只取「边界线」一档', () => {

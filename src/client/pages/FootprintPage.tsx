@@ -17,17 +17,19 @@ import {
   createChinaProjection,
   createWorldProjection,
   footprintShade,
+  resolveCityLitColor,
   resolveFootprintColors,
   rewindForD3,
 } from '../../shared/footprintMap.ts';
 import ColorPicker from '../components/ColorPicker.tsx';
+import { normalizeHexColor } from '../../shared/color.ts';
 import {
   REGION_PROVINCE_BY_CODE,
   buildCityBoundaryIndex,
   provinceFeatureByName,
   type CityBoundaryFeature,
 } from '../../shared/cityBoundary.ts';
-import type { FootprintColors, Location } from '../../shared/types.ts';
+import type { FootprintColors, Location, Note } from '../../shared/types.ts';
 import '../styles/footprint.css';
 
 interface GeoAssets {
@@ -102,11 +104,13 @@ export default function FootprintPage() {
   const [busy, setBusy] = useState(false);
   const [panelOpen, setPanelOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [cityColorOpen, setCityColorOpen] = useState(false);
   const [colorTarget, setColorTarget] = useState<keyof FootprintColors | null>(null);
   const [footprintColors, setFootprintColors] = useState<FootprintColors>(() =>
     resolveFootprintColors(bootstrap?.app.ui.footprintColors),
   );
   const colorSaveTimer = useRef<number | null>(null);
+  const cityColorTimer = useRef<number | null>(null);
 
   // 启动数据到达后回显已保存的配色。
   useEffect(() => {
@@ -116,6 +120,7 @@ export default function FootprintPage() {
   useEffect(
     () => () => {
       if (colorSaveTimer.current !== null) window.clearTimeout(colorSaveTimer.current);
+      if (cityColorTimer.current !== null) window.clearTimeout(cityColorTimer.current);
     },
     [],
   );
@@ -148,6 +153,8 @@ export default function FootprintPage() {
     () => (selectedCity ? locations.find((l) => l.cityCode === selectedCity.code) ?? null : null),
     [locations, selectedCity],
   );
+  // 单城自定义颜色；未设置或非法值为 null，表示跟随全局「已点亮」。
+  const cityColor = selectedLocation ? normalizeHexColor(selectedLocation.color) : null;
 
   const cityPhotosQuery = useQuery({
     queryKey: ['footprint', 'photos', selectedLocation?.photoIds.join(',') ?? ''],
@@ -351,10 +358,12 @@ export default function FootprintPage() {
         ctx.save();
         ctx.translate(view.x, view.y);
         ctx.scale(view.scale, view.scale);
-        ctx.fillStyle = litColor;
         for (const location of lit) {
           const path = cityPaths.get(location.cityCode);
-          if (path) ctx.fill(path);
+          if (!path) continue;
+          // 单城自定义色优先，未设置时才用全局「已点亮」。
+          ctx.fillStyle = resolveCityLitColor(location.color, litColor);
+          ctx.fill(path);
         }
         ctx.restore();
       }
@@ -435,7 +444,7 @@ export default function FootprintPage() {
       ctx.fill();
       ctx.beginPath();
       ctx.arc(point.x, point.y, radius, 0, Math.PI * 2);
-      ctx.fillStyle = litColor;
+      ctx.fillStyle = resolveCityLitColor(location.color, litColor);
       ctx.fill();
       ctx.strokeStyle = 'rgba(255, 255, 255, 0.92)';
       ctx.lineWidth = 1;
@@ -653,11 +662,39 @@ export default function FootprintPage() {
       queryClient.invalidateQueries({ queryKey: ['home'] }),
     ]);
 
+  /** 保存单城颜色：先乐观更新让画布与面板立刻生效，再防抖写盘；失败回滚并提示。 */
+  const patchCityColor = (color: string | null) => {
+    if (!selectedLocation) return;
+    const id = selectedLocation.id;
+    queryClient.setQueryData<{ locations: Location[]; notes: Note[] }>(['locations'], (previous) =>
+      previous
+        ? {
+            ...previous,
+            locations: previous.locations.map((item) =>
+              item.id === id ? { ...item, color } : item,
+            ),
+          }
+        : previous,
+    );
+    if (cityColorTimer.current !== null) window.clearTimeout(cityColorTimer.current);
+    cityColorTimer.current = window.setTimeout(() => {
+      cityColorTimer.current = null;
+      void api
+        .updateLocation(id, { color })
+        .then(() => refresh())
+        .catch((err) => {
+          toast((err as ApiError).message, 'error');
+          void refresh();
+        });
+    }, 250);
+  };
+
   const switchMode = (next: 'world' | 'china') => {
     if (next === mode) return;
     setMode(next);
     setSelectedCity(null);
     setPanelOpen(false);
+    setCityColorOpen(false);
     viewRef.current = { scale: 1, x: 0, y: 0 };
   };
 
@@ -667,6 +704,7 @@ export default function FootprintPage() {
     setNoteDraft('');
     setVisitDraft(todayKey());
     setSearch('');
+    setCityColorOpen(false);
   };
 
   const lightUp = async () => {
@@ -1074,6 +1112,41 @@ export default function FootprintPage() {
                         补记一次
                       </button>
                     </div>
+                  </section>
+
+                  <section className="fp-section">
+                    <div className="fp-section-head">
+                      <h4>颜色</h4>
+                      <button
+                        type="button"
+                        className="btn text small"
+                        aria-expanded={cityColorOpen}
+                        onClick={() => setCityColorOpen((open) => !open)}
+                      >
+                        自定义颜色
+                      </button>
+                    </div>
+                    <p className="muted small">
+                      {cityColor
+                        ? `这座城使用 ${cityColor}，覆盖全局「已点亮」颜色。`
+                        : '未单独设置，跟随全局「已点亮」颜色。'}
+                    </p>
+                    {cityColorOpen && (
+                      <ColorPicker
+                        label={`${selectedCity.nameZh}的自定义颜色`}
+                        value={cityColor ?? footprintColors.lit}
+                        onChange={(hex) => patchCityColor(hex)}
+                      />
+                    )}
+                    {cityColor && (
+                      <button
+                        type="button"
+                        className="btn text small"
+                        onClick={() => patchCityColor(null)}
+                      >
+                        恢复默认
+                      </button>
+                    )}
                   </section>
 
                   <section className="fp-section">
