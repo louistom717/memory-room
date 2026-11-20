@@ -48,8 +48,8 @@ describe('全局字体：内置打包、本机优先、缺失回退', () => {
 
   it('编辑器可选择内置字体，并保留衬线/无衬线快捷项', () => {
     expect(editor).toContain('<FontPicker');
-    expect(editor).toContain("{ fontFamily: 'serif' }");
-    expect(editor).toContain("{ fontFamily: 'sans' }");
+    expect(editor).toContain("applyFontFamily(selectedElement.id, 'serif')");
+    expect(editor).toContain("applyFontFamily(selectedElement.id, 'sans')");
   });
 
   it('PDF 导出优先嵌入打包字体，其余嵌入本机实际字体', () => {
