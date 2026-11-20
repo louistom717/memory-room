@@ -89,7 +89,9 @@ describe('照片保持导入比例：各种版式都不裁不拉', () => {
   it('编辑器里的照片元素也按原图比例收框，拖拽不会把照片拉变形', () => {
     expect(editor).toContain('fitPhotoBoxAnchored(element, photo.width / photo.height, pageRatioValue)');
     expect(editor).toContain('const box = boxOf(element);');
-    expect(editor).toContain('scalePhotoBox(resize.box, resize.aspect, deltaW, deltaH, undefined, resize.pageRatio)');
+    expect(editor).toContain(
+      'scalePhotoBox(resize.box, resize.aspect, deltaW, deltaH, undefined, resize.pageRatio, true)',
+    );
   });
 
   it('PDF 用等比放入而不是裁切', () => {

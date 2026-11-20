@@ -32,7 +32,7 @@ describe('排版即成品：编辑器、阅读器与 PDF 使用同一套几何�
 
   it('阅读器与 PDF 的正文行高一致', () => {
     expect(css).toMatch(/\.reader-text\s*\{[^}]*line-height:\s*1\.6/s);
-    expect(pdf).toContain('ty -= size * 1.6');
+    expect(pdf).toContain('y -= size * 1.6');
     // 图注字号也按页宽百分比，阅读器与 PDF 一致
     expect(css).toMatch(/\.reader-caption\.md\s*\{\s*font-size:\s*3\.1cqw/);
     expect(pdf).toContain('captionFontCqw(album.typography.bodySize)');

@@ -48,7 +48,9 @@ describe('影集排版：照片边界就是画面边界', () => {
     expect(editor).toContain('const box = boxOf(element);');
     expect(editor).toContain('box.x * 100');
     expect(editor).toContain('box.w * 100');
-    expect(editor).toContain('clampPosition(drag.origX + dx, drag.origY + dy, drag.boxW, drag.boxH)');
+    expect(editor).toMatch(
+      /clampPosition\(\s*drag\.origX \+ dx,\s*drag\.origY \+ dy,\s*drag\.boxW,\s*drag\.boxH,\s*element\.kind === 'photo',\s*\)/,
+    );
   });
 
   it('选中框画在内侧，不再额外撑出一圈外围边框', () => {
@@ -137,7 +139,9 @@ describe('影集排版：照片可以调大小', () => {
     expect(editor).toContain('className="layout-resize"');
     expect(editor).toContain('onPointerDown={(event) => startResize(event, element)}');
     expect(editor).toContain('onPointerMove={(event) => onResizeMove(event, element)}');
-    expect(editor).toContain('scalePhotoBox(resize.box, resize.aspect, deltaW, deltaH, undefined, resize.pageRatio)');
+    expect(editor).toContain(
+      'scalePhotoBox(resize.box, resize.aspect, deltaW, deltaH, undefined, resize.pageRatio, true)',
+    );
   });
 
   it('把手有明确的缩放光标和尺寸，不抢拖拽事件', () => {

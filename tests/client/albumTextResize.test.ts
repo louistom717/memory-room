@@ -29,6 +29,6 @@ describe('排版手势与文本框形状', () => {
 
   it('PDF 文字也以文本框下边缘为界，与阅读页一致', () => {
     expect(pdf).toContain('const boxBottom = H - (tb.y + tb.h) * H;');
-    expect(pdf).toContain('if (ty < boxBottom) break;');
+    expect(pdf).toContain('if (y < boxBottom) break;');
   });
 });

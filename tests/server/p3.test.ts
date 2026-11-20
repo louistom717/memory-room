@@ -53,7 +53,13 @@ describe('P3 影集数据与编辑', () => {
     const album = created.json();
     expect(album.coverPhotoId).toBe(a.id);
     expect(album.stylePreset).toBe('diary');
-    expect(album.typography).toEqual({ titleFont: 'sans', bodyPosition: 'top', bodySize: 'lg' });
+    expect(album.typography).toEqual({
+      titleFont: 'sans',
+      bodyPosition: 'top',
+      bodySize: 'lg',
+      textDirection: 'ltr',
+      textOrientation: 'horizontal',
+    });
 
     const detail = (await server.app.inject({ method: 'GET', url: `/api/albums/${album.id}` })).json();
     expect(detail.pages).toHaveLength(3); // 封面 + 2 页（diary 每页两张）

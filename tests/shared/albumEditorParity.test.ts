@@ -228,7 +228,9 @@ describe('三端实现不许漂移', () => {
     expect(editor).toContain('fitPhotoBoxAnchored(element, photo.width / photo.height, pageRatioValue)');
     expect(editor).toContain('resizePhotoBoxAnchored(');
     expect(editor).toContain('resize.pageRatio');
-    expect(editor).toContain('scalePhotoBox(resize.box, resize.aspect, deltaW, deltaH, undefined, resize.pageRatio)');
+    expect(editor).toContain(
+      'scalePhotoBox(resize.box, resize.aspect, deltaW, deltaH, undefined, resize.pageRatio, true)',
+    );
 
     const layout = readFileSync(new URL('../../src/shared/albumLayout.ts', import.meta.url), 'utf8');
     expect(layout).toContain('const pageRatio = PAGE_RATIO_VALUES[normalizePageRatio(album.pageRatio)];');

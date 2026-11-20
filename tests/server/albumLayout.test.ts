@@ -58,7 +58,8 @@ describe('影集自由排版接口', () => {
     });
     expect(res.statusCode).toBe(201);
     albumId = res.json().id;
-    expect(res.json().layout[0].elements[0].x).toBe(0);
+    // 照片允许越出页边，至少保留 15% 在页内；-0.4 起的封面照仍有 40% 可见
+    expect(res.json().layout[0].elements[0].x).toBe(-0.4);
 
     const detail = await server.app.inject({ method: 'GET', url: `/api/albums/${albumId}` });
     const body = detail.json();
