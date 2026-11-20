@@ -4,6 +4,70 @@
   padding-bottom: 90px;
 }
 
+/* 设置页与首页共用同一套背景：选完立即生效，文字颜色跟着背景明暗走 */
+.settings-page {
+  background-size: cover;
+  background-position: center;
+  background-attachment: fixed;
+}
+
+.settings-page.settings-bg-photo::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background: rgba(249, 246, 239, 0.72);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.settings-page.settings-bg-photo .settings-inner {
+  position: relative;
+  z-index: 1;
+}
+
+.settings-page.settings-dark {
+  color: #f2eee6;
+}
+
+.settings-page.settings-dark .settings-lead,
+.settings-page.settings-dark .eyebrow,
+.settings-page.settings-dark .muted,
+.settings-page.settings-dark .small,
+.settings-page.settings-dark .settings-hint,
+.settings-page.settings-dark .settings-foot,
+.settings-page.settings-dark .settings-success ul {
+  color: rgba(242, 238, 230, 0.75);
+}
+
+.settings-page.settings-dark .settings-block,
+.settings-page.settings-dark .settings-foot {
+  border-top-color: rgba(242, 238, 230, 0.22);
+}
+
+.settings-page.settings-dark .settings-path {
+  color: #f2eee6;
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(242, 238, 230, 0.3);
+}
+
+.settings-page.settings-dark .settings-error {
+  color: #f0b3a8;
+}
+
+.settings-page.settings-dark .settings-success {
+  background: rgba(112, 136, 96, 0.22);
+  border-color: rgba(160, 190, 140, 0.45);
+}
+
+.settings-page.settings-dark .btn.ghost {
+  color: #f2eee6;
+  border-color: rgba(242, 238, 230, 0.45);
+}
+
+.settings-page.settings-dark .btn.ghost:hover {
+  border-color: #f2eee6;
+}
+
 .settings-inner h1 {
   font-size: 34px;
   margin-top: 10px;

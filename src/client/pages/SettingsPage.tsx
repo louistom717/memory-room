@@ -7,6 +7,8 @@ import {
   DEFAULT_HOME_BACKGROUND,
   HOME_BACKGROUND_KEY,
   HOME_BACKGROUND_PRESETS,
+  homeBackgroundCss,
+  homeBackgroundIsDark,
   parseHomeBackground,
   serializeHomeBackground,
   type HomeBackground,
@@ -101,8 +103,15 @@ export default function SettingsPage() {
     }
   };
 
+  const backgroundDark = homeBackgroundIsDark(homeBackground);
+
   return (
-    <div className="page settings-page">
+    <div
+      className={`page settings-page settings-bg-${homeBackground.kind}${
+        backgroundDark ? ' settings-dark' : ''
+      }`}
+      style={{ background: homeBackgroundCss(homeBackground) }}
+    >
       <div className="page-inner settings-inner">
         <p className="eyebrow">数据</p>
         <h1>备份与恢复</h1>
