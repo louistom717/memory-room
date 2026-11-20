@@ -242,14 +242,14 @@
   margin-left: 8px;
 }
 
-/* 足迹配色：未点亮/已点亮两个色块，点开复用同一套选色盘 */
+/* 足迹配色：放在左下角图例上方，点开复用同一套选色盘 */
 .fp-palette {
   position: absolute;
-  right: 34px;
-  bottom: 58px;
+  left: 34px;
+  bottom: 82px;
   display: flex;
   gap: 8px;
-  z-index: 3;
+  z-index: 4;
 }
 
 .fp-swatch {
@@ -279,7 +279,7 @@
 
 .fp-palette-pop {
   position: absolute;
-  right: 0;
+  left: 0;
   bottom: 38px;
   width: 198px;
   padding: 10px;

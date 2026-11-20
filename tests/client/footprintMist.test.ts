@@ -65,6 +65,14 @@ describe('足迹配色可自定义', () => {
     // 拖动选色盘会连续触发，需防抖后再写 app.json
     expect(source).toMatch(/window\.setTimeout\(\(\) => \{/);
   });
+
+  it('两个选色按钮移到左下角图例的上方，弹层向左展开', () => {
+    expect(css).toMatch(/\.fp-legend\s*\{[^}]*left:\s*34px/s);
+    expect(css).toMatch(/\.fp-palette\s*\{[^}]*left:\s*34px/s);
+    expect(css).toMatch(/\.fp-palette\s*\{[^}]*bottom:\s*82px/s);
+    // 按钮改到左侧后，弹层也要跟着向左展开，不能还从右边伸出
+    expect(css).toMatch(/\.fp-palette-pop\s*\{[^}]*left:\s*0/s);
+  });
 });
 
 describe('足迹地图渲染性能', () => {
