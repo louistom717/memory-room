@@ -9,7 +9,7 @@ import { useApp } from '../state.ts';
 import { excerpt, formatDateCN } from '../lib/format.ts';
 import { localDateKeyFromIso, todayKey } from '../../shared/dates.ts';
 import { cityByCode, isCityRecord, searchCities, type CityRecord } from '../../shared/cities.ts';
-import { chinaProvinceStroke, DEFAULT_FOOTPRINT_COLORS, footprintAlpha, footprintLitFill, footprintLitStroke, footprintShade, resolveFootprintColors, createChinaProjection, createWorldProjection } from '../../shared/footprintMap.ts';
+import { chinaProvinceStroke, footprintAlpha, footprintLitFill, footprintLitStroke, footprintShade, resolveFootprintColors, createChinaProjection, createWorldProjection } from '../../shared/footprintMap.ts';
 import ColorPicker from '../components/ColorPicker.tsx';
 import {
   REGION_PROVINCE_BY_CODE,
@@ -909,7 +909,6 @@ export default function FootprintPage() {
           </button>
           {colorTarget && (
             <div className="fp-palette-pop">
-              <p className="fp-palette-title">自定义颜色</p>
               <ColorPicker
                 label={colorTarget === 'unlit' ? '未点亮区域（背景）' : '已点亮区域'}
                 value={colorTarget === 'unlit' ? footprintColors.unlit : footprintColors.lit}
@@ -921,13 +920,6 @@ export default function FootprintPage() {
                   )
                 }
               />
-              <button
-                type="button"
-                className="fp-palette-reset"
-                onClick={() => commitFootprintColors(DEFAULT_FOOTPRINT_COLORS)}
-              >
-                默认颜色
-              </button>
             </div>
           )}
         </div>

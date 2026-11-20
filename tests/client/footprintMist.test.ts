@@ -66,22 +66,17 @@ describe('足迹配色可自定义', () => {
     expect(source).toMatch(/window\.setTimeout\(\(\) => \{/);
   });
 
-  it('两个选色按钮移到左下角图例的上方，弹层向左展开', () => {
-    expect(css).toMatch(/\.fp-legend\s*\{[^}]*left:\s*34px/s);
-    expect(css).toMatch(/\.fp-palette\s*\{[^}]*left:\s*34px/s);
-    expect(css).toMatch(/\.fp-palette\s*\{[^}]*bottom:\s*82px/s);
-    // 按钮改到左侧后，弹层也要跟着向左展开，不能还从右边伸出
-    expect(css).toMatch(/\.fp-palette-pop\s*\{[^}]*left:\s*0/s);
-  });
-
-  it('选色盘放大，补上自定义颜色提示与恢复初始配色的默认颜色按钮', () => {
-    expect(css).toMatch(/\.fp-palette-pop\s*\{[^}]*width:\s*268px/s);
-    // 选色区域与色相条加大，拖动更好点按
-    expect(css).toMatch(/\.fp-palette-pop \.color-picker-field\s*\{[^}]*height:\s*168px/s);
-    expect(css).toMatch(/\.fp-palette-pop \.color-picker-hue\s*\{[^}]*height:\s*16px/s);
-    expect(source).toContain('自定义颜色');
-    expect(source).toContain('默认颜色');
-    expect(source).toContain('commitFootprintColors(DEFAULT_FOOTPRINT_COLORS)');
+  it('选色按钮回到右下角原位，选色盘恢复原尺寸，撤掉提示与默认颜色按钮', () => {
+    expect(css).toMatch(/\.fp-palette\s*\{[^}]*right:\s*34px/s);
+    expect(css).toMatch(/\.fp-palette\s*\{[^}]*bottom:\s*58px/s);
+    expect(css).toMatch(/\.fp-palette-pop\s*\{[^}]*right:\s*0/s);
+    expect(css).toMatch(/\.fp-palette-pop\s*\{[^}]*width:\s*198px/s);
+    // 放大色盘、标题与重置按钮都属于回退掉的界面改动
+    expect(css).not.toContain('.fp-palette-title');
+    expect(css).not.toContain('.fp-palette-reset');
+    expect(css).not.toContain('.fp-palette-pop .color-picker-field');
+    expect(source).not.toContain('自定义颜色');
+    expect(source).not.toContain('默认颜色');
   });
 });
 
