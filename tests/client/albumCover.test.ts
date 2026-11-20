@@ -92,7 +92,12 @@ describe('封面版式：五套杂志预设', () => {
       expect(css).toContain(`.cover-${id} .cover-main-title`);
     }
     expect(css).toMatch(/\.cover-travel \.cover-masthead \{[^}]*font-size: 11\.4cqw/s);
-    expect(css).toMatch(/\.cover-academic \.cover-wash \{[^}]*#2c3444 50%/s);
+    // 轻学术封面：上纹理与下图版之间是一段渐变，不再在 50% 处硬切
+    const academicWash = css.match(/\.cover-academic \.cover-wash \{([^}]*)\}/s)?.[1] ?? '';
+    expect(academicWash).toContain('rgba(44, 52, 68, 0.72) 50%');
+    expect(academicWash).toContain('#2c3444 64%');
+    expect(academicWash).not.toMatch(/#2c3444 50%/);
+    expect(css).toMatch(/\.cover-academic::after \{[^}]*mask-image:\s*linear-gradient/s);
     expect(css).toMatch(/\.cover-bw::after \{[^}]*repeating-linear-gradient/s);
   });
 });
