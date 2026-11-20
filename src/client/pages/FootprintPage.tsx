@@ -224,7 +224,7 @@ export default function FootprintPage() {
       const cityPaths = new Map<string, Path2D>();
       if (mode === 'china') {
         // 直辖市与特别行政区没有独立的地级市边界，先用底图的省级轮廓；
-        // ADM2 数据里若也有这些条目，优先保留省级轮廓，避免出现区内分区。
+        // 市界文件里也不再包含这些条目，避免出现区内分区。
         for (const [code, provinceName] of Object.entries(REGION_PROVINCE_BY_CODE)) {
           const feature = provinceFeatureByName(currentAssets.china, provinceName);
           if (feature) cityPaths.set(code, projectPath(projection, feature));

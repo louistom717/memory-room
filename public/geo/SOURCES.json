@@ -2,13 +2,12 @@
   "files": [
     {
       "file": "public/geo/china-cities.json",
-      "title": "China city boundaries (geoBoundaries CHN ADM2, same source as province boundaries)",
-      "source": "geoBoundaries gbOpen, CHN ADM2, build 2023-12-12 (boundaries represented 2017)",
-      "url": "https://github.com/wmgeolab/geoBoundaries/blob/9469f09/releaseData/gbOpen/CHN/ADM2/geoBoundaries-CHN-ADM2.geojson",
-      "downloadUrl": "https://www.geoboundaries.org/api/current/gbOpen/CHN/ADM2/",
-      "license": "Open Data Commons Public Domain Dedication and License (PDDL) v1.0",
-      "licenseUrl": "https://opendatacommons.org/licenses/pddl/1-0/",
-      "modifications": "由 scripts/build-china-cities.mjs 生成。以 public/cities/cities.json 为城市清单，逐城匹配同一份 geoBoundaries CHN ADM2 单元（Pinned commit 9469f09）：优先沿用旧文件已核对的要素（按包围盒对应），否则用 nameEn 与 shapeName 的无声调拼音做精确/前缀匹配，再以点落在要素内或省内最近质心兜底。直辖市、特别行政区、三沙与台湾城市保持原有圆圈/省级轮廓处理。坐标保留 6 位小数，去除连续重复点与退化环；每个要素新增 province / provinceAdcode，与 china-provinces.json 来自同一批 ADM2 单元。未做任何简化或抽稀。"
+      "title": "China city boundaries per official adcode (DataV GeoAtlas)",
+      "source": "阿里云 DataV GeoAtlas / 高德开放平台；逐城按官方 6 位 adcode 取边界",
+      "url": "https://geo.datav.aliyun.com/areas_v3/bound/{adcode}.json",
+      "license": "DataV.GeoAtlas 数据仅供学习和交流使用，版权归高德开放平台；非国家测绘主管部门发布的政府版标准边界",
+      "licenseUrl": "https://help.aliyun.com/zh/datav/datav-7-0/user-guide/datav-geoatlas-widgets/",
+      "modifications": "由 scripts/build-china-cities.mjs 生成。城市清单与逐城核对结果见 scripts/data/city-boundaries.json：名称能与官方行政区精确对应的城市，按该 6 位 adcode 从 DataV 取边界；景区、镇、台湾城市等没有可对应行政边界的，不画边界、只保留标记点，不再使用最近质心或相邻单元推断。DataV 原始坐标为 GCJ-02，已逐点换算为 WGS84；坐标保留 6 位小数，并用 Douglas–Peucker 以 0.003° 容差抽稀（约为图面 1px 以下）。直辖市与特别行政区仍复用省级轮廓。"
     },
     {
       "file": "public/geo/china-provinces.json",
@@ -18,7 +17,7 @@
       "downloadUrl": "https://www.geoboundaries.org/api/current/gbOpen/CHN/ADM2/",
       "license": "Open Data Commons Public Domain Dedication and License (PDDL) v1.0",
       "licenseUrl": "https://opendatacommons.org/licenses/pddl/1-0/",
-      "modifications": "由 scripts/build-china-cities.mjs 用 polygon-clipping 把同一省份的全部 ADM2 单元合并生成；不单独简化省界，省界与市界共享完全相同的顶点，城市多边形并集与省界重合。省份名称、adcode、centroid 取自 DataV GeoAtlas，仅用于命名与归属判断，几何全部来自 ADM2。澳门在 ADM2 中是没有 shapeName 的单元，按范围识别后并入澳门特别行政区；台湾省由 20 个 ADM2 单元合并；南海诸岛不在 ADM2 覆盖范围内，另见 china-south-sea.json。坐标保留 6 位小数。"
+      "modifications": "由 scripts/build-china-cities.mjs 用 polygon-clipping 把同一省份的全部 ADM2 单元合并生成；不单独简化省界，省界与 ADM2 单元并集重合。应用内城市边界另有来源（见 public/geo/china-cities.json，DataV 官方 adcode），不与省界同源。省份名称、adcode、centroid 取自 DataV GeoAtlas，仅用于命名与归属判断，几何全部来自 ADM2。澳门在 ADM2 中是没有 shapeName 的单元，按范围识别后并入澳门特别行政区；台湾省由 20 个 ADM2 单元合并；南海诸岛不在 ADM2 覆盖范围内，另见 china-south-sea.json。坐标保留 6 位小数。"
     },
     {
       "file": "public/geo/china-south-sea.json",
