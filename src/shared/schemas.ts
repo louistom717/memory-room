@@ -256,6 +256,24 @@ export const wallItemSchema = z.discriminatedUnion('type', [
   z
     .object({
       id: z.string(),
+      type: z.literal('text'),
+      text: z.string(),
+      x: z.number(),
+      y: z.number(),
+      scale: z.number(),
+      rotation: z.number(),
+      zIndex: z.number(),
+      width: z.number().optional(),
+      height: z.number().optional(),
+      fontFamily: z.string().optional(),
+      fontSize: z.number(),
+      color: z.string(),
+      bold: z.boolean(),
+    })
+    .passthrough(),
+  z
+    .object({
+      id: z.string(),
       type: z.literal('sticker'),
       stickerId: z.string(),
       x: z.number(),

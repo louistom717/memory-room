@@ -47,6 +47,23 @@ export const WALL_MIN_SIZE = 0.0001;
 
 /** 便签纸基准边长（px），实际宽高 = 基准 × scale × width/height */
 export const WALL_NOTE_BASE = 150;
+
+/** 独立文本框的基准尺寸与默认字号，宽高按倍数缩放。 */
+export const WALL_TEXT_BASE = 200;
+export const WALL_TEXT_DEFAULT_WIDTH = 1;
+export const WALL_TEXT_DEFAULT_HEIGHT = 0.5;
+export const WALL_TEXT_DEFAULT_FONT_SIZE = 18;
+export const WALL_TEXT_MIN_FONT_SIZE = 10;
+export const WALL_TEXT_MAX_FONT_SIZE = 72;
+export const WALL_TEXT_MAX_LENGTH = 500;
+export const WALL_TEXT_DEFAULT_COLOR = '#3a322a';
+
+/** 容错解析文本框字号：缺省或损坏时回到 18，并夹紧在 10～72。 */
+export function clampWallTextFontSize(value: unknown): number {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return WALL_TEXT_DEFAULT_FONT_SIZE;
+  return Math.min(WALL_TEXT_MAX_FONT_SIZE, Math.max(WALL_TEXT_MIN_FONT_SIZE, Math.round(n)));
+}
 export const WALL_POLAROID_BASE = 158;
 /** 墙上贴纸的基准边长（px），实际宽高 = 基准 × scale × width/height */
 export const WALL_STICKER_BASE = 160;

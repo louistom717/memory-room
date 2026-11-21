@@ -22,6 +22,14 @@ import {
   WALL_POLAROID_DATE_DEFAULT_Y,
   WALL_POLAROID_DATE_FONTS,
   WALL_SHAPE_BASE,
+  WALL_TEXT_BASE,
+  WALL_TEXT_DEFAULT_COLOR,
+  WALL_TEXT_DEFAULT_FONT_SIZE,
+  WALL_TEXT_DEFAULT_HEIGHT,
+  WALL_TEXT_DEFAULT_WIDTH,
+  WALL_TEXT_MAX_FONT_SIZE,
+  WALL_TEXT_MAX_LENGTH,
+  WALL_TEXT_MIN_FONT_SIZE,
   WALL_SHAPE_FILL,
   WALL_SHAPE_STROKE,
   WALL_STICKER_BASE,
@@ -30,6 +38,7 @@ import {
   clampPolaroidDatePosition,
   clampWallLineWidth,
   clampWallShape,
+  clampWallTextFontSize,
   defaultShapeVertices,
   inkForPaper,
   isWallPolygonKind,
@@ -473,7 +482,17 @@ export default function WallPage() {
             width?: number;
             height?: number;
           }
-        | { type: 'sticker'; stickerId: string; width: number; height: number },
+        | { type: 'sticker'; stickerId: string; width: number; height: number }
+        | {
+            type: 'text';
+            text: string;
+            fontFamily: string;
+            fontSize: number;
+            color: string;
+            bold: boolean;
+            width: number;
+            height: number;
+          },
     ) => {
       const spot = nextWallPlacement(itemsRef.current);
       const item = {
@@ -535,6 +554,21 @@ export default function WallPage() {
         toast('拍立得贴好了，可以写一行字');
       },
     });
+  };
+
+  const addText = () => {
+    addItem({
+      type: 'text',
+      text: '在这里写一段文字',
+      fontFamily: 'serif',
+      fontSize: WALL_TEXT_DEFAULT_FONT_SIZE,
+      color: WALL_TEXT_DEFAULT_COLOR,
+      bold: false,
+      width: WALL_TEXT_DEFAULT_WIDTH,
+      height: WALL_TEXT_DEFAULT_HEIGHT,
+    });
+    setMenuOpen(false);
+    toast('文本框贴好了，右侧可以改文字和样式');
   };
 
   const addStickerToWall = (sticker: Sticker) => {
@@ -689,13 +723,16 @@ export default function WallPage() {
           ? WALL_STICKER_BASE
           : item.type === 'shape'
             ? WALL_SHAPE_BASE
-            : WALL_NOTE_BASE;
+            : item.type === 'text'
+              ? WALL_TEXT_BASE
+              : WALL_NOTE_BASE;
     const unit = base * (item.scale || 1) * zoom;
     if (unit <= 0) return;
     const startX = event.clientX;
     const startY = event.clientY;
     const originWidth = item.width ?? 1;
-    const originHeight = item.height ?? 1;
+    const originHeight =
+      item.height ?? (item.type === 'text' ? WALL_TEXT_DEFAULT_HEIGHT : 1);
     let moved = false;
 
     const onMove = (moveEvent: PointerEvent) => {
@@ -717,6 +754,9 @@ export default function WallPage() {
             return { ...entry, width: shaped.width, height: shaped.height };
           }
           if (entry.type === 'shape' && item.type === 'shape') {
+            return { ...entry, width: shaped.width, height: shaped.height };
+          }
+          if (entry.type === 'text' && item.type === 'text') {
             return { ...entry, width: shaped.width, height: shaped.height };
           }
           return entry;
@@ -1225,7 +1265,7 @@ export default function WallPage() {
       const target = event.target as HTMLElement | null;
       if (!target) return;
       if (target.closest('.wall-inspector')) return;
-      if (target.closest('.wall-note, .wall-polaroid, .wall-sticker, .wall-shape')) return;
+      if (target.closest('.wall-note, .wall-polaroid, .wall-sticker, .wall-shape, .wall-text')) return;
       setSelectedId(null);
     };
     document.addEventListener('pointerdown', onPointerDown);
@@ -1303,6 +1343,7 @@ export default function WallPage() {
                 >
                   贴一张拍立得
                 </button>
+                <button onClick={addText}>写一段文字</button>
               </div>
             ) : null}
           </div>
@@ -1498,6 +1539,42 @@ export default function WallPage() {
                       </figure>
                     );
                   }
+                  if (item.type === 'text') {
+                    return (
+                      <figure
+                        key={item.id}
+                        className={`wall-text ${selectedId === item.id ? 'is-selected' : ''}`}
+                        style={{
+                          left: `${item.x * 100}%`,
+                          top: `${item.y * 100}%`,
+                          width: `${WALL_TEXT_BASE * item.scale * (item.width ?? 1)}px`,
+                          height: `${
+                            WALL_TEXT_BASE * item.scale * (item.height ?? WALL_TEXT_DEFAULT_HEIGHT)
+                          }px`,
+                          transform: `translate(-50%, -50%) rotate(${item.rotation}deg)`,
+                          zIndex: item.zIndex,
+                        }}
+                        onPointerDown={(event) => beginDrag(event, item)}
+                      >
+                        <div
+                          className="wall-text-body"
+                          style={{
+                            fontFamily: fontStack(item.fontFamily ?? 'serif'),
+                            fontSize: `${item.fontSize * item.scale}px`,
+                            color: item.color,
+                            fontWeight: item.bold ? 700 : undefined,
+                          }}
+                        >
+                          {item.text || <span className="wall-text-placeholder">写一段文字…</span>}
+                        </div>
+                        <span
+                          className="wall-text-resize"
+                          title="拖动改变文本框大小，文字会自动换行"
+                          onPointerDown={(event) => beginResize(event, item)}
+                        />
+                      </figure>
+                    );
+                  }
                   if (item.type === 'shape') {
                     const shapeWidth = WALL_SHAPE_BASE * item.scale * (item.width ?? 1);
                     const shapeHeight = WALL_SHAPE_BASE * item.scale * (item.height ?? 1);
@@ -1648,7 +1725,13 @@ export default function WallPage() {
                   <span>
                     {selected.type === 'note'
                       ? '便签'
-                      : selected.type === 'sticker' ? '贴纸' : selected.type === 'shape' ? SHAPE_LABELS[selected.shape] : '拍立得'}
+                      : selected.type === 'sticker'
+                        ? '贴纸'
+                        : selected.type === 'shape'
+                          ? SHAPE_LABELS[selected.shape]
+                          : selected.type === 'text'
+                            ? '文字'
+                            : '拍立得'}
                   </span>
                   <button className="wall-text-btn" onClick={() => setSelectedId(null)}>
                     完成
@@ -1856,6 +1939,76 @@ export default function WallPage() {
                   </>
                 ) : null}
 
+                {selected.type === 'text' ? (
+                  <>
+                    <label className="wall-field">
+                      <span>文字内容</span>
+                      <textarea
+                        rows={4}
+                        maxLength={WALL_TEXT_MAX_LENGTH}
+                        value={selected.text}
+                        placeholder="写一段文字…"
+                        style={{
+                          fontFamily: fontStack(selected.fontFamily ?? 'serif'),
+                          fontWeight: selected.bold ? 700 : undefined,
+                        }}
+                        onChange={(event) =>
+                          updateSelected({
+                            text: event.target.value.slice(0, WALL_TEXT_MAX_LENGTH),
+                          } as Partial<WallItem>)
+                        }
+                      />
+                    </label>
+                    <div className="wall-field">
+                      <span>字体</span>
+                      <FontPicker
+                        value={selected.fontFamily ?? 'serif'}
+                        onChange={(fontFamily) =>
+                          updateSelected({ fontFamily } as Partial<WallItem>)
+                        }
+                      />
+                      <label className="wall-check">
+                        <input
+                          type="checkbox"
+                          checked={selected.bold}
+                          onChange={(event) =>
+                            updateSelected({ bold: event.target.checked } as Partial<WallItem>)
+                          }
+                        />
+                        加粗
+                      </label>
+                    </div>
+                    <div className="wall-field">
+                      <span>
+                        字号 <em>{selected.fontSize}</em>
+                      </span>
+                      <input
+                        type="range"
+                        min={WALL_TEXT_MIN_FONT_SIZE}
+                        max={WALL_TEXT_MAX_FONT_SIZE}
+                        step={1}
+                        value={selected.fontSize}
+                        onChange={(event) =>
+                          updateSelected({
+                            fontSize: clampWallTextFontSize(event.target.value),
+                          } as Partial<WallItem>)
+                        }
+                      />
+                    </div>
+                    <div className="wall-field">
+                      <span>文字颜色</span>
+                      <ColorPicker
+                        label="文字颜色"
+                        value={selected.color}
+                        onChange={(color) => updateSelected({ color } as Partial<WallItem>)}
+                      />
+                    </div>
+                    <p className="wall-hint">
+                      拖动右下角把手可以改文本框大小，文字会按框宽自动换行。
+                    </p>
+                  </>
+                ) : null}
+
                 {selected.type === 'shape' ? (
                   <>
                     <div className="wall-field">
@@ -1966,7 +2119,7 @@ export default function WallPage() {
                   <span>这面墙</span>
                 </div>
                 <p className="wall-hint">
-                  点墙上的便签或拍立得可以改字、换纸色、缩放、倾斜、调层级；拖动就能换位置。
+                  点墙上的便签、拍立得或文本框可以改字、换字体、缩放、倾斜、调层级；拖动就能换位置。
                 </p>
                 <p className="wall-hint">
                   拖动便签右下角的小把手可以改纸张形状；滚轮缩放墙面，在空白处按住拖动就能平移整面墙。

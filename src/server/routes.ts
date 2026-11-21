@@ -65,6 +65,7 @@ import {
   clampPaperOpacity,
   clampPolaroidDatePosition,
   clampWallLineWidth,
+  clampWallTextFontSize,
   clampWallScale,
   clampWallShape,
   createWall,
@@ -86,6 +87,10 @@ import {
   WALL_MAX_ITEMS,
   WALL_POLAROID_DATE_DEFAULT_X,
   WALL_POLAROID_DATE_DEFAULT_Y,
+  WALL_TEXT_DEFAULT_COLOR,
+  WALL_TEXT_DEFAULT_HEIGHT,
+  WALL_TEXT_DEFAULT_WIDTH,
+  WALL_TEXT_MAX_LENGTH,
   WALL_PAPER_OPACITY_DEFAULT,
   WALL_SHAPE_FILL,
   WALL_SHAPE_STROKE,
@@ -1562,7 +1567,9 @@ function normalizeWallItem(item: Record<string, unknown>): WallItem {
         ? 'sticker'
         : item.type === 'shape'
           ? 'shape'
-          : 'note';
+          : item.type === 'text'
+            ? 'text'
+            : 'note';
   const x = Number(item.x);
   const y = Number(item.y);
   const scale = Number(item.scale);
@@ -1577,6 +1584,26 @@ function normalizeWallItem(item: Record<string, unknown>): WallItem {
     rotation: normalizeShapeRotation(rotation),
     zIndex: Number.isFinite(Number(item.zIndex)) ? Number(item.zIndex) : 1,
   };
+  if (type === 'text') {
+    if (typeof item.text !== 'string') bad('文本框内容不合法');
+    const fontFamily =
+      item.fontFamily === undefined ? undefined : normalizeFontFamily(item.fontFamily);
+    if (item.fontFamily !== undefined && !fontFamily) bad('文本框字体不合法');
+    const color =
+      item.color === undefined ? WALL_TEXT_DEFAULT_COLOR : normalizeWallColor(item.color);
+    if (!color) bad('文本框颜色需为 #rrggbb');
+    return {
+      ...base,
+      type: 'text',
+      text: item.text.slice(0, WALL_TEXT_MAX_LENGTH),
+      fontFamily: fontFamily ?? 'serif',
+      fontSize: clampWallTextFontSize(item.fontSize),
+      color,
+      bold: Boolean(item.bold),
+      width: clampWallShape(Number(item.width ?? WALL_TEXT_DEFAULT_WIDTH)),
+      height: clampWallShape(Number(item.height ?? WALL_TEXT_DEFAULT_HEIGHT)),
+    };
+  }
   if (type === 'shape') {
     const kind = item.shape;
     if (

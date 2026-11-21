@@ -326,7 +326,31 @@ export interface WallShapeItem {
   vertices?: WallShapePoint[];
 }
 
-export type WallItem = WallNoteItem | WallPolaroidItem | WallStickerItem | WallShapeItem;
+/** 墙面上的独立文本框：能力与影集内页文字框一致（换行、字号、字体、颜色、加粗、自由改宽高）。 */
+export interface WallTextItem {
+  id: string;
+  type: 'text';
+  text: string;
+  x: number;
+  y: number;
+  scale: number;
+  rotation: number;
+  zIndex: number;
+  /** 文本框宽高相对基准尺寸的倍数，拖右下角自由改变 */
+  width?: number;
+  height?: number;
+  fontFamily?: string;
+  fontSize: number;
+  color: string;
+  bold: boolean;
+}
+
+export type WallItem =
+  | WallNoteItem
+  | WallPolaroidItem
+  | WallStickerItem
+  | WallShapeItem
+  | WallTextItem;
 
 /** 贴在墙上的贴纸：引用贴纸库里的一张透明 PNG。 */
 export interface WallStickerItem {
