@@ -112,7 +112,7 @@ body {
   margin: 0;
   background: var(--paper);
   color: var(--ink);
-  font-family: var(--sans);
+  font-family: var(--app-font, var(--sans));
   font-size: 15px;
   line-height: 1.7;
   -webkit-font-smoothing: antialiased;
@@ -135,7 +135,7 @@ h1,
 h2,
 h3,
 h4 {
-  font-family: var(--serif);
+  font-family: var(--app-font, var(--serif));
   font-weight: 400;
   margin: 0;
   letter-spacing: 0.01em;
@@ -143,6 +143,23 @@ h4 {
 
 p {
   margin: 0;
+}
+
+/* 影集、便签、拍立得等自带字体设置的内容：在容器上把应用字体重置为无效，
+   内部规则里的 var(--app-font, …) 就会退回各自原本的字体。 */
+.album-cover,
+.album-page,
+.layout-text,
+.preview-caption,
+.cover-preview,
+.note-item,
+.note-sheet-text,
+.wall-note,
+.wall-polaroid,
+.home-note,
+.postcard,
+.panel-note-text {
+  --app-font: initial;
 }
 
 a {
@@ -216,7 +233,7 @@ select {
 }
 
 .topbar-name {
-  font-family: var(--serif);
+  font-family: var(--app-font, var(--serif));
   font-size: 17px;
   letter-spacing: 0.14em;
   display: inline-flex;
@@ -608,7 +625,7 @@ select {
 
 .note-item p {
   white-space: pre-wrap;
-  font-family: var(--serif);
+  font-family: var(--app-font, var(--serif));
   line-height: 1.9;
   font-size: 14.5px;
 }
@@ -933,11 +950,11 @@ select {
   padding: 46px 8px;
   text-align: center;
   color: var(--ink-soft);
-  font-family: var(--serif);
+  font-family: var(--app-font, var(--serif));
 }
 
 .drawer-empty .muted {
-  font-family: var(--sans);
+  font-family: var(--app-font, var(--sans));
   margin-top: 10px;
   font-size: 12.5px;
   line-height: 1.8;
@@ -986,7 +1003,7 @@ select {
 }
 
 .note-sheet-text {
-  font-family: var(--serif);
+  font-family: var(--app-font, var(--serif));
   font-size: 17px;
   line-height: 2;
   white-space: pre-wrap;

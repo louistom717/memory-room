@@ -41,6 +41,9 @@ const DEFAULT_ITEMS = [
   { id: 'sans', label: '无衬线（默认）', family: 'var(--sans)' },
 ];
 
+/** 设置页的“不覆盖”选项：应用字体保持现状，仍由正文 / 标题各自决定。 */
+export const APP_FONT_DEFAULT = 'default';
+
 /**
  * 字体下拉：每个选项直接用该字体自身渲染，未安装的商业字体用内置替身渲染并标注。
  * 不使用原生 select，因为浏览器会用系统菜单字体绘制 option，看不出字形差异。
@@ -48,13 +51,29 @@ const DEFAULT_ITEMS = [
 export default function FontPicker({
   value,
   onChange,
+  allowDefault = false,
 }: {
   value: string;
   onChange: (fontFamily: string) => void;
+  /** 设置页额外提供“默认（保持现状）”，影集与便签不显示这一项 */
+  allowDefault?: boolean;
 }) {
   const installed = useMemo(detectInstalled, []);
   const zh = useMemo(() => optionsFor(ZH_FONTS, installed), [installed]);
   const en = useMemo(() => optionsFor(EN_FONTS, installed), [installed]);
+  const defaultItems = useMemo(
+    () =>
+      allowDefault
+        ? [
+            { id: APP_FONT_DEFAULT, label: '默认（保持现状）', family: 'var(--sans)' },
+            ...DEFAULT_ITEMS.map((item) => ({
+              ...item,
+              label: item.id === 'serif' ? '衬线' : '无衬线',
+            })),
+          ]
+        : DEFAULT_ITEMS,
+    [allowDefault],
+  );
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement | null>(null);
 
@@ -75,9 +94,9 @@ export default function FontPicker({
   }, [open]);
 
   const selectedLabel =
-    DEFAULT_ITEMS.find((item) => item.id === value)?.label ??
+    defaultItems.find((item) => item.id === value)?.label ??
     [...zh, ...en].find((item) => item.id === value)?.label ??
-    '衬线（默认）';
+    defaultItems[0].label;
 
   const pick = (id: string) => {
     onChange(id);
@@ -121,7 +140,7 @@ export default function FontPicker({
       </button>
       {open && (
         <div className="font-picker-menu" role="listbox" aria-label="字体">
-          {DEFAULT_ITEMS.map((item) => (
+          {defaultItems.map((item) => (
             <button
               key={item.id}
               type="button"

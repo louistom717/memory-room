@@ -46,7 +46,7 @@ function defaultApp(): AppConfig {
     appName: '我的影像室',
     createdAt: now,
     lastOpenedAt: now,
-    ui: { lastPostcardShownOn: null, exhibitionsRetiredAt: null, footprintColors: null },
+    ui: { lastPostcardShownOn: null, exhibitionsRetiredAt: null, footprintColors: null, appFont: null },
   };
 }
 
@@ -360,6 +360,12 @@ export class Store {
   async setAppName(name: string): Promise<void> {
     await this.update(['app'], (draft) => {
       draft.app.appName = name;
+    });
+  }
+
+  async setAppFont(font: string | null): Promise<void> {
+    await this.update(['app'], (draft) => {
+      draft.app.ui.appFont = font;
     });
   }
 

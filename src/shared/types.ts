@@ -388,6 +388,8 @@ export interface AppConfig {
     exhibitionsRetiredAt?: string | null;
     /** 足迹地图配色：已点亮区域、未点亮区域与行政区划边界线 */
     footprintColors?: FootprintColors | null;
+    /** 界面统一字体：内置字体 id 或 serif / sans；null 表示保持默认外观 */
+    appFont?: string | null;
   };
 }
 

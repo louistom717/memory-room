@@ -1,8 +1,11 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api, ApiError } from '../api.ts';
 import { useApp } from '../state.ts';
 import { formatBytes } from '../lib/format.ts';
+import FontPicker, { APP_FONT_DEFAULT } from '../components/FontPicker.tsx';
+import { normalizeFontFamily } from '../../shared/fonts.ts';
+import { applyAppFont } from '../lib/appFont.ts';
 import {
   DEFAULT_HOME_BACKGROUND,
   HOME_BACKGROUND_KEY,
@@ -32,6 +35,29 @@ export default function SettingsPage() {
   const fileRef = useRef<HTMLInputElement>(null);
   const wallpaperRef = useRef<HTMLInputElement>(null);
   const [wallpaperBusy, setWallpaperBusy] = useState(false);
+  const [appFont, setAppFont] = useState(
+    normalizeFontFamily(bootstrap?.app.ui.appFont) ?? APP_FONT_DEFAULT,
+  );
+
+  useEffect(() => {
+    setAppFont(normalizeFontFamily(bootstrap?.app.ui.appFont) ?? APP_FONT_DEFAULT);
+  }, [bootstrap?.app.ui.appFont]);
+
+  const chooseAppFont = async (font: string) => {
+    const previous = appFont;
+    const next = normalizeFontFamily(font) ?? APP_FONT_DEFAULT;
+    setAppFont(next);
+    applyAppFont(next === APP_FONT_DEFAULT ? null : next);
+    try {
+      await api.saveAppFont(next === APP_FONT_DEFAULT ? null : next);
+      refresh();
+      toast('应用字体已更新');
+    } catch (err) {
+      setAppFont(previous);
+      applyAppFont(previous === APP_FONT_DEFAULT ? null : previous);
+      toast((err as ApiError).message, 'error');
+    }
+  };
   const [homeBackground, setHomeBackground] = useState<HomeBackground>(() => {
     try {
       return parseHomeBackground(window.localStorage.getItem(HOME_BACKGROUND_KEY));
@@ -221,6 +247,19 @@ export default function SettingsPage() {
               </button>
             </div>
           )}
+        </section>
+
+        <section className="settings-block">
+          <div className="settings-block-head">
+            <h2>应用字体</h2>
+            <span className="muted small">全站生效</span>
+          </div>
+          <p className="muted">
+            导航、按钮、标题与正文都会使用这里的字体。影集、便签、拍立得里单独设置过的字体保持原样。
+          </p>
+          <div className="settings-app-font">
+            <FontPicker value={appFont} allowDefault onChange={(font) => void chooseAppFont(font)} />
+          </div>
         </section>
 
         <section className="settings-block">

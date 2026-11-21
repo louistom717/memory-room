@@ -44,7 +44,7 @@
   padding: 26px 44px;
   border: 1px dashed var(--line-strong);
   background: rgba(255, 255, 255, 0.45);
-  font-family: var(--serif);
+  font-family: var(--app-font, var(--serif));
   font-size: 18px;
   letter-spacing: 0.08em;
   transition: background 200ms var(--ease), border-color 200ms var(--ease), transform 200ms var(--ease);
@@ -162,7 +162,7 @@
 }
 
 .paper-sheet.front i {
-  font-family: var(--serif);
+  font-family: var(--app-font, var(--serif));
   font-style: normal;
   font-size: 15px;
   letter-spacing: 0.42em;
@@ -263,7 +263,7 @@
   position: absolute;
   background: #f3e7c9;
   box-shadow: 0 6px 14px -8px rgba(60, 40, 20, 0.6);
-  font-family: var(--serif);
+  font-family: var(--app-font, var(--serif));
 }
 
 .cork-note.n1 {
@@ -506,7 +506,7 @@
 }
 
 .home-note p {
-  font-family: var(--serif);
+  font-family: var(--app-font, var(--serif));
   font-size: 15px;
   color: var(--ink-soft);
 }
@@ -533,7 +533,7 @@
 
 .reminder-date {
   flex: 0 0 auto;
-  font-family: var(--serif);
+  font-family: var(--app-font, var(--serif));
   font-size: 13px;
   color: var(--ink);
   display: flex;
@@ -542,7 +542,7 @@
 }
 
 .reminder-date i {
-  font-family: var(--sans);
+  font-family: var(--app-font, var(--sans));
   font-style: normal;
   font-size: 10.5px;
   color: var(--accent);
@@ -634,7 +634,7 @@
 }
 
 .postcard-line {
-  font-family: var(--serif);
+  font-family: var(--app-font, var(--serif));
   font-size: 14px;
   color: var(--ink-soft);
 }

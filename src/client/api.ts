@@ -142,6 +142,8 @@ export const api = {
   bootstrap: () => request<Bootstrap>('/api/bootstrap'),
   home: () => request<HomeData>('/api/home'),
   rename: (appName: string) => request<{ app: AppConfig }>('/api/app', jsonInit('PATCH', { appName })),
+  saveAppFont: (appFont: string | null) =>
+    request<{ app: AppConfig }>('/api/app', jsonInit('PATCH', { appFont })),
   saveFootprintColors: (footprintColors: FootprintColors) =>
     request<{ app: AppConfig }>('/api/app', jsonInit('PATCH', { footprintColors })),
 

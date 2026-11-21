@@ -49,7 +49,7 @@
 .cal-caption {
   min-width: 118px;
   text-align: center;
-  font-family: var(--serif);
+  font-family: var(--app-font, var(--serif));
   font-size: 16px;
   letter-spacing: 0.08em;
 }
@@ -211,7 +211,7 @@
 }
 
 .cell-num {
-  font-family: var(--serif);
+  font-family: var(--app-font, var(--serif));
   font-size: 19px;
   line-height: 1;
   color: var(--ink-soft);
@@ -278,7 +278,7 @@
 }
 
 .year-month-head span {
-  font-family: var(--serif);
+  font-family: var(--app-font, var(--serif));
   font-size: 16px;
   letter-spacing: 0.1em;
 }
@@ -402,14 +402,14 @@
   display: inline-flex;
   align-items: baseline;
   gap: 10px;
-  font-family: var(--serif);
+  font-family: var(--app-font, var(--serif));
   font-size: 14.5px;
   white-space: nowrap;
 }
 
 .reminder-date i {
   font-style: normal;
-  font-family: var(--sans);
+  font-family: var(--app-font, var(--sans));
   font-size: 11px;
   color: var(--cal-warm);
   letter-spacing: 0.06em;
@@ -473,7 +473,7 @@
 }
 
 .panel-section h4 {
-  font-family: var(--sans);
+  font-family: var(--app-font, var(--sans));
   font-size: 11.5px;
   font-weight: 400;
   letter-spacing: 0.24em;
@@ -534,7 +534,7 @@
   display: block;
   width: 100%;
   text-align: left;
-  font-family: var(--serif);
+  font-family: var(--app-font, var(--serif));
   font-size: 14.5px;
   line-height: 1.85;
   color: var(--ink-soft);

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError } from './api.ts';
+import { applyAppFont } from './lib/appFont.ts';
 import { AppContext, type DrawerOptions } from './state.ts';
 import { PhotoDrawer } from './components/PhotoDrawer.tsx';
 import { PhotoViewer } from './components/PhotoViewer.tsx';
@@ -68,6 +69,11 @@ export default function App() {
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [location.pathname]);
+
+  const appFont = bootstrapQuery.data?.app.ui.appFont ?? null;
+  useEffect(() => {
+    applyAppFont(appFont);
+  }, [appFont]);
 
   const contextValue = useMemo(
     () => ({

@@ -191,7 +191,7 @@
   align-items: center;
   justify-content: center;
   height: 100%;
-  font-family: var(--serif);
+  font-family: var(--app-font, var(--serif));
   font-size: 48px;
   color: var(--muted);
 }
@@ -253,7 +253,7 @@
   gap: 18px;
   padding: 40px 0 60px;
   color: var(--ink-soft);
-  font-family: var(--serif);
+  font-family: var(--app-font, var(--serif));
   font-size: 17px;
 }
 
@@ -368,7 +368,7 @@
   flex-direction: column;
   align-items: center;
   gap: 12px;
-  font-family: var(--serif);
+  font-family: var(--app-font, var(--serif));
   font-size: 16px;
   transition: border-color 180ms var(--ease), color 180ms var(--ease), background 180ms var(--ease);
 }
@@ -825,7 +825,7 @@
 }
 
 .layout-text.title {
-  font-family: var(--serif);
+  font-family: var(--app-font, var(--serif));
   font-size: 22px;
   letter-spacing: 0.08em;
 }
@@ -905,7 +905,7 @@
   left: 7%;
   right: 7%;
   bottom: 7%;
-  font-family: var(--serif);
+  font-family: var(--app-font, var(--serif));
   font-size: 9px;
   letter-spacing: 0.08em;
   opacity: 0.7;
@@ -1052,7 +1052,7 @@
   right: 14px;
   bottom: 16px;
   color: #f7f3ea;
-  font-family: var(--serif);
+  font-family: var(--app-font, var(--serif));
   font-size: 17px;
   text-shadow: 0 2px 12px rgba(0, 0, 0, 0.5);
   z-index: 1;
@@ -1226,7 +1226,7 @@
   top: 4.4cqw;
   left: 5cqw;
   right: 6cqw;
-  font-family: var(--serif);
+  font-family: var(--app-font, var(--serif));
   font-weight: 700;
   font-size: 11.4cqw;
   line-height: 1.02;
@@ -1237,7 +1237,7 @@
 .cover-travel .cover-kicker {
   top: 17.4cqw;
   left: 5.4cqw;
-  font-family: var(--sans);
+  font-family: var(--app-font, var(--sans));
   font-size: 2cqw;
   letter-spacing: 0.3em;
   color: #4b5a45;
@@ -1247,7 +1247,7 @@
   left: 5cqw;
   bottom: 13cqw;
   width: 74%;
-  font-family: var(--serif);
+  font-family: var(--app-font, var(--serif));
   font-weight: 700;
   font-size: 6.6cqw;
   line-height: 1.12;
@@ -1258,7 +1258,7 @@
   right: 5cqw;
   bottom: 4.6cqw;
   text-align: right;
-  font-family: var(--sans);
+  font-family: var(--app-font, var(--sans));
   font-size: 1.9cqw;
   line-height: 1.5;
   color: rgba(44, 58, 44, 0.78);
@@ -1267,7 +1267,7 @@
 .cover-travel .cover-credit {
   left: 5cqw;
   bottom: 4.6cqw;
-  font-family: var(--sans);
+  font-family: var(--app-font, var(--sans));
   font-size: 1.7cqw;
   letter-spacing: 0.26em;
   color: rgba(44, 58, 44, 0.62);
@@ -1296,7 +1296,7 @@
 .cover-minimal .cover-masthead {
   top: 5cqw;
   left: 5.4cqw;
-  font-family: var(--sans);
+  font-family: var(--app-font, var(--sans));
   font-weight: 500;
   font-size: 3.2cqw;
   letter-spacing: 0.34em;
@@ -1306,7 +1306,7 @@
 .cover-minimal .cover-kicker {
   top: 10.4cqw;
   left: 5.6cqw;
-  font-family: var(--sans);
+  font-family: var(--app-font, var(--sans));
   font-size: 1.5cqw;
   letter-spacing: 0.26em;
   color: rgba(45, 74, 102, 0.62);
@@ -1316,7 +1316,7 @@
   left: 5.4cqw;
   bottom: 14cqw;
   width: 84%;
-  font-family: var(--sans);
+  font-family: var(--app-font, var(--sans));
   font-weight: 700;
   font-size: 9.6cqw;
   line-height: 1.02;
@@ -1326,7 +1326,7 @@
 .cover-minimal .cover-columns {
   left: 5.6cqw;
   bottom: 5cqw;
-  font-family: var(--sans);
+  font-family: var(--app-font, var(--sans));
   font-size: 1.6cqw;
   color: rgba(45, 74, 102, 0.7);
 }
@@ -1334,7 +1334,7 @@
 .cover-minimal .cover-credit {
   right: 5.4cqw;
   bottom: 5cqw;
-  font-family: var(--sans);
+  font-family: var(--app-font, var(--sans));
   font-size: 1.5cqw;
   letter-spacing: 0.18em;
   color: rgba(45, 74, 102, 0.62);
@@ -1378,7 +1378,7 @@
 .cover-lifestyle .cover-masthead {
   top: 5cqw;
   left: 5.4cqw;
-  font-family: var(--sans);
+  font-family: var(--app-font, var(--sans));
   font-weight: 700;
   font-size: 3cqw;
   line-height: 1;
@@ -1389,7 +1389,7 @@
 .cover-lifestyle .cover-kicker {
   top: 9.2cqw;
   left: 5.6cqw;
-  font-family: var(--sans);
+  font-family: var(--app-font, var(--sans));
   font-size: 1.8cqw;
   letter-spacing: 0.24em;
   color: rgba(248, 238, 224, 0.86);
@@ -1399,7 +1399,7 @@
   left: 5.4cqw;
   top: 24cqw;
   width: 84%;
-  font-family: var(--sans);
+  font-family: var(--app-font, var(--sans));
   font-weight: 700;
   font-size: 9.4cqw;
   line-height: 1.02;
@@ -1409,7 +1409,7 @@
 .cover-lifestyle .cover-columns {
   left: 5.6cqw;
   bottom: 4.4cqw;
-  font-family: var(--sans);
+  font-family: var(--app-font, var(--sans));
   font-size: 1.8cqw;
   color: rgba(58, 42, 32, 0.8);
 }
@@ -1417,7 +1417,7 @@
 .cover-lifestyle .cover-credit {
   right: 5.4cqw;
   bottom: 4.4cqw;
-  font-family: var(--sans);
+  font-family: var(--app-font, var(--sans));
   font-size: 1.6cqw;
   letter-spacing: 0.2em;
   color: rgba(58, 42, 32, 0.68);
@@ -1452,7 +1452,7 @@
   top: 5cqw;
   left: 6cqw;
   right: 6cqw;
-  font-family: var(--sans);
+  font-family: var(--app-font, var(--sans));
   font-weight: 500;
   font-size: 3cqw;
   line-height: 1;
@@ -1464,7 +1464,7 @@
   top: 9.6cqw;
   left: 6cqw;
   right: 6cqw;
-  font-family: var(--sans);
+  font-family: var(--app-font, var(--sans));
   font-size: 1.8cqw;
   letter-spacing: 0.3em;
   color: rgba(255, 255, 255, 0.72);
@@ -1474,7 +1474,7 @@
   left: 6cqw;
   right: 6cqw;
   top: 13cqw;
-  font-family: var(--sans);
+  font-family: var(--app-font, var(--sans));
   font-weight: 800;
   font-size: 10.4cqw;
   line-height: 0.98;
@@ -1486,7 +1486,7 @@
   right: 5cqw;
   bottom: 4.4cqw;
   text-align: right;
-  font-family: var(--sans);
+  font-family: var(--app-font, var(--sans));
   font-size: 1.6cqw;
   color: rgba(255, 255, 255, 0.78);
 }
@@ -1494,7 +1494,7 @@
 .cover-bw .cover-credit {
   left: 5cqw;
   bottom: 4.4cqw;
-  font-family: var(--sans);
+  font-family: var(--app-font, var(--sans));
   font-size: 1.5cqw;
   letter-spacing: 0.26em;
   color: rgba(255, 255, 255, 0.62);
@@ -1541,7 +1541,7 @@
   top: 6cqw;
   left: 6cqw;
   right: 6cqw;
-  font-family: var(--sans);
+  font-family: var(--app-font, var(--sans));
   font-weight: 500;
   font-size: 3cqw;
   letter-spacing: 0.26em;
@@ -1552,7 +1552,7 @@
   top: 10.4cqw;
   left: 6cqw;
   right: 6cqw;
-  font-family: var(--sans);
+  font-family: var(--app-font, var(--sans));
   font-size: 1.8cqw;
   letter-spacing: 0.3em;
   color: rgba(242, 246, 249, 0.6);
@@ -1562,7 +1562,7 @@
   left: 6cqw;
   right: 6cqw;
   bottom: 16cqw;
-  font-family: var(--serif);
+  font-family: var(--app-font, var(--serif));
   font-weight: 600;
   font-size: 8.6cqw;
   line-height: 1.08;
@@ -1573,7 +1573,7 @@
   left: 6cqw;
   right: 6cqw;
   bottom: 7.4cqw;
-  font-family: var(--sans);
+  font-family: var(--app-font, var(--sans));
   font-size: 1.6cqw;
   color: rgba(242, 246, 249, 0.72);
 }
@@ -1582,7 +1582,7 @@
   left: 6cqw;
   right: 6cqw;
   bottom: 3.8cqw;
-  font-family: var(--sans);
+  font-family: var(--app-font, var(--sans));
   font-size: 1.5cqw;
   letter-spacing: 0.24em;
   color: rgba(242, 246, 249, 0.56);
@@ -1682,7 +1682,7 @@
   justify-content: center;
   height: 64px;
   padding: 6px;
-  font-family: var(--serif);
+  font-family: var(--app-font, var(--serif));
   font-size: 13px;
   letter-spacing: 0.08em;
   border: 1px solid rgba(0, 0, 0, 0.06);
@@ -1841,7 +1841,7 @@
 }
 
 .reader-title {
-  font-family: var(--serif);
+  font-family: var(--app-font, var(--serif));
   font-size: 15px;
   letter-spacing: 0.08em;
 }
@@ -1856,7 +1856,7 @@
 }
 
 .reader-arrow {
-  font-family: var(--serif);
+  font-family: var(--app-font, var(--serif));
   font-size: 40px;
   color: var(--muted);
   width: 48px;

@@ -128,6 +128,11 @@
   color: var(--muted);
 }
 
+.settings-app-font {
+  margin-top: 16px;
+  max-width: 360px;
+}
+
 .settings-path {
   margin-top: 12px;
   font-family: ui-monospace, Consolas, monospace;

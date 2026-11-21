@@ -231,11 +231,24 @@ export async function registerRoutes(app: FastifyInstance, ctx: RouteContext): P
   }));
 
   app.patch('/api/app', async (req) => {
-    const body = (req.body ?? {}) as { appName?: unknown; footprintColors?: unknown };
+    const body = (req.body ?? {}) as {
+      appName?: unknown;
+      footprintColors?: unknown;
+      appFont?: unknown;
+    };
     if (body.appName !== undefined) {
       const name = asString(body.appName, 'appName').trim();
       if (!name || name.length > 40) bad('应用名需为 1～40 个字符');
       await store.setAppName(name);
+    }
+    if (body.appFont !== undefined) {
+      if (body.appFont === null || body.appFont === '') {
+        await store.setAppFont(null);
+      } else {
+        const font = normalizeFontFamily(body.appFont);
+        if (!font) bad('字体需为内置字体或 serif / sans');
+        await store.setAppFont(font);
+      }
     }
     if (body.footprintColors !== undefined) {
       const colors = normalizeFootprintColors(body.footprintColors);

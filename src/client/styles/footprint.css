@@ -88,7 +88,7 @@
 }
 
 .fp-count strong {
-  font-family: var(--serif);
+  font-family: var(--app-font, var(--serif));
   font-size: 15px;
   font-weight: 400;
   color: #a97746;
@@ -148,7 +148,7 @@
 }
 
 .fp-results button span {
-  font-family: var(--serif);
+  font-family: var(--app-font, var(--serif));
   font-size: 14px;
   color: #2b2c2a;
 }
@@ -422,7 +422,7 @@
 }
 
 .fp-section h4 {
-  font-family: var(--sans);
+  font-family: var(--app-font, var(--sans));
   font-size: 11px;
   font-weight: 400;
   letter-spacing: 0.24em;
@@ -457,7 +457,7 @@
 .fp-field input,
 .fp-inline input,
 .fp-compose .textarea {
-  font-family: var(--sans);
+  font-family: var(--app-font, var(--sans));
   font-size: 13px;
   color: #2b2c2a;
   background: #fbfaf6;
@@ -568,7 +568,7 @@
 }
 
 .fp-note span {
-  font-family: var(--serif);
+  font-family: var(--app-font, var(--serif));
   font-size: 14px;
   line-height: 1.8;
   color: #3f403b;
