@@ -316,6 +316,100 @@ async function loadLocalOrFetch(adcode) {
 
 /* ---------- 主流程 ---------- */
 
+const CITIES_PATH = path.join(ROOT, 'public', 'cities', 'cities.json');
+
+/** 自治州名称里的民族限定词，用于还原与现有城市库一致的短名（恩施土家族苗族自治州 → 恩施）。 */
+const ETHNIC_WORDS = [
+  '蒙古', '维吾尔', '土家', '哈萨克', '柯尔克孜', '布依', '朝鲜', '哈尼', '傈僳', '景颇',
+  '达斡尔', '仫佬', '撒拉', '毛南', '仡佬', '锡伯', '阿昌', '普米', '塔吉克', '乌孜别克',
+  '俄罗斯', '鄂温克', '德昂', '保安', '裕固', '塔塔尔', '独龙', '鄂伦春', '赫哲', '门巴',
+  '珞巴', '基诺', '回', '藏', '苗', '彝', '壮', '满', '侗', '瑶', '白', '傣', '佤', '畲',
+  '高山', '拉祜', '水', '东乡', '纳西', '土', '羌', '布朗', '怒', '京',
+];
+
+function shortCityName(officialName) {
+  if (officialName.endsWith('市')) return officialName.slice(0, -1);
+  if (officialName.endsWith('地区')) return officialName.slice(0, -2);
+  if (officialName.endsWith('盟')) return officialName.slice(0, -1);
+  if (officialName.endsWith('自治州')) {
+    // 取所有民族限定词中出现得最早的位置，避免按词表顺序误截（文山壮族苗族自治州 → 文山）。
+    let cut = officialName.length - 3;
+    for (const word of ETHNIC_WORDS) {
+      const index = officialName.indexOf(word);
+      if (index >= 2 && index < cut) cut = index;
+    }
+    return officialName.slice(0, cut);
+  }
+  return officialName;
+}
+
+function cityLine(city) {
+  return `  { "code": ${JSON.stringify(city.code)}, "nameZh": ${JSON.stringify(city.nameZh)}, `
+    + `"nameEn": ${JSON.stringify(city.nameEn)}, "country": "中国", `
+    + `"province": ${JSON.stringify(city.province)}, "lng": ${city.lng}, "lat": ${city.lat} }`;
+}
+
+/** 城市清单保持一行一条的既有排版，只在末尾追加新增城市，避免整文件重排。 */
+async function appendCities(appCities) {
+  if (appCities.length === 0) return;
+  const raw = await readFile(CITIES_PATH, 'utf8');
+  const trimmed = raw.replace(/\s*\]\s*$/, '');
+  await writeFile(CITIES_PATH, `${trimmed},\n${appCities.map(cityLine).join(',\n')}\n]\n`, 'utf8');
+}
+
+/**
+ * 把主图里全部地级行政区的官方 adcode 与可选城市一一对应。
+ * 编码统一用 CN-{adcode}，坐标用同一个 adcode 要素的官方中心点（GCJ-02 已换算 WGS84），
+ * 不按名称或质心去匹配边界；已有条目（含已有拼音编码）保持不动。
+ */
+async function syncPrefectureCities(mapping, prefectureMeta) {
+  const cityList = await readJson(CITIES_PATH);
+  const usedCodes = new Set(cityList.map((city) => city.code));
+  const usedNames = new Set(
+    cityList.filter((city) => city.country === '中国').map((city) => city.nameZh),
+  );
+  const mappedAdcodes = new Set(mapping.cities.map((city) => String(city.adcode)));
+  const mappings = [];
+  const appCities = [];
+
+  for (const meta of [...prefectureMeta.values()].sort((a, b) => a.adcode.localeCompare(b.adcode))) {
+    if (mappedAdcodes.has(meta.adcode)) continue;
+    const code = `CN-${meta.adcode}`;
+    if (usedCodes.has(code)) throw new Error(`城市编码 ${code} 已被占用`);
+    let nameZh = shortCityName(meta.officialName);
+    if (usedNames.has(nameZh)) nameZh = meta.officialName;
+    if (usedNames.has(nameZh)) throw new Error(`城市名称 ${nameZh} 重复，无法自动补齐`);
+    usedCodes.add(code);
+    usedNames.add(nameZh);
+    mappedAdcodes.add(meta.adcode);
+    const [lng, lat] = meta.center;
+    mappings.push({
+      code,
+      nameZh,
+      nameEn: meta.adcode,
+      adcode: meta.adcode,
+      officialName: meta.officialName,
+      level: 'city',
+      provinceCode: meta.provinceCode,
+      province: meta.province,
+      status: 'boundary',
+    });
+    appCities.push({
+      code,
+      nameZh,
+      nameEn: meta.adcode,
+      country: '中国',
+      province: meta.province,
+      lng,
+      lat,
+    });
+  }
+
+  mapping.cities.push(...mappings);
+  mapping.bounds.cityBoundaries = mapping.cities.length;
+  return { mappings, appCities };
+}
+
 async function main() {
   const registry = await readJson(REGISTRY_PATH);
   const mapping = await readJson(CITY_MAPPING_PATH);
@@ -324,15 +418,10 @@ async function main() {
   }
 
   const codesByAdcode = new Map();
-  for (const city of mapping.cities) {
-    const list = codesByAdcode.get(city.adcode) ?? [];
-    list.push(city.code);
-    codesByAdcode.set(city.adcode, list);
-  }
-
   const prefectureFeatures = [];
   const provinceFeatures = [];
   const prefectureAdcodes = new Set();
+  const prefectureMeta = new Map();
   const excludedUnits = [];
   const report = [];
 
@@ -366,6 +455,21 @@ async function main() {
         geometry,
       });
       prefectureAdcodes.add(adcode);
+      if (adcode.endsWith('00') && String(feature.properties?.level) === 'city') {
+        // 地级行政区的官方中心点与市界来自同一个 adcode 要素，坐标同为 GCJ-02，一并换算。
+        const center = feature.properties?.center;
+        if (!Array.isArray(center) || center.length !== 2) {
+          throw new Error(`${adcode} ${feature.properties?.name} 缺少官方中心点`);
+        }
+        prefectureMeta.set(adcode, {
+          adcode,
+          officialName: String(feature.properties?.name ?? ''),
+          level: 'city',
+          province: entry.name,
+          provinceCode: entry.adcode,
+          center: gcjToWgs(center),
+        });
+      }
       prefectureFeatures.push({
         type: 'Feature',
         properties: {
@@ -374,7 +478,7 @@ async function main() {
           level: String(feature.properties?.level ?? ''),
           province: entry.name,
           provinceAdcode: entry.adcode,
-          codes: codesByAdcode.get(adcode) ?? [],
+          codes: [],
           source: 'DataV GeoAtlas',
           license: LICENSE,
         },
@@ -410,6 +514,23 @@ async function main() {
       geometry,
     });
     report.push({ adcode: entry.adcode, name: entry.name, units: units.length, cross: areaGap });
+  }
+
+  // 可选城市补齐：全国 332 个地级行政区逐个落到同 adcode 的市块上，缺一条就补一条。
+  const added = await syncPrefectureCities(mapping, prefectureMeta);
+  if (added.mappings.length > 0) {
+    await writeFile(CITY_MAPPING_PATH, `${JSON.stringify(mapping, null, 2)}\n`, 'utf8');
+    await appendCities(added.appCities);
+  }
+
+  // 市块编码要等补齐后再展开，保证新加的城市点亮时能找到整块官方市界。
+  for (const city of mapping.cities) {
+    const list = codesByAdcode.get(city.adcode) ?? [];
+    list.push(city.code);
+    codesByAdcode.set(city.adcode, list);
+  }
+  for (const feature of prefectureFeatures) {
+    feature.properties.codes = codesByAdcode.get(feature.properties.adcode) ?? [];
   }
 
   // 应用内县级城市：adcode 不在任何地级分区里，单独取同一数据源的同级边界用于点亮填充。
@@ -614,6 +735,7 @@ async function main() {
     coverage,
     notes: [
       '全国地级行政区按官方 6 位 adcode 取自 DataV GeoAtlas，未使用名称或质心匹配，未拼接非官方数据。',
+      '可选城市已覆盖主图全部 332 个地级行政区：每个城市用官方 adcode 与同源市界一一对应，点亮后按该市块整块填充；台湾各市、三沙等没有主图官方市界的保留标记点，点亮只亮该点。',
       '原始坐标 GCJ-02 已逐点换算为 WGS84 并保留 6 位小数；相邻单元共享顶点换算结果一致，省界由省内市块合并生成，与市界重合无缝隙。',
       '为保证省界与市界严格重合，生成过程不做 Douglas–Peucker 抽稀、不拟合、不推断；早期版本的 0.003° 抽稀会让相邻单元各自取舍顶点，已在同源合并改造中移除。',
       '台湾省只有 DataV 省级边界，下辖台北、高雄、台中、台南、花莲、垦丁没有官方市界，只保留可点亮标记点；三沙市（460300）辖区覆盖南海诸岛、超出主图取景，不画主图市界，岛礁与海上国境线在右下角小图按官方轮廓呈现。',

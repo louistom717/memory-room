@@ -198,7 +198,7 @@ describe('城市边界数据完整性', () => {
   });
 
   it('登记表条目数与统计一致，无法取得边界的城市仍保留标记点坐标', () => {
-    expect(registry.bounds).toEqual({ cityBoundaries: 158, provinceOutlines: 6, markerOnly: 13 });
+    expect(registry.bounds).toEqual({ cityBoundaries: 352, provinceOutlines: 6, markerOnly: 13 });
     expect(registry.cities).toHaveLength(registry.bounds.cityBoundaries);
     expect(registry.regionOutlines).toHaveLength(registry.bounds.provinceOutlines);
     expect(registry.unavailable).toHaveLength(registry.bounds.markerOnly);
@@ -229,7 +229,7 @@ describe('城市边界数据完整性', () => {
   });
 
   it('逐个城市与官方 adcode 对照：编码唯一、名称/级别/省份一致', () => {
-    expect(registry.cities).toHaveLength(158);
+    expect(registry.cities).toHaveLength(352);
     const adcodes = new Set<string>();
     for (const entry of registry.cities) {
       const feature = boundaryFor(entry.code, entry.adcode);
@@ -255,6 +255,39 @@ describe('城市边界数据完整性', () => {
     for (const entry of registry.regionOutlines) {
       expect(prefectureByCode.has(entry.code)).toBe(false);
       expect(supplementalByCode.has(entry.code)).toBe(false);
+    }
+  });
+
+  it('全国 332 个地级行政区全部可选，点亮后填充同 adcode 市块', () => {
+    const prefectureUnits = prefecturesRaw.features.filter(
+      (feature) => feature.properties.level === 'city'
+        && /00$/.test(feature.properties.adcode ?? ''),
+    );
+    expect(prefectureUnits).toHaveLength(332);
+    const registryByAdcode = new Map(registry.cities.map((entry) => [entry.adcode, entry]));
+    for (const feature of prefectureUnits) {
+      const entry = registryByAdcode.get(feature.properties.adcode ?? '');
+      expect(
+        entry,
+        `${feature.properties.adcode} ${feature.properties.name} 没有可选城市`,
+      ).toBeTruthy();
+      // 点亮时按 codes 反查市块：编码必须落在同一块官方市界上。
+      expect(feature.properties.codes).toContain(entry?.code);
+      expect(cities.some((city) => city.code === entry?.code)).toBe(true);
+    }
+    // 抽样：新增城市点亮后填充的是自己的市块，不是邻市。
+    for (const [code, adcode, name] of [
+      ['CN-130500', '130500', '邢台市'],
+      ['CN-210300', '210300', '鞍山市'],
+      ['CN-152500', '152500', '锡林郭勒盟'],
+      ['CN-532600', '532600', '文山壮族苗族自治州'],
+      ['CN-540300', '540300', '昌都市'],
+    ] as const) {
+      const feature = prefectureByCode.get(code);
+      expect(feature?.properties.adcode, `${code} 未指向 ${adcode}`).toBe(adcode);
+      expect(feature?.properties.name).toBe(name);
+      expect(prefectureByAdcode.get(adcode)).toBe(feature);
+      expect(cities.some((city) => city.code === code)).toBe(true);
     }
   });
 

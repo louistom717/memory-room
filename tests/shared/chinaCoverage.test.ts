@@ -110,6 +110,8 @@ describe('全国地级行政区市界覆盖', () => {
       (feature) => feature.properties.level === 'city' && /00$/.test(feature.properties.adcode),
     );
     expect(inMainMap).toHaveLength(332);
+    // 332 个主图地级行政区全部有且仅有一个可选城市编码，点亮才能落到正确市块。
+    expect(inMainMap.every((feature) => feature.properties.codes?.length === 1)).toBe(true);
     // 三沙（460300）是唯一被排除主图市界的地级行政区，且必须在小图里出现。
     const sansha = prefectures.features.find((feature) => feature.properties.adcode === '460300');
     expect(sansha).toBeUndefined();
@@ -134,10 +136,10 @@ describe('全国地级行政区市界覆盖', () => {
     expect(new Set(provinces.features.map((feature) => feature.properties.name)).size).toBe(34);
   });
 
-  it('应用内中国城市 177 个：158 个市界 + 6 个省级轮廓 + 13 个仅标记点', () => {
-    expect(appChinaCities).toHaveLength(177);
-    expect(cityRegistry.bounds).toEqual({ cityBoundaries: 158, provinceOutlines: 6, markerOnly: 13 });
-    expect(cityRegistry.cities).toHaveLength(158);
+  it('应用内中国城市 371 个：352 个市界 + 6 个省级轮廓 + 13 个仅标记点', () => {
+    expect(appChinaCities).toHaveLength(371);
+    expect(cityRegistry.bounds).toEqual({ cityBoundaries: 352, provinceOutlines: 6, markerOnly: 13 });
+    expect(cityRegistry.cities).toHaveLength(352);
     expect(cityRegistry.regionOutlines).toHaveLength(6);
     expect(cityRegistry.unavailable).toHaveLength(13);
 
@@ -150,7 +152,7 @@ describe('全国地级行政区市界覆盖', () => {
     expect(accounted.sort()).toEqual(appCodes.slice().sort());
     expect(new Set(accounted).size).toBe(accounted.length);
 
-    // 158 个市界逐一落在同 adcode 的市块或县级补充边界上。
+    // 352 个市界逐一落在同 adcode 的市块或县级补充边界上。
     const blockByAdcode = new Map(prefectures.features.map((feature) => [feature.properties.adcode, feature]));
     const supplementalByAdcode = new Map(
       supplemental.features.map((feature) => [feature.properties.adcode, feature]),
