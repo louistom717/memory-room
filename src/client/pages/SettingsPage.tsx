@@ -7,6 +7,13 @@ import FontPicker, { APP_FONT_DEFAULT } from '../components/FontPicker.tsx';
 import { normalizeFontFamily } from '../../shared/fonts.ts';
 import { applyAppFont } from '../lib/appFont.ts';
 import {
+  DEFAULT_APP_TEXT_SCALE,
+  MAX_APP_TEXT_SCALE,
+  MIN_APP_TEXT_SCALE,
+  parseAppTextScale,
+} from '../../shared/appText.ts';
+import { applyAppTextScale } from '../lib/appText.ts';
+import {
   DEFAULT_HOME_BACKGROUND,
   DEFAULT_HOME_BACKGROUND_TRANSPARENCY,
   HOME_BACKGROUND_KEY,
@@ -43,10 +50,32 @@ export default function SettingsPage() {
   const [appFont, setAppFont] = useState(
     normalizeFontFamily(bootstrap?.app.ui.appFont) ?? APP_FONT_DEFAULT,
   );
+  const [appTextScale, setAppTextScale] = useState(
+    parseAppTextScale(bootstrap?.app.ui.appTextScale ?? DEFAULT_APP_TEXT_SCALE),
+  );
 
   useEffect(() => {
     setAppFont(normalizeFontFamily(bootstrap?.app.ui.appFont) ?? APP_FONT_DEFAULT);
   }, [bootstrap?.app.ui.appFont]);
+
+  useEffect(() => {
+    setAppTextScale(parseAppTextScale(bootstrap?.app.ui.appTextScale ?? DEFAULT_APP_TEXT_SCALE));
+  }, [bootstrap?.app.ui.appTextScale]);
+
+  const chooseAppTextScale = async (value: number) => {
+    const previous = appTextScale;
+    const next = parseAppTextScale(value);
+    setAppTextScale(next);
+    applyAppTextScale(next);
+    try {
+      await api.saveAppTextScale(next);
+      refresh();
+    } catch (err) {
+      setAppTextScale(previous);
+      applyAppTextScale(previous);
+      toast((err as ApiError).message, 'error');
+    }
+  };
 
   const chooseAppFont = async (font: string) => {
     const previous = appFont;
@@ -291,6 +320,24 @@ export default function SettingsPage() {
           </p>
           <div className="settings-app-font">
             <FontPicker value={appFont} allowDefault onChange={(font) => void chooseAppFont(font)} />
+          </div>
+          <div className="settings-text-size">
+            <label htmlFor="app-text-size">
+              <span>文字大小</span>
+              <span className="settings-text-size-value">{appTextScale}%</span>
+            </label>
+            <input
+              id="app-text-size"
+              type="range"
+              min={MIN_APP_TEXT_SCALE}
+              max={MAX_APP_TEXT_SCALE}
+              step={5}
+              value={appTextScale}
+              onChange={(e) => void chooseAppTextScale(Number(e.target.value))}
+            />
+            <p className="muted small">
+              50% 为当前字号；影集、便签、拍立得里单独设置的字号不受影响。
+            </p>
           </div>
         </section>
 

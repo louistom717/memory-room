@@ -22,7 +22,7 @@
 }
 
 .ex-head h1 {
-  font-size: 38px;
+  font-size: calc(38px * var(--app-text-scale, 1));
   letter-spacing: 0.04em;
   margin-top: 8px;
 }
@@ -30,7 +30,7 @@
 .ex-sub {
   margin-top: 10px;
   max-width: 46ch;
-  font-size: 13.5px;
+  font-size: calc(13.5px * var(--app-text-scale, 1));
 }
 
 /* ---------- 展厅卡 ---------- */
@@ -76,7 +76,7 @@
   color: rgba(28, 28, 28, 0.34);
   font-family: var(--app-font, var(--serif));
   letter-spacing: 0.32em;
-  font-size: 14px;
+  font-size: calc(14px * var(--app-text-scale, 1));
 }
 
 .ex-card-meta {
@@ -88,13 +88,13 @@
 }
 
 .ex-card-meta h2 {
-  font-size: 24px;
+  font-size: calc(24px * var(--app-text-scale, 1));
   margin-top: 6px;
 }
 
 .ex-card-meta .muted {
   margin-top: 8px;
-  font-size: 12.5px;
+  font-size: calc(12.5px * var(--app-text-scale, 1));
 }
 
 .ex-card-actions {
@@ -133,12 +133,12 @@
 
 .ex-mode-title {
   font-family: var(--app-font, var(--serif));
-  font-size: 17px;
+  font-size: calc(17px * var(--app-text-scale, 1));
   letter-spacing: 0.18em;
 }
 
 .ex-save-state {
-  font-size: 12px;
+  font-size: calc(12px * var(--app-text-scale, 1));
   color: rgba(28, 28, 28, 0.5);
   font-variant-numeric: tabular-nums;
 }
@@ -221,12 +221,12 @@
 
 .ex-wall-empty p {
   font-family: var(--app-font, var(--serif));
-  font-size: 20px;
+  font-size: calc(20px * var(--app-text-scale, 1));
   letter-spacing: 0.16em;
 }
 
 .ex-wall-empty span {
-  font-size: 12.5px;
+  font-size: calc(12.5px * var(--app-text-scale, 1));
   color: rgba(28, 28, 28, 0.32);
 }
 
@@ -396,7 +396,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   font-family: var(--app-font, var(--serif));
-  font-size: 11.5px;
+  font-size: calc(11.5px * var(--app-text-scale, 1));
   color: rgba(28, 28, 28, 0.62);
   pointer-events: none;
 }
@@ -408,7 +408,7 @@
   height: 100%;
   background: #f2f2f0;
   color: rgba(28, 28, 28, 0.4);
-  font-size: 12px;
+  font-size: calc(12px * var(--app-text-scale, 1));
 }
 
 /* ---------- 布展检查器 ---------- */
@@ -421,14 +421,14 @@
 }
 
 .ex-hint {
-  font-size: 12.5px;
+  font-size: calc(12.5px * var(--app-text-scale, 1));
   line-height: 1.75;
   color: rgba(28, 28, 28, 0.58);
 }
 
 .ex-muted-line {
   margin-top: 16px;
-  font-size: 12.5px;
+  font-size: calc(12.5px * var(--app-text-scale, 1));
   color: rgba(28, 28, 28, 0.36);
 }
 
@@ -457,7 +457,7 @@
 }
 
 .ex-field-label {
-  font-size: 11.5px;
+  font-size: calc(11.5px * var(--app-text-scale, 1));
   letter-spacing: 0.16em;
   color: rgba(28, 28, 28, 0.48);
   display: flex;
@@ -495,7 +495,7 @@
   gap: 6px;
   padding: 8px 4px 7px;
   border: 1px solid rgba(28, 28, 28, 0.16);
-  font-size: 11.5px;
+  font-size: calc(11.5px * var(--app-text-scale, 1));
   cursor: pointer;
   background: #fff;
   transition: border-color 160ms var(--ease), box-shadow 160ms var(--ease);
@@ -554,7 +554,7 @@
   justify-content: space-between;
   align-items: baseline;
   gap: 16px;
-  font-size: 12px;
+  font-size: calc(12px * var(--app-text-scale, 1));
   letter-spacing: 0.16em;
   color: rgba(28, 28, 28, 0.55);
   margin-bottom: 12px;
@@ -658,7 +658,7 @@
   border-radius: 50%;
   background: rgba(255, 255, 255, 0.1);
   color: #f4f2ee;
-  font-size: 20px;
+  font-size: calc(20px * var(--app-text-scale, 1));
   line-height: 1;
   cursor: pointer;
   backdrop-filter: blur(8px);
@@ -691,7 +691,7 @@
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.1);
   color: #f4f2ee;
-  font-size: 12px;
+  font-size: calc(12px * var(--app-text-scale, 1));
   letter-spacing: 0.1em;
   cursor: pointer;
   backdrop-filter: blur(8px);
@@ -716,14 +716,14 @@
 
 .ex-spotlight-label p {
   font-family: var(--app-font, var(--serif));
-  font-size: 19px;
+  font-size: calc(19px * var(--app-text-scale, 1));
   letter-spacing: 0.06em;
 }
 
 .ex-spotlight-label span {
   display: inline-block;
   margin-top: 8px;
-  font-size: 11.5px;
+  font-size: calc(11.5px * var(--app-text-scale, 1));
   letter-spacing: 0.16em;
   color: rgba(244, 242, 238, 0.5);
 }
@@ -760,14 +760,14 @@
   border: none;
   background: none;
   color: rgba(28, 28, 28, 0.4);
-  font-size: 18px;
+  font-size: calc(18px * var(--app-text-scale, 1));
   cursor: pointer;
 }
 
 .ex-art-info-title {
   padding-right: 24px;
   font-family: var(--app-font, var(--serif));
-  font-size: 20px;
+  font-size: calc(20px * var(--app-text-scale, 1));
   letter-spacing: 0.04em;
 }
 
@@ -783,19 +783,19 @@
 }
 
 .ex-art-info-meta dt {
-  font-size: 10.5px;
+  font-size: calc(10.5px * var(--app-text-scale, 1));
   letter-spacing: 0.2em;
   color: rgba(28, 28, 28, 0.42);
 }
 
 .ex-art-info-meta dd {
-  font-size: 13px;
+  font-size: calc(13px * var(--app-text-scale, 1));
   color: rgba(28, 28, 28, 0.78);
 }
 
 .ex-art-info-desc {
   margin-top: 16px;
-  font-size: 13px;
+  font-size: calc(13px * var(--app-text-scale, 1));
   line-height: 1.9;
   color: rgba(28, 28, 28, 0.66);
 }
@@ -815,7 +815,7 @@
 
 .ex-fav-head h2 {
   font-family: var(--app-font, var(--serif));
-  font-size: 22px;
+  font-size: calc(22px * var(--app-text-scale, 1));
   letter-spacing: 0.04em;
 }
 
@@ -869,12 +869,12 @@
 
 .ex-fav-meta strong {
   font-family: var(--app-font, var(--serif));
-  font-size: 14.5px;
+  font-size: calc(14.5px * var(--app-text-scale, 1));
   font-weight: 500;
 }
 
 .ex-fav-meta span {
-  font-size: 11.5px;
+  font-size: calc(11.5px * var(--app-text-scale, 1));
   color: rgba(28, 28, 28, 0.46);
 }
 
@@ -890,7 +890,7 @@
   border-radius: 50%;
   background: rgba(255, 255, 255, 0.82);
   color: rgba(28, 28, 28, 0.5);
-  font-size: 15px;
+  font-size: calc(15px * var(--app-text-scale, 1));
   cursor: pointer;
   backdrop-filter: blur(6px);
 }
@@ -902,7 +902,7 @@
 .ex-fav-view-desc {
   max-width: min(720px, 86vw);
   text-align: center;
-  font-size: 13px;
+  font-size: calc(13px * var(--app-text-scale, 1));
   line-height: 1.9;
   color: rgba(244, 242, 238, 0.62);
 }
@@ -932,7 +932,7 @@
   }
 
   .ex-head h1 {
-    font-size: 32px;
+    font-size: calc(32px * var(--app-text-scale, 1));
   }
 }
 
@@ -977,7 +977,7 @@
 
 .hall-card-empty {
   color: var(--muted);
-  font-size: 12px;
+  font-size: calc(12px * var(--app-text-scale, 1));
 }
 
 .hall-card-meta {
@@ -989,7 +989,7 @@
 
 .hall-card-meta strong {
   font-family: var(--app-font, var(--serif));
-  font-size: 16px;
+  font-size: calc(16px * var(--app-text-scale, 1));
   font-weight: 500;
 }
 
@@ -998,7 +998,7 @@
 }
 
 .hall-new-preview {
-  font-size: 30px;
+  font-size: calc(30px * var(--app-text-scale, 1));
   color: var(--accent);
   background: rgba(255, 255, 255, 0.35);
 }
@@ -1017,14 +1017,14 @@
   padding: 8px 14px;
   border: 1px solid var(--line);
   background: rgba(255, 255, 255, 0.55);
-  font-size: 12.5px;
+  font-size: calc(12.5px * var(--app-text-scale, 1));
   cursor: grab;
   user-select: none;
 }
 
 .ex-wall-tab i {
   font-style: normal;
-  font-size: 11px;
+  font-size: calc(11px * var(--app-text-scale, 1));
   color: var(--muted);
 }
 
@@ -1039,7 +1039,7 @@
 
 .ex-visit-hint {
   align-self: center;
-  font-size: 11.5px;
+  font-size: calc(11.5px * var(--app-text-scale, 1));
   color: var(--muted, #8a857c);
   letter-spacing: 0.04em;
 }
@@ -1070,7 +1070,7 @@
   border-radius: 4px;
   background: none;
   color: #b03a2e;
-  font-size: 13px;
+  font-size: calc(13px * var(--app-text-scale, 1));
   text-align: left;
   cursor: pointer;
 }
@@ -1152,7 +1152,7 @@
   color: rgba(28, 28, 28, 0.3);
   font-family: var(--app-font, var(--serif));
   letter-spacing: 0.3em;
-  font-size: 18px;
+  font-size: calc(18px * var(--app-text-scale, 1));
 }
 
 .ex-room-wall-name {
@@ -1164,7 +1164,7 @@
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.5);
   backdrop-filter: blur(6px);
-  font-size: 11px;
+  font-size: calc(11px * var(--app-text-scale, 1));
   letter-spacing: 0.2em;
   color: rgba(28, 28, 28, 0.62);
   white-space: nowrap;
@@ -1184,7 +1184,7 @@
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.4);
   backdrop-filter: blur(10px);
-  font-size: 11.5px;
+  font-size: calc(11.5px * var(--app-text-scale, 1));
   letter-spacing: 0.08em;
   color: rgba(28, 28, 28, 0.6);
   white-space: nowrap;
@@ -1216,7 +1216,7 @@
   border-radius: 999px;
   background: transparent;
   color: rgba(28, 28, 28, 0.62);
-  font-size: 12px;
+  font-size: calc(12px * var(--app-text-scale, 1));
   letter-spacing: 0.06em;
   white-space: nowrap;
   cursor: pointer;
@@ -1268,7 +1268,7 @@
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.72);
   color: rgba(28, 28, 28, 0.7);
-  font-size: 11.5px;
+  font-size: calc(11.5px * var(--app-text-scale, 1));
   letter-spacing: 0.04em;
   white-space: nowrap;
   cursor: pointer;
@@ -1287,7 +1287,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 11px;
+  font-size: calc(11px * var(--app-text-scale, 1));
   color: rgba(28, 28, 28, 0.5);
 }
 
@@ -1362,14 +1362,14 @@
 }
 
 .ex-preface-en {
-  font-size: 10px;
+  font-size: calc(10px * var(--app-text-scale, 1));
   letter-spacing: 0.42em;
   color: rgba(28, 28, 28, 0.32);
 }
 
 .ex-preface-body p:not(.ex-preface-en) {
   margin-top: 8px;
-  font-size: clamp(9px, 1.02vw, 13.5px);
+  font-size: calc(clamp(9px, 1.02vw, 13.5px) * var(--app-text-scale, 1));
   line-height: 2;
   color: rgba(28, 28, 28, 0.48);
 }
@@ -1387,7 +1387,7 @@
 .ex-preface-side span {
   writing-mode: vertical-rl;
   font-family: var(--app-font, var(--serif));
-  font-size: clamp(16px, 2.6vw, 32px);
+  font-size: calc(clamp(16px, 2.6vw, 32px) * var(--app-text-scale, 1));
   letter-spacing: 0.3em;
   color: rgba(28, 28, 28, 0.6);
 }
@@ -1395,7 +1395,7 @@
 .ex-preface-side em {
   writing-mode: vertical-rl;
   font-style: normal;
-  font-size: 9.5px;
+  font-size: calc(9.5px * var(--app-text-scale, 1));
   letter-spacing: 0.3em;
   color: rgba(28, 28, 28, 0.28);
 }
@@ -1404,7 +1404,7 @@
   position: absolute;
   right: 9%;
   bottom: 13%;
-  font-size: 10px;
+  font-size: calc(10px * var(--app-text-scale, 1));
   letter-spacing: 0.22em;
   color: rgba(28, 28, 28, 0.36);
 }
@@ -1481,7 +1481,7 @@
 
 .ex-space-label {
   flex: 0 0 auto;
-  font-size: 11.5px;
+  font-size: calc(11.5px * var(--app-text-scale, 1));
   letter-spacing: 0.18em;
   color: rgba(28, 28, 28, 0.46);
 }
@@ -1496,7 +1496,7 @@
   padding: 6px 12px;
   border: 1px solid rgba(28, 28, 28, 0.16);
   background: #fff;
-  font-size: 12px;
+  font-size: calc(12px * var(--app-text-scale, 1));
   color: rgba(28, 28, 28, 0.66);
   cursor: pointer;
   transition: border-color 160ms var(--ease), color 160ms var(--ease), box-shadow 160ms var(--ease);
@@ -1537,14 +1537,14 @@
   padding: 6px 10px;
   border: none;
   background: none;
-  font-size: 12px;
+  font-size: calc(12px * var(--app-text-scale, 1));
   color: rgba(28, 28, 28, 0.7);
   cursor: pointer;
 }
 
 .ex-space-slot-pick em {
   font-style: normal;
-  font-size: 10.5px;
+  font-size: calc(10.5px * var(--app-text-scale, 1));
   letter-spacing: 0.08em;
   color: rgba(28, 28, 28, 0.38);
 }
@@ -1559,7 +1559,7 @@
   border-left: 1px solid rgba(28, 28, 28, 0.12);
   background: none;
   color: rgba(28, 28, 28, 0.45);
-  font-size: 13px;
+  font-size: calc(13px * var(--app-text-scale, 1));
   cursor: pointer;
 }
 
@@ -1605,7 +1605,7 @@
 }
 
 .ex-modal h2 {
-  font-size: 22px;
+  font-size: calc(22px * var(--app-text-scale, 1));
   letter-spacing: 0.04em;
 }
 
@@ -1628,12 +1628,12 @@
 
 .ex-space-option strong {
   font-family: var(--app-font, var(--serif));
-  font-size: 14.5px;
+  font-size: calc(14.5px * var(--app-text-scale, 1));
   font-weight: 500;
 }
 
 .ex-space-option span {
-  font-size: 11.5px;
+  font-size: calc(11.5px * var(--app-text-scale, 1));
   line-height: 1.6;
   color: rgba(28, 28, 28, 0.48);
 }

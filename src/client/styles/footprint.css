@@ -45,7 +45,7 @@
 }
 
 .fp-title h1 {
-  font-size: 30px;
+  font-size: calc(30px * var(--app-text-scale, 1));
   letter-spacing: 0.12em;
   margin-top: 6px;
   color: #2b2c2a;
@@ -66,7 +66,7 @@
 
 .fp-switch button {
   padding: 7px 18px;
-  font-size: 12px;
+  font-size: calc(12px * var(--app-text-scale, 1));
   letter-spacing: 0.16em;
   color: #5d5e59;
   transition: background 180ms var(--ease), color 180ms var(--ease);
@@ -78,7 +78,7 @@
 }
 
 .fp-count {
-  font-size: 12.5px;
+  font-size: calc(12.5px * var(--app-text-scale, 1));
   letter-spacing: 0.08em;
   color: #55564f;
   background: rgba(250, 249, 245, 0.82);
@@ -89,7 +89,7 @@
 
 .fp-count strong {
   font-family: var(--app-font, var(--serif));
-  font-size: 15px;
+  font-size: calc(15px * var(--app-text-scale, 1));
   font-weight: 400;
   color: #a97746;
   margin: 0 3px;
@@ -108,7 +108,7 @@
 .fp-search input {
   width: 100%;
   padding: 10px 14px;
-  font-size: 13px;
+  font-size: calc(13px * var(--app-text-scale, 1));
   color: #2b2c2a;
   background: rgba(250, 249, 245, 0.86);
   border: 1px solid rgba(43, 44, 42, 0.2);
@@ -149,13 +149,13 @@
 
 .fp-results button span {
   font-family: var(--app-font, var(--serif));
-  font-size: 14px;
+  font-size: calc(14px * var(--app-text-scale, 1));
   color: #2b2c2a;
 }
 
 .fp-results button i {
   font-style: normal;
-  font-size: 11px;
+  font-size: calc(11px * var(--app-text-scale, 1));
   color: #7c7d75;
   letter-spacing: 0.03em;
 }
@@ -181,7 +181,7 @@
 .fp-zoom button {
   width: 34px;
   height: 34px;
-  font-size: 15px;
+  font-size: calc(15px * var(--app-text-scale, 1));
   color: #41423d;
   border-bottom: 1px solid rgba(43, 44, 42, 0.12);
 }
@@ -202,7 +202,7 @@
   align-items: center;
   gap: 13px;
   padding: 8px 13px;
-  font-size: 11.5px;
+  font-size: calc(11.5px * var(--app-text-scale, 1));
   letter-spacing: 0.06em;
   color: #55564f;
   background: rgba(250, 249, 245, 0.82);
@@ -264,7 +264,7 @@
 
 .fp-palette-toggle {
   padding: 7px 12px;
-  font-size: 11px;
+  font-size: calc(11px * var(--app-text-scale, 1));
   letter-spacing: 0.08em;
   color: #55564f;
   background: rgba(250, 249, 245, 0.86);
@@ -301,7 +301,7 @@
   align-items: center;
   gap: 6px;
   padding: 8px 4px 7px;
-  font-size: 10.5px;
+  font-size: calc(10.5px * var(--app-text-scale, 1));
   letter-spacing: 0.04em;
   color: #55564f;
   background: transparent;
@@ -334,7 +334,7 @@
   width: 100%;
   margin-top: 10px;
   padding: 7px 0;
-  font-size: 10.5px;
+  font-size: calc(10.5px * var(--app-text-scale, 1));
   letter-spacing: 0.08em;
   color: #73746c;
   background: transparent;
@@ -350,7 +350,7 @@
   position: absolute;
   right: 34px;
   bottom: 30px;
-  font-size: 10.5px;
+  font-size: calc(10.5px * var(--app-text-scale, 1));
   letter-spacing: 0.14em;
   color: rgba(85, 86, 79, 0.66);
 }
@@ -363,7 +363,7 @@
   padding: 14px 20px;
   background: rgba(250, 249, 245, 0.95);
   border: 1px solid rgba(150, 60, 40, 0.3);
-  font-size: 13px;
+  font-size: calc(13px * var(--app-text-scale, 1));
   color: #8d3d2c;
 }
 
@@ -401,13 +401,13 @@
 }
 
 .fp-panel-head h2 {
-  font-size: 27px;
+  font-size: calc(27px * var(--app-text-scale, 1));
   letter-spacing: 0.08em;
   margin: 6px 0 4px;
 }
 
 .fp-coords {
-  font-size: 11px;
+  font-size: calc(11px * var(--app-text-scale, 1));
   letter-spacing: 0.08em;
   color: #8a8b82;
 }
@@ -423,7 +423,7 @@
 
 .fp-section h4 {
   font-family: var(--app-font, var(--sans));
-  font-size: 11px;
+  font-size: calc(11px * var(--app-text-scale, 1));
   font-weight: 400;
   letter-spacing: 0.24em;
   color: #82837a;
@@ -438,7 +438,7 @@
 }
 
 .fp-lightup p {
-  font-size: 13.5px;
+  font-size: calc(13.5px * var(--app-text-scale, 1));
   line-height: 1.9;
   color: #55564f;
   margin: 0 0 20px;
@@ -449,7 +449,7 @@
   flex-direction: column;
   gap: 7px;
   margin-bottom: 18px;
-  font-size: 12px;
+  font-size: calc(12px * var(--app-text-scale, 1));
   letter-spacing: 0.06em;
   color: #73746c;
 }
@@ -458,7 +458,7 @@
 .fp-inline input,
 .fp-compose .textarea {
   font-family: var(--app-font, var(--sans));
-  font-size: 13px;
+  font-size: calc(13px * var(--app-text-scale, 1));
   color: #2b2c2a;
   background: #fbfaf6;
   border: 1px solid rgba(43, 44, 42, 0.2);
@@ -485,7 +485,7 @@
   align-items: center;
   gap: 6px;
   padding: 5px 8px 5px 10px;
-  font-size: 12px;
+  font-size: calc(12px * var(--app-text-scale, 1));
   letter-spacing: 0.06em;
   color: #4c4d47;
   background: rgba(255, 255, 255, 0.65);
@@ -494,7 +494,7 @@
 }
 
 .fp-visit button {
-  font-size: 13px;
+  font-size: calc(13px * var(--app-text-scale, 1));
   line-height: 1;
   color: #98998f;
 }
@@ -569,14 +569,14 @@
 
 .fp-note span {
   font-family: var(--app-font, var(--serif));
-  font-size: 14px;
+  font-size: calc(14px * var(--app-text-scale, 1));
   line-height: 1.8;
   color: #3f403b;
 }
 
 .fp-note i {
   font-style: normal;
-  font-size: 10.5px;
+  font-size: calc(10.5px * var(--app-text-scale, 1));
   letter-spacing: 0.1em;
   color: #8d8e85;
 }
@@ -596,7 +596,7 @@
 
 @media (max-width: 900px) {
   .fp-title h1 {
-    font-size: 24px;
+    font-size: calc(24px * var(--app-text-scale, 1));
   }
 
   .fp-top {

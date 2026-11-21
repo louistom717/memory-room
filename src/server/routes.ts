@@ -236,6 +236,7 @@ export async function registerRoutes(app: FastifyInstance, ctx: RouteContext): P
       footprintColors?: unknown;
       appFont?: unknown;
       toolbarHintSeen?: unknown;
+      appTextScale?: unknown;
     };
     if (body.appName !== undefined) {
       const name = asString(body.appName, 'appName').trim();
@@ -252,6 +253,11 @@ export async function registerRoutes(app: FastifyInstance, ctx: RouteContext): P
       }
     }
     if (body.toolbarHintSeen === true) await store.markToolbarHintSeen();
+    if (body.appTextScale !== undefined) {
+      const scale = Number(body.appTextScale);
+      if (!Number.isFinite(scale)) bad('文字大小需为数字');
+      await store.setAppTextScale(scale);
+    }
     if (body.footprintColors !== undefined) {
       const colors = normalizeFootprintColors(body.footprintColors);
       if (!colors) bad('足迹配色需为三个 #rrggbb 颜色');

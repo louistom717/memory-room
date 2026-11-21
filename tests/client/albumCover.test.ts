@@ -91,7 +91,9 @@ describe('封面版式：五套杂志预设', () => {
       expect(css).toContain(`.cover-${id} .cover-masthead`);
       expect(css).toContain(`.cover-${id} .cover-main-title`);
     }
-    expect(css).toMatch(/\.cover-travel \.cover-masthead \{[^}]*font-size: 11\.4cqw/s);
+    expect(css).toMatch(
+      /\.cover-travel \.cover-masthead \{[^}]*font-size: calc\(11\.4cqw \* var\(--app-text-scale, 1\)\)/s,
+    );
     // 轻学术封面：上纹理与下图版之间是一段渐变，不再在 50% 处硬切
     const academicWash = css.match(/\.cover-academic \.cover-wash \{([^}]*)\}/s)?.[1] ?? '';
     expect(academicWash).toContain('var(--cover-lower, #2c3444) 64%');

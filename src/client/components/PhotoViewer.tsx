@@ -112,7 +112,7 @@ export function PhotoViewer({ photoId, onClose }: { photoId: string; onClose: ()
       </div>
       <aside className="viewer-side">
         <div className="side-head">
-          <h2 style={{ fontSize: 18 }}>{formatDateCN(photo.takenAt)}</h2>
+          <h2 style={{ fontSize: 'calc(18px * var(--app-text-scale, 1))' }}>{formatDateCN(photo.takenAt)}</h2>
           <div className="meta-list">
             <span>{formatTime(photo.takenAt)}</span>
             <span>

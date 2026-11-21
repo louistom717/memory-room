@@ -37,7 +37,7 @@ describe('首页背景：设置里可选、首页会应用、持久保存', () =
     expect(settings).toContain('背景图片透明度');
     expect(settings).toContain("'--home-wash': String(homeBackgroundWash(backgroundTransparency))");
     expect(settingsCss).toMatch(/--home-wash, 0\.72/);
-    expect(settingsCss).toMatch(/\.settings-transparency\s*\{/);
+    expect(settingsCss).toMatch(/\.settings-transparency,\s*\.settings-text-size\s*\{/);
   });
 
   it('设置里的预设色块有选中态', () => {

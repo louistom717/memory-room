@@ -16,6 +16,7 @@ import {
 import type { AppConfig, DataState, FootprintColors } from '../../shared/types.ts';
 import { nowIso } from '../../shared/dates.ts';
 import { DEFAULT_APP_NAME } from '../../shared/appDefaults.ts';
+import { DEFAULT_APP_TEXT_SCALE, parseAppTextScale } from '../../shared/appText.ts';
 import { normalizeExhibition } from '../../shared/exhibition.ts';
 import { normalizeAlbumRecord } from '../../shared/albumModel.ts';
 import { migrateFootprintColors } from '../../shared/footprintMap.ts';
@@ -53,6 +54,7 @@ function defaultApp(): AppConfig {
       footprintColors: null,
       appFont: null,
       toolbarHintSeen: false,
+      appTextScale: DEFAULT_APP_TEXT_SCALE,
     },
   };
 }
@@ -379,6 +381,12 @@ export class Store {
   async markToolbarHintSeen(): Promise<void> {
     await this.update(['app'], (draft) => {
       draft.app.ui.toolbarHintSeen = true;
+    });
+  }
+
+  async setAppTextScale(scale: number): Promise<void> {
+    await this.update(['app'], (draft) => {
+      draft.app.ui.appTextScale = parseAppTextScale(scale);
     });
   }
 

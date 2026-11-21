@@ -3,6 +3,7 @@ import { Link, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError } from './api.ts';
 import { applyAppFont } from './lib/appFont.ts';
+import { applyAppTextScale } from './lib/appText.ts';
 import { DEFAULT_APP_NAME } from '../shared/appDefaults.ts';
 import { AppContext, type DrawerOptions } from './state.ts';
 import { PhotoDrawer } from './components/PhotoDrawer.tsx';
@@ -75,6 +76,11 @@ export default function App() {
   useEffect(() => {
     applyAppFont(appFont);
   }, [appFont]);
+
+  const appTextScale = bootstrapQuery.data?.app.ui.appTextScale ?? null;
+  useEffect(() => {
+    applyAppTextScale(appTextScale);
+  }, [appTextScale]);
 
   const [showNameHint, setShowNameHint] = useState(false);
   const nameHintRequested = useRef(false);

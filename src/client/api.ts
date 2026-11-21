@@ -146,6 +146,8 @@ export const api = {
     request<{ app: AppConfig }>('/api/app', jsonInit('PATCH', { appFont })),
   markToolbarHintSeen: () =>
     request<{ app: AppConfig }>('/api/app', jsonInit('PATCH', { toolbarHintSeen: true })),
+  saveAppTextScale: (appTextScale: number) =>
+    request<{ app: AppConfig }>('/api/app', jsonInit('PATCH', { appTextScale })),
   saveFootprintColors: (footprintColors: FootprintColors) =>
     request<{ app: AppConfig }>('/api/app', jsonInit('PATCH', { footprintColors })),
 

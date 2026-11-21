@@ -35,7 +35,9 @@ describe('排版即成品：编辑器、阅读器与 PDF 使用同一套几何�
     expect(pdf).toContain('const lineGap = size * 1.6');
     expect(pdf).toContain('y -= lineGap');
     // 图注字号也按页宽百分比，阅读器与 PDF 一致
-    expect(css).toMatch(/\.reader-caption\.md\s*\{\s*font-size:\s*3\.1cqw/);
+    expect(css).toMatch(
+      /\.reader-caption\.md\s*\{\s*font-size:\s*calc\(3\.1cqw \* var\(--app-text-scale, 1\)\)/,
+    );
     expect(pdf).toContain('captionFontCqw(album.typography.bodySize)');
   });
 
