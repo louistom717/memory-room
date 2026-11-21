@@ -797,9 +797,11 @@ export default function WallPage() {
       window.removeEventListener('pointercancel', finish);
       setShapeDraft(null);
       const box = boundsOf(isStroke ? trail : [start, latest]);
-      const draggedWidth = box.width * rect.width * zoom;
-      const draggedHeight = box.height * rect.height * zoom;
-      const dragged = moved && (draggedWidth >= 8 || draggedHeight >= 8);
+      // 预览在 wall-world 里按百分比绘制，世界本身还会被 zoom 缩放；
+      // 这里存的是世界内像素尺寸，不能再乘 zoom，否则缩放墙面后落地尺寸会翻倍/缩半。
+      const draggedWidth = box.width * rect.width;
+      const draggedHeight = box.height * rect.height;
+      const dragged = moved && (draggedWidth * zoom >= 8 || draggedHeight * zoom >= 8);
       const fallback: [number, number] =
         kind === 'rect'
           ? [180, 120]
@@ -812,8 +814,9 @@ export default function WallPage() {
                 : kind === 'brush'
                   ? [160, 120]
                   : [220, 80];
-      const widthPx = dragged ? Math.max(32, draggedWidth) : fallback[0];
-      const heightPx = dragged ? Math.max(32, draggedHeight) : fallback[1];
+      // 与预览的最小宽高保持一致，松手后不会突然变样
+      const widthPx = dragged ? Math.max(draggedWidth, rect.width * 0.01) : fallback[0];
+      const heightPx = dragged ? Math.max(draggedHeight, rect.height * 0.01) : fallback[1];
       let points: { x: number; y: number }[] | undefined;
       if (kind === 'line') {
         points = dragged ? pointsInBox(trail, box) : [{ x: 2, y: 50 }, { x: 98, y: 50 }];

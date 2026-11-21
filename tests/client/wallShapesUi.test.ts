@@ -93,6 +93,19 @@ describe('随心贴：工具栏图形', () => {
     expect(wallCss).toMatch(/\.wall-line-styles button\s*\{/);
   });
 
+  it('墙面缩放不为 100% 时，绘制预览与落地尺寸一致（不重复乘 zoom）', () => {
+    expect(wallPage).toContain('const draggedWidth = box.width * rect.width;');
+    expect(wallPage).toContain('const draggedHeight = box.height * rect.height;');
+    expect(wallPage).not.toContain('box.width * rect.width * zoom');
+    expect(wallPage).not.toContain('box.height * rect.height * zoom');
+    expect(wallPage).not.toContain('Math.max(32, draggedWidth)');
+    expect(wallPage).toContain(
+      'const widthPx = dragged ? Math.max(draggedWidth, rect.width * 0.01) : fallback[0]',
+    );
+    // 预览同样以 1% 为最小尺寸，两边对齐
+    expect(wallPage).toContain('Math.max(shapeDraft.width, 0.01)');
+  });
+
   it('图形、便签、拍立得都可整圈旋转与调层级', () => {
     expect(wallPage).toContain('min={-180}');
     expect(wallPage).toContain('max={180}');
