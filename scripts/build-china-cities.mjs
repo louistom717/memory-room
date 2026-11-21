@@ -333,11 +333,22 @@ async function main() {
   const prefectureFeatures = [];
   const provinceFeatures = [];
   const prefectureAdcodes = new Set();
+  const excludedUnits = [];
   const report = [];
 
   for (const entry of registry.provinces) {
     const data = await loadProvinceData(entry);
     const excluded = new Set(entry.excludedChildren ?? []);
+    for (const feature of data.features) {
+      const adcode = String(feature.properties?.adcode ?? '');
+      if (!excluded.has(adcode)) continue;
+      excludedUnits.push({
+        adcode,
+        name: String(feature.properties?.name ?? ''),
+        level: String(feature.properties?.level ?? ''),
+        province: entry.name,
+      });
+    }
     const rawUnits = data.features.filter((feature) => !excluded.has(String(feature.properties?.adcode)));
     if (rawUnits.length !== entry.childCount) {
       throw new Error(`${entry.name} 下辖单元数变化：登记 ${entry.childCount}，实际 ${rawUnits.length}`);
@@ -495,6 +506,54 @@ async function main() {
     'utf8',
   );
 
+  // 覆盖统计：把「全国地级行政区」与「应用内城市」分开记账，写进来源说明并逐项自检。
+  const appCities = (await readJson(path.join(ROOT, 'public', 'cities', 'cities.json'))).filter(
+    (city) => city?.country === '中国',
+  );
+  const levelCounts = prefectureFeatures.reduce((counts, feature) => {
+    const level = String(feature.properties.level || 'unknown');
+    counts[level] = (counts[level] ?? 0) + 1;
+    return counts;
+  }, {});
+  const prefectureInMainMap = prefectureFeatures.filter(
+    (feature) => feature.properties.level === 'city' && /00$/.test(String(feature.properties.adcode)),
+  );
+  const prefectureInsetOnly = excludedUnits.filter(
+    (unit) => unit.level === 'city' && /00$/.test(unit.adcode),
+  );
+  const appBounds = mapping.bounds ?? {};
+  if (
+    appCities.length
+    !== (appBounds.cityBoundaries ?? 0) + (appBounds.provinceOutlines ?? 0) + (appBounds.markerOnly ?? 0)
+  ) {
+    throw new Error(
+      `应用内中国城市数与登记统计不一致：城市 ${appCities.length}，`
+      + `市界 ${appBounds.cityBoundaries ?? 0} + 省级轮廓 ${appBounds.provinceOutlines ?? 0} + 仅标记 ${appBounds.markerOnly ?? 0}`,
+    );
+  }
+  const coverage = {
+    provinceUnits: provinceFeatures.length,
+    blocks: prefectureFeatures.length,
+    levels: levelCounts,
+    prefectureLevel: {
+      officialTotal: prefectureInMainMap.length + prefectureInsetOnly.length,
+      inMainMap: prefectureInMainMap.length,
+      insetOnly: prefectureInsetOnly.length,
+    },
+    appCities: {
+      total: appCities.length,
+      cityBoundaries: appBounds.cityBoundaries ?? 0,
+      provinceOutlines: appBounds.provinceOutlines ?? 0,
+      markerOnly: appBounds.markerOnly ?? 0,
+    },
+    insetOnly: prefectureInsetOnly.map((unit) => ({ adcode: unit.adcode, name: unit.name })),
+    markerOnly: (mapping.unavailable ?? []).map((entry) => ({
+      code: entry.code,
+      name: entry.nameZh ?? entry.name ?? entry.code,
+      reason: entry.reason,
+    })),
+  };
+
   const sources = {
     files: [
       {
@@ -551,6 +610,14 @@ async function main() {
           + 'DataV 只提供岛礁轮廓与线段，不提供单岛名称；没有独立多边形可取的极小块不补画。'
           + '不参与省界、市界与点亮填色，也不并入 china-prefectures.json / china-provinces.json。',
       },
+    ],
+    coverage,
+    notes: [
+      '全国地级行政区按官方 6 位 adcode 取自 DataV GeoAtlas，未使用名称或质心匹配，未拼接非官方数据。',
+      '原始坐标 GCJ-02 已逐点换算为 WGS84 并保留 6 位小数；相邻单元共享顶点换算结果一致，省界由省内市块合并生成，与市界重合无缝隙。',
+      '为保证省界与市界严格重合，生成过程不做 Douglas–Peucker 抽稀、不拟合、不推断；早期版本的 0.003° 抽稀会让相邻单元各自取舍顶点，已在同源合并改造中移除。',
+      '台湾省只有 DataV 省级边界，下辖台北、高雄、台中、台南、花莲、垦丁没有官方市界，只保留可点亮标记点；三沙市（460300）辖区覆盖南海诸岛、超出主图取景，不画主图市界，岛礁与海上国境线在右下角小图按官方轮廓呈现。',
+      '查不到官方边界的景区与镇类目的地（五台山、长白山、周庄、乌镇、青海湖、喀纳斯）只保留可点亮标记点，不伪造边界。',
     ],
   };
   await writeFile(SOURCES_OUT, JSON.stringify(sources, null, 2), 'utf8');

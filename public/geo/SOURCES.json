@@ -36,5 +36,105 @@
       "licenseUrl": "https://help.aliyun.com/zh/datav/datav-7-0/user-guide/datav-geoatlas-widgets/",
       "modifications": "由 scripts/build-china-cities.mjs 生成：岛礁来自 scripts/data/datav-cache/460000_full.json 中三沙市（460300）的岛礁块，海上国境线来自 scripts/data/china-provinces-datav.json 的 100000_JD 要素，两者同源。原始坐标为 GCJ-02，已逐点换算为 WGS84 并保留 6 位小数，不做抽稀、拟合或推断。主图只取 73°E–135°E、18°N–54°N，南海诸岛与海上国境线全部由右下角小图承载，并在主图用虚线指引。DataV 只提供岛礁轮廓与线段，不提供单岛名称；没有独立多边形可取的极小块不补画。不参与省界、市界与点亮填色，也不并入 china-prefectures.json / china-provinces.json。"
     }
+  ],
+  "coverage": {
+    "provinceUnits": 34,
+    "blocks": 475,
+    "levels": {
+      "district": 112,
+      "city": 362,
+      "province": 1
+    },
+    "prefectureLevel": {
+      "officialTotal": 333,
+      "inMainMap": 332,
+      "insetOnly": 1
+    },
+    "appCities": {
+      "total": 177,
+      "cityBoundaries": 158,
+      "provinceOutlines": 6,
+      "markerOnly": 13
+    },
+    "insetOnly": [
+      {
+        "adcode": "460300",
+        "name": "三沙市"
+      }
+    ],
+    "markerOnly": [
+      {
+        "code": "CN-WUTAISHAN",
+        "name": "五台山",
+        "reason": "五台山景区跨五台县、繁峙县等，非独立行政区；没有可对应的单一行政边界"
+      },
+      {
+        "code": "CN-CHANGBAISHAN",
+        "name": "长白山",
+        "reason": "长白山保护区跨安图县、抚松县等，非独立行政区"
+      },
+      {
+        "code": "CN-ZHOUZHUANG",
+        "name": "周庄",
+        "reason": "周庄为昆山市下辖镇，DataV 仅提供区县级边界，镇级边界查不到"
+      },
+      {
+        "code": "CN-WUZHEN",
+        "name": "乌镇",
+        "reason": "乌镇为桐乡市下辖镇，DataV 仅提供区县级边界，镇级边界查不到"
+      },
+      {
+        "code": "CN-QINGHAIHU",
+        "name": "青海湖",
+        "reason": "青海湖湖区跨共和县、刚察县、海晏县，非独立行政区"
+      },
+      {
+        "code": "CN-KANAS",
+        "name": "喀纳斯",
+        "reason": "喀纳斯景区位于布尔津县境内，非独立行政区"
+      },
+      {
+        "code": "CN-SANSHA",
+        "name": "三沙",
+        "reason": "DataV 可提供三沙市边界（460300），但辖区为南海诸岛海域，与右下角南海诸岛小图重复；为避免重复绘制且超出主图范围，仅保留标记点"
+      },
+      {
+        "code": "CN-TAIPEI",
+        "name": "台北",
+        "reason": "DataV GeoAtlas 未提供台湾省市级边界（710000_full 返回 404），查不到"
+      },
+      {
+        "code": "CN-KAOHSIUNG",
+        "name": "高雄",
+        "reason": "DataV GeoAtlas 未提供台湾省市级边界，查不到"
+      },
+      {
+        "code": "CN-TAICHUNG",
+        "name": "台中",
+        "reason": "DataV GeoAtlas 未提供台湾省市级边界，查不到"
+      },
+      {
+        "code": "CN-TAINAN",
+        "name": "台南",
+        "reason": "DataV GeoAtlas 未提供台湾省市级边界，查不到"
+      },
+      {
+        "code": "CN-HUALIEN",
+        "name": "花莲",
+        "reason": "DataV GeoAtlas 未提供台湾省市级边界，查不到"
+      },
+      {
+        "code": "CN-KENTING",
+        "name": "垦丁",
+        "reason": "垦丁为恒春镇辖区，且 DataV 未提供台湾省乡镇级边界，查不到"
+      }
+    ]
+  },
+  "notes": [
+    "全国地级行政区按官方 6 位 adcode 取自 DataV GeoAtlas，未使用名称或质心匹配，未拼接非官方数据。",
+    "原始坐标 GCJ-02 已逐点换算为 WGS84 并保留 6 位小数；相邻单元共享顶点换算结果一致，省界由省内市块合并生成，与市界重合无缝隙。",
+    "为保证省界与市界严格重合，生成过程不做 Douglas–Peucker 抽稀、不拟合、不推断；早期版本的 0.003° 抽稀会让相邻单元各自取舍顶点，已在同源合并改造中移除。",
+    "台湾省只有 DataV 省级边界，下辖台北、高雄、台中、台南、花莲、垦丁没有官方市界，只保留可点亮标记点；三沙市（460300）辖区覆盖南海诸岛、超出主图取景，不画主图市界，岛礁与海上国境线在右下角小图按官方轮廓呈现。",
+    "查不到官方边界的景区与镇类目的地（五台山、长白山、周庄、乌镇、青海湖、喀纳斯）只保留可点亮标记点，不伪造边界。"
   ]
 }
