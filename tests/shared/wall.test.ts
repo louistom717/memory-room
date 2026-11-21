@@ -3,11 +3,8 @@ import {
   PAPER_COLORS,
   WALLPAPER_KEYS,
   WALL_MAX_CUSTOM_PAPERS,
-  WALL_MAX_SCALE,
-  WALL_MAX_SHAPE,
   WALL_MAX_ZOOM,
-  WALL_MIN_SCALE,
-  WALL_MIN_SHAPE,
+  WALL_MIN_SIZE,
   WALL_MIN_ZOOM,
   WALL_PAN_START_PX,
   clampTilt,
@@ -65,14 +62,15 @@ describe('随心贴墙面数学与纸色', () => {
     expect(normalizeWallpaper(undefined)).toBe('cork');
   });
 
-  it('尺寸夹在 5%～500%，倾斜夹在 ±15°，坐标无限延伸不夹取', () => {
-    expect(WALL_MIN_SCALE).toBe(0.05);
-    expect(WALL_MAX_SCALE).toBe(5);
-    expect(clampWallScale(0.01)).toBe(0.05);
-    expect(clampWallScale(9)).toBe(5);
-    expect(clampWallScale(0.1)).toBe(0.1);
+  it('尺寸不设上下限，只保证大于 0；倾斜夹在 ±15°，坐标无限延伸不夹取', () => {
+    expect(clampWallScale(0.0005)).toBe(0.0005);
+    expect(clampWallScale(0.01)).toBe(0.01);
+    expect(clampWallScale(9)).toBe(9);
+    expect(clampWallScale(1000)).toBe(1000);
+    expect(clampWallScale(0)).toBe(WALL_MIN_SIZE);
+    expect(clampWallScale(-2)).toBe(WALL_MIN_SIZE);
     expect(clampWallScale(Number.NaN)).toBe(1);
-    expect(clampWallScale(0.734)).toBe(0.73);
+    expect(clampWallScale(0.73456)).toBe(0.7346);
 
     expect(clampTilt(90)).toBe(15);
     expect(clampTilt(-90)).toBe(-15);
@@ -173,18 +171,25 @@ describe('随心贴墙面数学与纸色', () => {
     expect(again.find((entry) => entry.id === 'fresh')?.text).toBe('刚写的内容');
   });
 
-  it('拖动把手改变便签形状：宽高独立，超出范围被夹住', () => {
-    expect(WALL_MIN_SHAPE).toBe(0.05);
-    expect(WALL_MAX_SHAPE).toBe(5);
+  it('拖动把手改变便签形状：宽高独立，可任意放缩但必须大于 0', () => {
     expect(clampWallShape(Number.NaN)).toBe(1);
-    expect(clampWallShape(0.01)).toBe(0.05);
-    expect(clampWallShape(9)).toBe(5);
-    expect(clampWallShape(1.555)).toBe(1.56);
+    expect(clampWallShape(0.0005)).toBe(0.0005);
+    expect(clampWallShape(0.01)).toBe(0.01);
+    expect(clampWallShape(9)).toBe(9);
+    expect(clampWallShape(1000)).toBe(1000);
+    expect(clampWallShape(0)).toBe(WALL_MIN_SIZE);
+    expect(clampWallShape(-1)).toBe(WALL_MIN_SIZE);
+    expect(clampWallShape(1.55556)).toBe(1.5556);
 
     expect(resizeWallShape(1, 1, 0.5, -0.25)).toEqual({ width: 1.5, height: 0.75 });
+    // 拖过头也不会出现 0 或负数，松手后停在极小正值
     expect(resizeWallShape(1, 1, 10, -10)).toEqual({
-      width: WALL_MAX_SHAPE,
-      height: WALL_MIN_SHAPE,
+      width: 11,
+      height: WALL_MIN_SIZE,
+    });
+    expect(resizeWallShape(1, 1, -5, -5)).toEqual({
+      width: WALL_MIN_SIZE,
+      height: WALL_MIN_SIZE,
     });
   });
 
@@ -432,7 +437,7 @@ describe('拍立得相纸形状', () => {
     const wider = resizeWallShape(start.width, start.height, 0.4, 0.2);
     expect(wider.width).toBeCloseTo(start.width + 0.4, 2);
     expect(wider.height).toBeCloseTo(start.height + 0.2, 2);
-    expect(resizeWallShape(1, 1, 9, 9)).toEqual({ width: WALL_MAX_SHAPE, height: WALL_MAX_SHAPE });
+    expect(resizeWallShape(1, 1, 9, 9)).toEqual({ width: 10, height: 10 });
   });
 });
 

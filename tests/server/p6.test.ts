@@ -99,10 +99,10 @@ describe('P6 随心贴：便签、拍立得、墙纸与持久化', () => {
     expect(saved.wallpaper).toBe('cork');
     expect(saved.items[0].x).toBe(-9);
     expect(saved.items[0].y).toBe(5);
-    expect(saved.items[0].scale).toBe(5);
+    expect(saved.items[0].scale).toBe(9);
     expect(saved.items[0].rotation).toBe(88);
     expect(saved.items[0].paperColor).toBe(PAPER_COLORS[0].value);
-    expect(saved.items[1].scale).toBe(0.05);
+    expect(saved.items[1].scale).toBe(0.01);
     expect(saved.items[1].rotation).toBe(-88);
     expect(saved.items[1].caption).toHaveLength(60);
   });

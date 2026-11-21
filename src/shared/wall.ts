@@ -38,12 +38,12 @@ export function keepWallSelection<T extends { id: string }>(
   return selectedId && items.some((item) => item.id === selectedId) ? selectedId : null;
 }
 
-/** 物件大小的可调范围 5%～500%，只通过拖右下角把手改变 */
-export const WALL_MIN_SCALE = 0.05;
-export const WALL_MAX_SCALE = 5;
+/** 物件旋转上限不再用于墙面旋转，保留给旧逻辑兼容 */
 export const WALL_MAX_TILT = 15;
 export const WALL_MAX_ITEMS = 120;
 export const WALL_DEFAULT_SCALE = 1;
+/** 尺寸不设上下限，只保留一个极小正值兜底，避免 0/负数把元素画坏 */
+export const WALL_MIN_SIZE = 0.0001;
 
 /** 便签纸基准边长（px），实际宽高 = 基准 × scale × width/height */
 export const WALL_NOTE_BASE = 150;
@@ -59,8 +59,6 @@ export const WALL_MIN_LINE_WIDTH = 1;
 export const WALL_MAX_LINE_WIDTH = 24;
 /** 画笔轨迹最多保留的点数，避免异常数据撑爆墙面文件 */
 export const WALL_MAX_SHAPE_POINTS = 1200;
-export const WALL_MIN_SHAPE = 0.05;
-export const WALL_MAX_SHAPE = 5;
 
 /** 背景墙缩放范围 5%～800% */
 export const WALL_MIN_ZOOM = 0.05;
@@ -104,9 +102,17 @@ export function normalizeCustomPapers(value: unknown): string[] {
   return [...seen];
 }
 
-export function clampWallScale(value: number, fallback = WALL_DEFAULT_SCALE): number {
+/** 尺寸归一化：不设上下限，只保证大于 0；非法值退回 fallback。 */
+function normalizeSize(value: number, fallback: number): number {
   const n = Number.isFinite(value) ? value : fallback;
-  return Math.round(Math.min(WALL_MAX_SCALE, Math.max(WALL_MIN_SCALE, n)) * 100) / 100;
+  if (n <= 0) return WALL_MIN_SIZE;
+  const rounded = Math.round(n * 10000) / 10000;
+  return rounded > 0 ? rounded : WALL_MIN_SIZE;
+}
+
+/** 便签/贴纸的尺寸倍数：可任意放缩，只防 0 与负数。 */
+export function clampWallScale(value: number, fallback = WALL_DEFAULT_SCALE): number {
+  return normalizeSize(value, fallback);
 }
 
 export function clampTilt(value: number): number {
@@ -246,10 +252,9 @@ export function moveTrapezoidBase(
   );
 }
 
-/** 便签/图形宽高倍数夹在 5%～500%。 */
+/** 便签/图形宽高倍数：可任意放缩，只防 0 与负数。 */
 export function clampWallShape(value: number, fallback = 1): number {
-  const n = Number.isFinite(value) ? value : fallback;
-  return Math.round(Math.min(WALL_MAX_SHAPE, Math.max(WALL_MIN_SHAPE, n)) * 100) / 100;
+  return normalizeSize(value, fallback);
 }
 
 /** 拖动右下角把手时，按起点尺寸加位移得到新的宽高倍数。 */

@@ -395,7 +395,7 @@ describe('随心贴：工具栏图形', () => {
         x: 0.2,
         y: 0.8,
         rotation: 0,
-        width: 9,
+        width: 40,
         height: 0.1,
         lineWidth: 100,
         fillEnabled: false,
@@ -418,7 +418,7 @@ describe('随心贴：工具栏图形', () => {
       (put.json().items as Record<string, unknown>[]).map((item) => [item.id as string, item]),
     );
     expect(saved.get('clamp-shape')).toMatchObject({
-      width: 5,
+      width: 40,
       height: 0.1,
       lineWidth: 24,
       fillEnabled: false,
@@ -436,7 +436,7 @@ describe('随心贴：工具栏图形', () => {
     expect(after.get('clamp-shape')).toMatchObject({
       type: 'shape',
       shape: 'rect',
-      width: 5,
+      width: 40,
       height: 0.1,
       lineWidth: 24,
     });
