@@ -1725,8 +1725,7 @@ export default function WallPage() {
                   <span>
                     {selected.type === 'note'
                       ? '便签'
-                      : selected.type === 'sticker'
-                        ? '贴纸'
+                      : selected.type === 'sticker' ? '贴纸'
                         : selected.type === 'shape'
                           ? SHAPE_LABELS[selected.shape]
                           : selected.type === 'text'
