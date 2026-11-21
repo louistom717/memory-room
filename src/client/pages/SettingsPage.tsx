@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { Link } from 'react-router-dom';
 import { api, ApiError } from '../api.ts';
 import { useApp } from '../state.ts';
@@ -8,12 +8,17 @@ import { normalizeFontFamily } from '../../shared/fonts.ts';
 import { applyAppFont } from '../lib/appFont.ts';
 import {
   DEFAULT_HOME_BACKGROUND,
+  DEFAULT_HOME_BACKGROUND_TRANSPARENCY,
   HOME_BACKGROUND_KEY,
   HOME_BACKGROUND_PRESETS,
+  HOME_BACKGROUND_TRANSPARENCY_KEY,
   homeBackgroundCss,
   homeBackgroundIsDark,
+  homeBackgroundWash,
   parseHomeBackground,
+  parseHomeBackgroundTransparency,
   serializeHomeBackground,
+  serializeHomeBackgroundTransparency,
   type HomeBackground,
 } from '../../shared/homeBackground.ts';
 import type { PhotoRelinkResult } from '../../shared/types.ts';
@@ -65,6 +70,28 @@ export default function SettingsPage() {
       return parseHomeBackground(null);
     }
   });
+  const [backgroundTransparency, setBackgroundTransparency] = useState(() => {
+    try {
+      return parseHomeBackgroundTransparency(
+        window.localStorage.getItem(HOME_BACKGROUND_TRANSPARENCY_KEY),
+      );
+    } catch {
+      return parseHomeBackgroundTransparency(null);
+    }
+  });
+
+  const changeBackgroundTransparency = (value: number) => {
+    const next = parseHomeBackgroundTransparency(String(value));
+    setBackgroundTransparency(next);
+    try {
+      window.localStorage.setItem(
+        HOME_BACKGROUND_TRANSPARENCY_KEY,
+        serializeHomeBackgroundTransparency(next),
+      );
+    } catch {
+      toast('浏览器禁止了本地存储，透明度只在本次打开时生效', 'error');
+    }
+  };
 
   const chooseHomeBackground = (background: HomeBackground) => {
     try {
@@ -166,7 +193,12 @@ export default function SettingsPage() {
       className={`page settings-page settings-bg-${homeBackground.kind}${
         backgroundDark ? ' settings-dark' : ''
       }`}
-      style={{ background: homeBackgroundCss(homeBackground) }}
+      style={
+        {
+          background: homeBackgroundCss(homeBackground),
+          '--home-wash': String(homeBackgroundWash(backgroundTransparency)),
+        } as CSSProperties
+      }
     >
       <div className="page-inner settings-inner">
         <p className="eyebrow">数据</p>
@@ -310,6 +342,27 @@ export default function SettingsPage() {
               }}
             />
           </div>
+          {homeBackground.kind === 'photo' && (
+            <div className="settings-transparency">
+              <label htmlFor="wallpaper-transparency">
+                <span>背景图片透明度</span>
+                <span className="settings-transparency-value">{backgroundTransparency}%</span>
+              </label>
+              <input
+                id="wallpaper-transparency"
+                type="range"
+                min={0}
+                max={100}
+                step={1}
+                value={backgroundTransparency}
+                onChange={(e) => changeBackgroundTransparency(Number(e.target.value))}
+              />
+              <p className="muted small">
+                50% 是当前默认外观；数值越大，图片越淡。
+                {backgroundTransparency === DEFAULT_HOME_BACKGROUND_TRANSPARENCY ? '（默认）' : ''}
+              </p>
+            </div>
+          )}
         </section>
 
         <section className="settings-block">

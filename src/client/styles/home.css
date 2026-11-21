@@ -689,7 +689,7 @@
   content: '';
   position: fixed;
   inset: 0;
-  background: rgba(249, 246, 239, 0.72);
+  background: rgba(249, 246, 239, var(--home-wash, 0.72));
   pointer-events: none;
   z-index: 0;
 }

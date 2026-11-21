@@ -13,6 +13,11 @@ export interface HomeBackgroundPreset {
 }
 
 export const HOME_BACKGROUND_KEY = 'memory-room.home-background';
+/** 自定义壁纸的图片透明度（0–100），与背景图片分开存，切换预设后仍保留。 */
+export const HOME_BACKGROUND_TRANSPARENCY_KEY = 'memory-room.home-background-transparency';
+export const DEFAULT_HOME_BACKGROUND_TRANSPARENCY = 50;
+/** 现行外观是纸色蒙版 0.72，用户把这一状态定为 50%。 */
+const HOME_WASH_AT_DEFAULT = 0.72;
 
 export const HOME_BACKGROUND_PRESETS: HomeBackgroundPreset[] = [
   {
@@ -80,4 +85,27 @@ export function homeBackgroundCss(background: HomeBackground): string {
 
 export function homeBackgroundIsDark(background: HomeBackground): boolean {
   return background.kind === 'preset' && Boolean(homePreset(background.id)?.dark);
+}
+
+/** 容错解析透明度：缺失或损坏时回到 50%，并夹紧在 0–100。 */
+export function parseHomeBackgroundTransparency(raw: string | null | undefined): number {
+  if (raw === null || raw === undefined || raw === '') {
+    return DEFAULT_HOME_BACKGROUND_TRANSPARENCY;
+  }
+  const value = Number(raw);
+  if (!Number.isFinite(value)) return DEFAULT_HOME_BACKGROUND_TRANSPARENCY;
+  return Math.min(100, Math.max(0, Math.round(value)));
+}
+
+export function serializeHomeBackgroundTransparency(value: number): string {
+  return String(parseHomeBackgroundTransparency(String(value)));
+}
+
+/**
+ * 透明度滑杆值换算成纸色蒙版 alpha：
+ * 0% 完全露出图片，50% 等于现行 0.72 蒙版，100% 图片几乎完全被纸色盖住。
+ */
+export function homeBackgroundWash(transparency: number): number {
+  const value = parseHomeBackgroundTransparency(String(transparency));
+  return Math.min(1, (HOME_WASH_AT_DEFAULT * value) / DEFAULT_HOME_BACKGROUND_TRANSPARENCY);
 }

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type CSSProperties } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { api, thumbUrl } from '../api.ts';
@@ -6,9 +6,12 @@ import { useApp } from '../state.ts';
 import { excerpt, formatDateCN, formatShortDate, greetingFor, weekdayCN } from '../lib/format.ts';
 import {
   HOME_BACKGROUND_KEY,
+  HOME_BACKGROUND_TRANSPARENCY_KEY,
   homeBackgroundCss,
   homeBackgroundIsDark,
+  homeBackgroundWash,
   parseHomeBackground,
+  parseHomeBackgroundTransparency,
 } from '../../shared/homeBackground.ts';
 import '../styles/home.css';
 
@@ -30,12 +33,26 @@ export default function HomePage() {
       return parseHomeBackground(null);
     }
   });
+  const [backgroundTransparency] = useState(() => {
+    try {
+      return parseHomeBackgroundTransparency(
+        window.localStorage.getItem(HOME_BACKGROUND_TRANSPARENCY_KEY),
+      );
+    } catch {
+      return parseHomeBackgroundTransparency(null);
+    }
+  });
   const dark = homeBackgroundIsDark(background);
 
   return (
     <div
       className={`page home home-bg-${background.kind}${dark ? ' home-dark' : ''}`}
-      style={{ background: homeBackgroundCss(background) }}
+      style={
+        {
+          background: homeBackgroundCss(background),
+          '--home-wash': String(homeBackgroundWash(backgroundTransparency)),
+        } as CSSProperties
+      }
     >
       <div className="page-inner home-inner">
         {bootstrap && (bootstrap.readOnly || bootstrap.alerts.length > 0) && (

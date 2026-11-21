@@ -15,7 +15,7 @@
   content: '';
   position: fixed;
   inset: 0;
-  background: rgba(249, 246, 239, 0.72);
+  background: rgba(249, 246, 239, var(--home-wash, 0.72));
   pointer-events: none;
   z-index: 0;
 }
@@ -131,6 +131,33 @@
 .settings-app-font {
   margin-top: 16px;
   max-width: 360px;
+}
+
+.settings-transparency {
+  margin-top: 16px;
+  max-width: 420px;
+}
+
+.settings-transparency label {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13px;
+  color: var(--ink-soft);
+}
+
+.settings-transparency-value {
+  font-variant-numeric: tabular-nums;
+}
+
+.settings-transparency input[type='range'] {
+  width: 100%;
+  margin-top: 10px;
+  accent-color: var(--accent);
+}
+
+.settings-transparency p {
+  margin-top: 6px;
 }
 
 .settings-path {

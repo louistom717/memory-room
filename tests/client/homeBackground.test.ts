@@ -23,9 +23,21 @@ describe('首页背景：设置里可选、首页会应用、持久保存', () =
   });
 
   it('首页把背景真正画出来，照片壁纸有可读性蒙版', () => {
-    expect(home).toContain('style={{ background: homeBackgroundCss(background) }}');
-    expect(homeCss).toMatch(/\.home\.home-bg-photo::before\s*\{[^}]*background:\s*rgba\(249, 246, 239, 0\.72\)/s);
+    expect(home).toContain("'--home-wash': String(homeBackgroundWash(backgroundTransparency))");
+    expect(homeCss).toMatch(
+      /\.home\.home-bg-photo::before\s*\{[^}]*background:\s*rgba\(249, 246, 239, var\(--home-wash, 0\.72\)\)/s,
+    );
     expect(homeCss).toMatch(/\.home\.home-dark/);
+  });
+
+  it('自定义壁纸提供透明度滑杆，首页与设置页共用同一个持久化值', () => {
+    expect(settings).toContain('HOME_BACKGROUND_TRANSPARENCY_KEY');
+    expect(settings).toContain('id="wallpaper-transparency"');
+    expect(settings).toMatch(/type="range"[\s\S]*?min=\{0\}[\s\S]*?max=\{100\}/);
+    expect(settings).toContain('背景图片透明度');
+    expect(settings).toContain("'--home-wash': String(homeBackgroundWash(backgroundTransparency))");
+    expect(settingsCss).toMatch(/--home-wash, 0\.72/);
+    expect(settingsCss).toMatch(/\.settings-transparency\s*\{/);
   });
 
   it('设置里的预设色块有选中态', () => {

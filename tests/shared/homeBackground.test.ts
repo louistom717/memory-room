@@ -1,11 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_HOME_BACKGROUND,
+  DEFAULT_HOME_BACKGROUND_TRANSPARENCY,
   HOME_BACKGROUND_PRESETS,
   homeBackgroundCss,
   homeBackgroundIsDark,
+  homeBackgroundWash,
   parseHomeBackground,
+  parseHomeBackgroundTransparency,
   serializeHomeBackground,
+  serializeHomeBackgroundTransparency,
 } from '../../src/shared/homeBackground.ts';
 
 describe('首页背景偏好', () => {
@@ -45,5 +49,21 @@ describe('首页背景偏好', () => {
     expect(homeBackgroundIsDark({ kind: 'preset', id: 'dusk' })).toBe(true);
     expect(homeBackgroundIsDark({ kind: 'preset', id: 'linen' })).toBe(false);
     expect(homeBackgroundIsDark({ kind: 'photo', photoId: 'abc' })).toBe(false);
+  });
+
+  it('自定义壁纸透明度默认 50%，容错并夹紧在 0–100', () => {
+    expect(parseHomeBackgroundTransparency(null)).toBe(DEFAULT_HOME_BACKGROUND_TRANSPARENCY);
+    expect(parseHomeBackgroundTransparency('not a number')).toBe(50);
+    expect(parseHomeBackgroundTransparency('-20')).toBe(0);
+    expect(parseHomeBackgroundTransparency('180')).toBe(100);
+    expect(parseHomeBackgroundTransparency('36.6')).toBe(37);
+    expect(parseHomeBackgroundTransparency(serializeHomeBackgroundTransparency(72))).toBe(72);
+  });
+
+  it('50% 对应现行 0.72 蒙版，0% 完全露出图片，100% 完全盖住', () => {
+    expect(homeBackgroundWash(50)).toBeCloseTo(0.72, 5);
+    expect(homeBackgroundWash(0)).toBe(0);
+    expect(homeBackgroundWash(100)).toBe(1);
+    expect(homeBackgroundWash(25)).toBeCloseTo(0.36, 5);
   });
 });
