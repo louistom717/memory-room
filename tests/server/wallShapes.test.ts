@@ -263,6 +263,51 @@ describe('随心贴：工具栏图形', () => {
     expect((after.items as { id: string }[]).map((item) => item.id)).toEqual(beforeIds);
   });
 
+  it('所有图形都能切换实线/虚线，未知值按实线保存且重启后保持', async () => {
+    const wall = await getWall();
+    const items = [
+      ...wall.items,
+      shape('dash-line', {
+        shape: 'line',
+        points: [
+          { x: 2, y: 50 },
+          { x: 98, y: 50 },
+        ],
+        lineStyle: 'dashed',
+        fillEnabled: false,
+      }),
+      shape('dash-brush', {
+        shape: 'brush',
+        points: [
+          { x: 10, y: 10 },
+          { x: 50, y: 60 },
+          { x: 90, y: 20 },
+        ],
+        lineStyle: 'dashed',
+        fillEnabled: false,
+      }),
+      shape('dash-arrow', { shape: 'arrow', lineStyle: 'dashed' }),
+      shape('dash-bad', { shape: 'rect', lineStyle: 'wavy' }),
+    ];
+    const put = await saveWall(wall, items);
+    expect(put.statusCode).toBe(200);
+    const saved = new Map(
+      (put.json().items as Record<string, unknown>[]).map((item) => [item.id as string, item]),
+    );
+    expect(saved.get('dash-line')).toMatchObject({ lineStyle: 'dashed' });
+    expect(saved.get('dash-brush')).toMatchObject({ lineStyle: 'dashed' });
+    expect(saved.get('dash-arrow')).toMatchObject({ lineStyle: 'dashed' });
+    expect(saved.get('dash-bad')).toMatchObject({ lineStyle: 'solid' });
+
+    await server.close();
+    server = await startServer(dir);
+    const after = new Map(
+      ((await getWall()).items as Record<string, unknown>[]).map((item) => [item.id as string, item]),
+    );
+    expect(after.get('dash-line')).toMatchObject({ lineStyle: 'dashed' });
+    expect(after.get('dash-arrow')).toMatchObject({ lineStyle: 'dashed' });
+  });
+
   it('尺寸与线宽按范围校正，便签也能整圈旋转', async () => {
     const note = (
       await server.app.inject({ method: 'POST', url: '/api/notes', payload: { text: '旧物件仍在' } })

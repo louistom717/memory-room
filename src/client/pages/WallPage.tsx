@@ -62,10 +62,14 @@ function ShapeGraphic({
   fillColor,
   fillEnabled,
   lineWidth,
+  lineStyle,
   points,
   width = 100,
   height = 100,
-}: Pick<WallShapeItem, 'shape' | 'strokeColor' | 'fillColor' | 'fillEnabled' | 'lineWidth' | 'points'> & {
+}: Pick<
+  WallShapeItem,
+  'shape' | 'strokeColor' | 'fillColor' | 'fillEnabled' | 'lineWidth' | 'lineStyle' | 'points'
+> & {
   width?: number;
   height?: number;
 }) {
@@ -74,6 +78,8 @@ function ShapeGraphic({
   const h = Math.max(2, height);
   const stroke = Math.max(0.5, lineWidth);
   const pad = stroke / 2;
+  // 虚线间隔跟随线宽，缩放后观感一致
+  const dashArray = lineStyle === 'dashed' ? `${stroke * 4} ${stroke * 3}` : undefined;
   const fill = fillEnabled && (shape === 'rect' || shape === 'circle') ? fillColor : 'none';
   const headLength = Math.min(w * 0.9, Math.min(w * 0.28, Math.max(10, h * 0.5)));
   const headHalf = Math.min(h * 0.32, headLength * 0.8);
@@ -96,6 +102,7 @@ function ShapeGraphic({
           fill="none"
           stroke={strokeColor}
           strokeWidth={stroke}
+          strokeDasharray={dashArray}
           strokeLinecap="round"
           strokeLinejoin="round"
         />
@@ -108,6 +115,7 @@ function ShapeGraphic({
           fill={fill}
           stroke={strokeColor}
           strokeWidth={stroke}
+          strokeDasharray={dashArray}
         />
       ) : shape === 'circle' ? (
         <ellipse
@@ -118,6 +126,7 @@ function ShapeGraphic({
           fill={fill}
           stroke={strokeColor}
           strokeWidth={stroke}
+          strokeDasharray={dashArray}
         />
       ) : (
         <>
@@ -128,6 +137,7 @@ function ShapeGraphic({
             y2={h / 2}
             stroke={strokeColor}
             strokeWidth={stroke}
+            strokeDasharray={dashArray}
             strokeLinecap="round"
           />
           <path
@@ -1609,6 +1619,25 @@ export default function WallPage() {
                           updateSelected({ lineWidth: clampWallLineWidth(Number(event.target.value)) } as Partial<WallItem>)
                         }
                       />
+                    </div>
+                    <div className="wall-field">
+                      <span>线型</span>
+                      <div className="wall-line-styles" role="group" aria-label="线型">
+                        <button
+                          type="button"
+                          className={selected.lineStyle === 'dashed' ? '' : 'is-active'}
+                          onClick={() => updateSelected({ lineStyle: 'solid' } as Partial<WallItem>)}
+                        >
+                          实线
+                        </button>
+                        <button
+                          type="button"
+                          className={selected.lineStyle === 'dashed' ? 'is-active' : ''}
+                          onClick={() => updateSelected({ lineStyle: 'dashed' } as Partial<WallItem>)}
+                        >
+                          虚线
+                        </button>
+                      </div>
                     </div>
                   </>
                 ) : null}

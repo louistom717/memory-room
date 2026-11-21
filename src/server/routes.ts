@@ -1558,6 +1558,8 @@ function normalizeWallItem(item: Record<string, unknown>): WallItem {
       fillColor,
       fillEnabled: item.fillEnabled === undefined ? fillable : Boolean(item.fillEnabled),
       lineWidth: clampWallLineWidth(Number(item.lineWidth ?? 3)),
+      // 所有图形都支持实线/虚线；未知值一律按实线保存
+      lineStyle: item.lineStyle === 'dashed' ? 'dashed' : 'solid',
       width: clampWallShape(Number(item.width ?? 1)),
       height: clampWallShape(Number(item.height ?? 1)),
     };

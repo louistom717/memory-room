@@ -68,6 +68,16 @@ describe('随心贴：工具栏图形', () => {
     expect(wallPage).toContain('WALL_MAX_SHAPE_POINTS');
   });
 
+  it('选中任何图形都能在右侧切换实线/虚线', () => {
+    expect(wallPage).toContain('线型');
+    expect(wallPage).toContain('实线');
+    expect(wallPage).toContain('虚线');
+    expect(wallPage).toContain("lineStyle === 'dashed' ? `${stroke * 4} ${stroke * 3}` : undefined");
+    expect(wallPage).toMatch(/strokeDasharray=\{dashArray\}/);
+    expect(wallPage).toContain("updateSelected({ lineStyle: 'dashed' } as Partial<WallItem>)");
+    expect(wallCss).toMatch(/\.wall-line-styles button\s*\{/);
+  });
+
   it('图形、便签、拍立得都可整圈旋转与调层级', () => {
     expect(wallPage).toContain('min={-180}');
     expect(wallPage).toContain('max={180}');

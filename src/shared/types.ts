@@ -301,6 +301,8 @@ export interface WallShapeItem {
   fillEnabled: boolean;
   /** 线宽（基准尺寸下的像素），与图形一起缩放 */
   lineWidth: number;
+  /** 线型：实线或虚线，缺省为实线 */
+  lineStyle?: 'solid' | 'dashed';
   /** 直线/画笔的轨迹点（0～100），其他图形不使用 */
   points?: WallShapePoint[];
 }

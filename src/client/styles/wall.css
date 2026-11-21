@@ -716,6 +716,28 @@
   accent-color: #a9743f;
 }
 
+.wall-line-styles {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.wall-line-styles button {
+  border: 1px solid rgba(90, 72, 50, 0.24);
+  background: #fffdf7;
+  padding: 6px 0;
+  font: inherit;
+  font-size: 12px;
+  color: #5a4832;
+  cursor: pointer;
+}
+
+.wall-line-styles button.is-active {
+  background: #4a3a29;
+  border-color: #4a3a29;
+  color: #fff8ea;
+}
+
 .wall-swatches {
   display: flex;
   gap: 8px;
