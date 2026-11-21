@@ -11,7 +11,9 @@ describe('设置页同步首页背景', () => {
   it('根节点用当前背景决定样式类与内联背景', () => {
     expect(page).toMatch(/settings-bg-\$\{homeBackground\.kind\}/);
     expect(page).toMatch(/homeBackgroundIsDark\(homeBackground\)/);
-    expect(page).toMatch(/style=\{\{ background: homeBackgroundCss\(homeBackground\) \}\}/);
+    expect(page).toMatch(
+      /'--home-wash': String\(homeBackgroundWash\(backgroundTransparency\)\)/,
+    );
   });
 
   it('选中背景后先更新状态再提示，选完立刻看到效果', () => {
@@ -37,7 +39,7 @@ describe('设置页同步首页背景', () => {
 
   it('自定义壁纸铺满时加浅色蒙版，保证深色文字可读', () => {
     expect(css).toMatch(/\.settings-page\.settings-bg-photo::before/);
-    expect(css).toContain('rgba(249, 246, 239, 0.72)');
+    expect(css).toContain('rgba(249, 246, 239, var(--home-wash, 0.72))');
     expect(css).toMatch(/\.settings-page\.settings-bg-photo \.settings-inner \{\s*position: relative;\s*z-index: 1;/);
   });
 });
