@@ -22,13 +22,13 @@ import {
   HOME_BACKGROUND_TRANSPARENCY_KEY,
   homeBackgroundCss,
   homeBackgroundIsDark,
-  homeBackgroundWash,
   parseHomeBackground,
   parseHomeBackgroundTransparency,
   serializeHomeBackground,
   serializeHomeBackgroundTransparency,
   type HomeBackground,
 } from '../../shared/homeBackground.ts';
+import HomeBackdrop from '../components/HomeBackdrop.tsx';
 import type { PhotoRelinkResult } from '../../shared/types.ts';
 import '../styles/settings.css';
 
@@ -224,12 +224,12 @@ export default function SettingsPage() {
         backgroundDark ? ' settings-dark' : ''
       }`}
       style={
-        {
-          background: homeBackgroundCss(homeBackground),
-          '--home-wash': String(homeBackgroundWash(backgroundTransparency)),
-        } as CSSProperties
+        homeBackground.kind === 'preset'
+          ? ({ background: homeBackgroundCss(homeBackground) } as CSSProperties)
+          : undefined
       }
     >
+      <HomeBackdrop background={homeBackground} transparency={backgroundTransparency} />
       <div className="page-inner settings-inner">
         <p className="eyebrow">数据</p>
         <h1>备份与恢复</h1>

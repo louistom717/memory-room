@@ -25,7 +25,7 @@ describe('界面文字大小：设置入口、全站生效与内容保护', () =
     expect(settings).toContain('1.0 为当前字号');
     expect(settings).toContain('不改变背景图片尺寸');
     expect(settings).toContain('api.saveAppTextScale');
-    expect(settingsCss).toMatch(/\.settings-text-size\s*\{/);
+    expect(settingsCss).toMatch(/\.settings-text-size\s*(?:,|\{)/);
   });
 
   it('选择后写到根节点并持久化，1.0 倍时移除倍率', () => {

@@ -11,15 +11,6 @@
   background-attachment: fixed;
 }
 
-.settings-page.settings-bg-photo::before {
-  content: '';
-  position: fixed;
-  inset: 0;
-  background: rgba(249, 246, 239, var(--home-wash, 0.72));
-  pointer-events: none;
-  z-index: 0;
-}
-
 .settings-page.settings-bg-photo .settings-inner {
   position: relative;
   z-index: 1;

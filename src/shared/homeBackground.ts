@@ -109,3 +109,9 @@ export function homeBackgroundWash(transparency: number): number {
   const value = parseHomeBackgroundTransparency(String(transparency));
   return Math.min(1, (HOME_WASH_AT_DEFAULT * value) / DEFAULT_HOME_BACKGROUND_TRANSPARENCY);
 }
+
+/** 自定义壁纸的图片地址；预设背景返回 null。 */
+export function homeBackgroundPhotoUrl(background: HomeBackground): string | null {
+  return background.kind === 'photo' ? `/media/thumb/${background.photoId}/1600` : null;
+}
+

@@ -677,21 +677,12 @@
   }
 }
 
-/* 首页背景：预设渐变直接铺在页面根节点，自定义壁纸加一层浅色蒙版保证文字可读 */
+/* 首页背景：预设渐变直接铺在页面根节点；自定义壁纸由 HomeBackdrop 固定层绘制 */
 .home {
   min-height: 100%;
   background-size: cover;
   background-position: center;
   background-attachment: fixed;
-}
-
-.home.home-bg-photo::before {
-  content: '';
-  position: fixed;
-  inset: 0;
-  background: rgba(249, 246, 239, var(--home-wash, 0.72));
-  pointer-events: none;
-  z-index: 0;
 }
 
 .home.home-bg-photo .home-inner {

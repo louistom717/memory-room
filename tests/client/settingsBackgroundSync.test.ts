@@ -11,9 +11,8 @@ describe('设置页同步首页背景', () => {
   it('根节点用当前背景决定样式类与内联背景', () => {
     expect(page).toMatch(/settings-bg-\$\{homeBackground\.kind\}/);
     expect(page).toMatch(/homeBackgroundIsDark\(homeBackground\)/);
-    expect(page).toMatch(
-      /'--home-wash': String\(homeBackgroundWash\(backgroundTransparency\)\)/,
-    );
+    expect(page).toContain('<HomeBackdrop');
+    expect(page).toMatch(/homeBackground\.kind === 'preset'[\s\S]*?homeBackgroundCss\(homeBackground\)/);
   });
 
   it('选中背景后先更新状态再提示，选完立刻看到效果', () => {
@@ -37,9 +36,19 @@ describe('设置页同步首页背景', () => {
     expect(css).toMatch(/border-top-color: rgba\(242, 238, 230, 0\.22\)/);
   });
 
-  it('自定义壁纸铺满时加浅色蒙版，保证深色文字可读', () => {
-    expect(css).toMatch(/\.settings-page\.settings-bg-photo::before/);
-    expect(css).toContain('rgba(249, 246, 239, var(--home-wash, 0.72))');
+  it('自定义壁纸铺满时由固定层加浅色蒙版，保证深色文字可读', () => {
+    const backdrop = readFileSync(
+      new URL('../../src/client/components/HomeBackdrop.tsx', import.meta.url),
+      'utf8',
+    );
+    const baseCss = readFileSync(
+      new URL('../../src/client/styles/base.css', import.meta.url),
+      'utf8',
+    );
+    expect(backdrop).toContain('home-backdrop-wash');
+    expect(backdrop).toMatch(/rgba\(249, 246, 239, \$\{homeBackgroundWash\(transparency\)\}\)/);
+    expect(baseCss).toMatch(/\.home-backdrop \{[^}]*position: fixed;[^}]*inset: 0;/s);
+    expect(baseCss).toMatch(/\.home-backdrop-wash \{[^}]*position: absolute;[^}]*inset: 0;/s);
     expect(css).toMatch(/\.settings-page\.settings-bg-photo \.settings-inner \{\s*position: relative;\s*z-index: 1;/);
   });
 });

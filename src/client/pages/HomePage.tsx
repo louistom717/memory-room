@@ -10,10 +10,10 @@ import {
   HOME_BACKGROUND_TRANSPARENCY_KEY,
   homeBackgroundCss,
   homeBackgroundIsDark,
-  homeBackgroundWash,
   parseHomeBackground,
   parseHomeBackgroundTransparency,
 } from '../../shared/homeBackground.ts';
+import HomeBackdrop from '../components/HomeBackdrop.tsx';
 import '../styles/home.css';
 
 export default function HomePage() {
@@ -49,12 +49,12 @@ export default function HomePage() {
     <div
       className={`page home home-bg-${background.kind}${dark ? ' home-dark' : ''}`}
       style={
-        {
-          background: homeBackgroundCss(background),
-          '--home-wash': String(homeBackgroundWash(backgroundTransparency)),
-        } as CSSProperties
+        background.kind === 'preset'
+          ? ({ background: homeBackgroundCss(background) } as CSSProperties)
+          : undefined
       }
     >
+      <HomeBackdrop background={background} transparency={backgroundTransparency} />
       <div className="page-inner home-inner">
         {bootstrap && (bootstrap.readOnly || bootstrap.alerts.length > 0) && (
           <div className="alert-bar">

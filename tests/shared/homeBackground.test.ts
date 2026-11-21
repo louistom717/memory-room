@@ -5,6 +5,7 @@ import {
   HOME_BACKGROUND_PRESETS,
   homeBackgroundCss,
   homeBackgroundIsDark,
+  homeBackgroundPhotoUrl,
   homeBackgroundWash,
   parseHomeBackground,
   parseHomeBackgroundTransparency,
@@ -65,5 +66,12 @@ describe('首页背景偏好', () => {
     expect(homeBackgroundWash(0)).toBe(0);
     expect(homeBackgroundWash(100)).toBe(1);
     expect(homeBackgroundWash(25)).toBeCloseTo(0.36, 5);
+  });
+
+  it('自定义壁纸的图片地址只对照片背景生效', () => {
+    expect(homeBackgroundPhotoUrl({ kind: 'photo', photoId: 'abc' })).toBe(
+      '/media/thumb/abc/1600',
+    );
+    expect(homeBackgroundPhotoUrl({ kind: 'preset', id: 'linen' })).toBeNull();
   });
 });

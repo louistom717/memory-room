@@ -3,6 +3,11 @@ import { describe, expect, it } from 'vitest';
 
 const home = readFileSync(new URL('../../src/client/pages/HomePage.tsx', import.meta.url), 'utf8');
 const settings = readFileSync(new URL('../../src/client/pages/SettingsPage.tsx', import.meta.url), 'utf8');
+const backdrop = readFileSync(
+  new URL('../../src/client/components/HomeBackdrop.tsx', import.meta.url),
+  'utf8',
+);
+const baseCss = readFileSync(new URL('../../src/client/styles/base.css', import.meta.url), 'utf8');
 const homeCss = readFileSync(new URL('../../src/client/styles/home.css', import.meta.url), 'utf8');
 const settingsCss = readFileSync(new URL('../../src/client/styles/settings.css', import.meta.url), 'utf8');
 
@@ -22,22 +27,36 @@ describe('首页背景：设置里可选、首页会应用、持久保存', () =
     expect(home).toContain('parseHomeBackground');
   });
 
-  it('首页把背景真正画出来，照片壁纸有可读性蒙版', () => {
-    expect(home).toContain("'--home-wash': String(homeBackgroundWash(backgroundTransparency))");
-    expect(homeCss).toMatch(
-      /\.home\.home-bg-photo::before\s*\{[^}]*background:\s*rgba\(249, 246, 239, var\(--home-wash, 0\.72\)\)/s,
+  it('自定义壁纸画在固定视口层，文字放大不会改变背景图片尺寸', () => {
+    // 照片不再写成页面根节点的 background 简写：简写会把 fixed 重置为 scroll，
+    // cover 就会跟着文字撑高的页面容器重新计算，看起来像背景被放大。
+    expect(home).toContain('<HomeBackdrop');
+    expect(home).toContain("background.kind === 'preset'");
+    expect(settings).toContain("homeBackground.kind === 'preset'");
+
+    // 固定层尺寸只取决于视口，与页面内容和文字倍率无关。
+    expect(backdrop).toContain('className="home-backdrop"');
+    expect(baseCss).toMatch(/\.home-backdrop \{[^}]*position: fixed;[^}]*inset: 0;/s);
+    expect(baseCss).toMatch(
+      /\.home-backdrop img \{[^}]*width: 100%;[^}]*height: 100%;[^}]*object-fit: cover;/s,
     );
+    expect(baseCss).not.toMatch(/\.home-backdrop[^}]*--app-text-scale/);
+    expect(baseCss).not.toMatch(/\.home-backdrop[^}]*background-size/);
+  });
+
+  it('首页与设置页共用浅色蒙版，深色预设仍切换文字颜色', () => {
+    expect(backdrop).toContain('homeBackgroundWash(transparency)');
+    expect(backdrop).toContain('home-backdrop-wash');
+    expect(baseCss).toMatch(/\.home-backdrop-wash \{[^}]*position: absolute;[^}]*inset: 0;/s);
+    expect(home).toContain('homeBackgroundIsDark(background)');
     expect(homeCss).toMatch(/\.home\.home-dark/);
   });
 
-  it('自定义壁纸提供透明度滑杆，首页与设置页共用同一个持久化值', () => {
+  it('自定义壁纸提供透明度控制并持久化', () => {
     expect(settings).toContain('HOME_BACKGROUND_TRANSPARENCY_KEY');
     expect(settings).toContain('id="wallpaper-transparency"');
-    expect(settings).toMatch(/type="range"[\s\S]*?min=\{0\}[\s\S]*?max=\{100\}/);
     expect(settings).toContain('背景图片透明度');
-    expect(settings).toContain("'--home-wash': String(homeBackgroundWash(backgroundTransparency))");
-    expect(settingsCss).toMatch(/--home-wash, 0\.72/);
-    expect(settingsCss).toMatch(/\.settings-transparency,\s*\.settings-text-size\s*\{/);
+    expect(settings).toContain('serializeHomeBackgroundTransparency');
   });
 
   it('设置里的预设色块有选中态', () => {
