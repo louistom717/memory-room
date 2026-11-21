@@ -125,13 +125,15 @@
 }
 
 .settings-transparency,
-.settings-text-size {
+.settings-text-size,
+.settings-wallpaper-control {
   margin-top: 16px;
   max-width: 420px;
 }
 
 .settings-transparency label,
-.settings-text-size label {
+.settings-text-size label,
+.settings-wallpaper-control label {
   display: flex;
   justify-content: space-between;
   gap: 12px;
@@ -140,19 +142,22 @@
 }
 
 .settings-transparency-value,
-.settings-text-size-value {
+.settings-text-size-value,
+.settings-wallpaper-control-value {
   font-variant-numeric: tabular-nums;
 }
 
 .settings-transparency input[type='range'],
-.settings-text-size input[type='range'] {
+.settings-text-size input[type='range'],
+.settings-wallpaper-control input[type='range'] {
   width: 100%;
   margin-top: 10px;
   accent-color: var(--accent);
 }
 
 .settings-transparency p,
-.settings-text-size p {
+.settings-text-size p,
+.settings-wallpaper-control p {
   margin-top: 6px;
 }
 

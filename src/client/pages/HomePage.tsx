@@ -7,10 +7,15 @@ import { excerpt, formatDateCN, formatShortDate, greetingFor, weekdayCN } from '
 import { DEFAULT_APP_NAME } from '../../shared/appDefaults.ts';
 import {
   HOME_BACKGROUND_KEY,
+  HOME_BACKGROUND_OFFSET_X_KEY,
+  HOME_BACKGROUND_OFFSET_Y_KEY,
+  HOME_BACKGROUND_SCALE_KEY,
   HOME_BACKGROUND_TRANSPARENCY_KEY,
   homeBackgroundCss,
   homeBackgroundIsDark,
   parseHomeBackground,
+  parseHomeBackgroundOffset,
+  parseHomeBackgroundScale,
   parseHomeBackgroundTransparency,
 } from '../../shared/homeBackground.ts';
 import HomeBackdrop from '../components/HomeBackdrop.tsx';
@@ -43,6 +48,27 @@ export default function HomePage() {
       return parseHomeBackgroundTransparency(null);
     }
   });
+  const [backgroundScale] = useState(() => {
+    try {
+      return parseHomeBackgroundScale(window.localStorage.getItem(HOME_BACKGROUND_SCALE_KEY));
+    } catch {
+      return parseHomeBackgroundScale(null);
+    }
+  });
+  const [backgroundOffsetX] = useState(() => {
+    try {
+      return parseHomeBackgroundOffset(window.localStorage.getItem(HOME_BACKGROUND_OFFSET_X_KEY));
+    } catch {
+      return parseHomeBackgroundOffset(null);
+    }
+  });
+  const [backgroundOffsetY] = useState(() => {
+    try {
+      return parseHomeBackgroundOffset(window.localStorage.getItem(HOME_BACKGROUND_OFFSET_Y_KEY));
+    } catch {
+      return parseHomeBackgroundOffset(null);
+    }
+  });
   const dark = homeBackgroundIsDark(background);
 
   return (
@@ -54,7 +80,13 @@ export default function HomePage() {
           : undefined
       }
     >
-      <HomeBackdrop background={background} transparency={backgroundTransparency} />
+      <HomeBackdrop
+        background={background}
+        transparency={backgroundTransparency}
+        scale={backgroundScale}
+        offsetX={backgroundOffsetX}
+        offsetY={backgroundOffsetY}
+      />
       <div className="page-inner home-inner">
         {bootstrap && (bootstrap.readOnly || bootstrap.alerts.length > 0) && (
           <div className="alert-bar">

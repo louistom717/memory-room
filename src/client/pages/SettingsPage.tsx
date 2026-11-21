@@ -18,13 +18,24 @@ import {
   DEFAULT_HOME_BACKGROUND,
   DEFAULT_HOME_BACKGROUND_TRANSPARENCY,
   HOME_BACKGROUND_KEY,
+  HOME_BACKGROUND_OFFSET_X_KEY,
+  HOME_BACKGROUND_OFFSET_Y_KEY,
   HOME_BACKGROUND_PRESETS,
+  HOME_BACKGROUND_SCALE_KEY,
   HOME_BACKGROUND_TRANSPARENCY_KEY,
+  MAX_HOME_BACKGROUND_SCALE,
+  MIN_HOME_BACKGROUND_SCALE,
+  clampHomeBackgroundOffset,
   homeBackgroundCss,
   homeBackgroundIsDark,
+  homeBackgroundOffsetLimit,
   parseHomeBackground,
+  parseHomeBackgroundOffset,
+  parseHomeBackgroundScale,
   parseHomeBackgroundTransparency,
   serializeHomeBackground,
+  serializeHomeBackgroundOffset,
+  serializeHomeBackgroundScale,
   serializeHomeBackgroundTransparency,
   type HomeBackground,
 } from '../../shared/homeBackground.ts';
@@ -109,6 +120,58 @@ export default function SettingsPage() {
       return parseHomeBackgroundTransparency(null);
     }
   });
+  const [backgroundScale, setBackgroundScale] = useState(() => {
+    try {
+      return parseHomeBackgroundScale(window.localStorage.getItem(HOME_BACKGROUND_SCALE_KEY));
+    } catch {
+      return parseHomeBackgroundScale(null);
+    }
+  });
+  const [backgroundOffsetX, setBackgroundOffsetX] = useState(() => {
+    try {
+      return parseHomeBackgroundOffset(window.localStorage.getItem(HOME_BACKGROUND_OFFSET_X_KEY));
+    } catch {
+      return parseHomeBackgroundOffset(null);
+    }
+  });
+  const [backgroundOffsetY, setBackgroundOffsetY] = useState(() => {
+    try {
+      return parseHomeBackgroundOffset(window.localStorage.getItem(HOME_BACKGROUND_OFFSET_Y_KEY));
+    } catch {
+      return parseHomeBackgroundOffset(null);
+    }
+  });
+  const backgroundOffsetLimit = homeBackgroundOffsetLimit(backgroundScale);
+
+  const persistBackgroundPreference = (key: string, value: string) => {
+    try {
+      window.localStorage.setItem(key, value);
+    } catch {
+      toast('浏览器禁止了本地存储，壁纸调整只在本次打开时生效', 'error');
+    }
+  };
+
+  const changeBackgroundScale = (value: number) => {
+    const next = parseHomeBackgroundScale(String(value));
+    const nextX = clampHomeBackgroundOffset(backgroundOffsetX, next);
+    const nextY = clampHomeBackgroundOffset(backgroundOffsetY, next);
+    setBackgroundScale(next);
+    setBackgroundOffsetX(nextX);
+    setBackgroundOffsetY(nextY);
+    persistBackgroundPreference(HOME_BACKGROUND_SCALE_KEY, serializeHomeBackgroundScale(next));
+    persistBackgroundPreference(HOME_BACKGROUND_OFFSET_X_KEY, serializeHomeBackgroundOffset(nextX));
+    persistBackgroundPreference(HOME_BACKGROUND_OFFSET_Y_KEY, serializeHomeBackgroundOffset(nextY));
+  };
+
+  const changeBackgroundOffset = (axis: 'x' | 'y', value: number) => {
+    const next = clampHomeBackgroundOffset(value, backgroundScale);
+    if (axis === 'x') setBackgroundOffsetX(next);
+    else setBackgroundOffsetY(next);
+    persistBackgroundPreference(
+      axis === 'x' ? HOME_BACKGROUND_OFFSET_X_KEY : HOME_BACKGROUND_OFFSET_Y_KEY,
+      serializeHomeBackgroundOffset(next),
+    );
+  };
 
   const changeBackgroundTransparency = (value: number) => {
     const next = parseHomeBackgroundTransparency(String(value));
@@ -229,7 +292,13 @@ export default function SettingsPage() {
           : undefined
       }
     >
-      <HomeBackdrop background={homeBackground} transparency={backgroundTransparency} />
+      <HomeBackdrop
+        background={homeBackground}
+        transparency={backgroundTransparency}
+        scale={backgroundScale}
+        offsetX={backgroundOffsetX}
+        offsetY={backgroundOffsetY}
+      />
       <div className="page-inner settings-inner">
         <p className="eyebrow">数据</p>
         <h1>备份与恢复</h1>
@@ -391,25 +460,80 @@ export default function SettingsPage() {
             />
           </div>
           {homeBackground.kind === 'photo' && (
-            <div className="settings-transparency">
-              <label htmlFor="wallpaper-transparency">
-                <span>背景图片透明度</span>
-                <span className="settings-transparency-value">{backgroundTransparency}%</span>
-              </label>
-              <input
-                id="wallpaper-transparency"
-                type="range"
-                min={0}
-                max={100}
-                step={1}
-                value={backgroundTransparency}
-                onChange={(e) => changeBackgroundTransparency(Number(e.target.value))}
-              />
-              <p className="muted small">
-                50% 是当前默认外观；数值越大，图片越淡。
-                {backgroundTransparency === DEFAULT_HOME_BACKGROUND_TRANSPARENCY ? '（默认）' : ''}
-              </p>
-            </div>
+            <>
+              <div className="settings-transparency">
+                <label htmlFor="wallpaper-transparency">
+                  <span>背景图片透明度</span>
+                  <span className="settings-transparency-value">{backgroundTransparency}%</span>
+                </label>
+                <input
+                  id="wallpaper-transparency"
+                  type="range"
+                  min={0}
+                  max={100}
+                  step={1}
+                  value={backgroundTransparency}
+                  onChange={(e) => changeBackgroundTransparency(Number(e.target.value))}
+                />
+                <p className="muted small">
+                  50% 是当前默认外观；数值越大，图片越淡。
+                  {backgroundTransparency === DEFAULT_HOME_BACKGROUND_TRANSPARENCY ? '（默认）' : ''}
+                </p>
+              </div>
+              <div className="settings-wallpaper-control">
+                <label htmlFor="wallpaper-scale">
+                  <span>壁纸大小</span>
+                  <span className="settings-wallpaper-control-value">
+                    {backgroundScale.toFixed(1)}×
+                  </span>
+                </label>
+                <input
+                  id="wallpaper-scale"
+                  type="range"
+                  min={MIN_HOME_BACKGROUND_SCALE}
+                  max={MAX_HOME_BACKGROUND_SCALE}
+                  step={0.1}
+                  value={backgroundScale}
+                  onChange={(e) => changeBackgroundScale(Number(e.target.value))}
+                />
+                <p className="muted small">1 倍即图片刚好铺满窗口；放大后可在下方移动位置。</p>
+              </div>
+              <div className="settings-wallpaper-control">
+                <label htmlFor="wallpaper-offset-x">
+                  <span>左右位置</span>
+                  <span className="settings-wallpaper-control-value">{backgroundOffsetX}%</span>
+                </label>
+                <input
+                  id="wallpaper-offset-x"
+                  type="range"
+                  min={-backgroundOffsetLimit}
+                  max={backgroundOffsetLimit}
+                  step={1}
+                  value={backgroundOffsetX}
+                  disabled={backgroundOffsetLimit === 0}
+                  onChange={(e) => changeBackgroundOffset('x', Number(e.target.value))}
+                />
+                <p className="muted small">
+                  可移动范围随大小变化，1 倍时不可平移；图片边缘不会进入窗口内，始终不露白边。
+                </p>
+              </div>
+              <div className="settings-wallpaper-control">
+                <label htmlFor="wallpaper-offset-y">
+                  <span>上下位置</span>
+                  <span className="settings-wallpaper-control-value">{backgroundOffsetY}%</span>
+                </label>
+                <input
+                  id="wallpaper-offset-y"
+                  type="range"
+                  min={-backgroundOffsetLimit}
+                  max={backgroundOffsetLimit}
+                  step={1}
+                  value={backgroundOffsetY}
+                  disabled={backgroundOffsetLimit === 0}
+                  onChange={(e) => changeBackgroundOffset('y', Number(e.target.value))}
+                />
+              </div>
+            </>
           )}
         </section>
 

@@ -1,15 +1,25 @@
 import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_HOME_BACKGROUND,
+  DEFAULT_HOME_BACKGROUND_SCALE,
   DEFAULT_HOME_BACKGROUND_TRANSPARENCY,
   HOME_BACKGROUND_PRESETS,
+  MAX_HOME_BACKGROUND_SCALE,
+  MIN_HOME_BACKGROUND_SCALE,
+  clampHomeBackgroundOffset,
   homeBackgroundCss,
   homeBackgroundIsDark,
+  homeBackgroundOffsetLimit,
   homeBackgroundPhotoUrl,
+  homeBackgroundTransform,
   homeBackgroundWash,
   parseHomeBackground,
+  parseHomeBackgroundOffset,
+  parseHomeBackgroundScale,
   parseHomeBackgroundTransparency,
   serializeHomeBackground,
+  serializeHomeBackgroundOffset,
+  serializeHomeBackgroundScale,
   serializeHomeBackgroundTransparency,
 } from '../../src/shared/homeBackground.ts';
 
@@ -73,5 +83,37 @@ describe('首页背景偏好', () => {
       '/media/thumb/abc/1600',
     );
     expect(homeBackgroundPhotoUrl({ kind: 'preset', id: 'linen' })).toBeNull();
+  });
+
+  it('壁纸大小默认 1 倍，夹紧在 1–4 倍并保留两位小数', () => {
+    expect(DEFAULT_HOME_BACKGROUND_SCALE).toBe(1);
+    expect(MIN_HOME_BACKGROUND_SCALE).toBe(1);
+    expect(MAX_HOME_BACKGROUND_SCALE).toBe(4);
+    expect(parseHomeBackgroundScale(null)).toBe(1);
+    expect(parseHomeBackgroundScale('bad')).toBe(1);
+    expect(parseHomeBackgroundScale('0.2')).toBe(1);
+    expect(parseHomeBackgroundScale('8')).toBe(4);
+    expect(parseHomeBackgroundScale('2.345')).toBe(2.35);
+    expect(parseHomeBackgroundScale(serializeHomeBackgroundScale(3.1))).toBe(3.1);
+  });
+
+  it('平移余量随大小变化：1 倍为 0，2 倍为 ±50%，4 倍为 ±150%', () => {
+    expect(homeBackgroundOffsetLimit(1)).toBe(0);
+    expect(homeBackgroundOffsetLimit(2)).toBe(50);
+    expect(homeBackgroundOffsetLimit(4)).toBe(150);
+    expect(parseHomeBackgroundOffset('-999')).toBe(-150);
+    expect(parseHomeBackgroundOffset('999')).toBe(150);
+    expect(parseHomeBackgroundOffset('bad')).toBe(0);
+    expect(clampHomeBackgroundOffset(80, 2)).toBe(50);
+    expect(clampHomeBackgroundOffset(-80, 2)).toBe(-50);
+    expect(clampHomeBackgroundOffset(30, 1)).toBe(0);
+    expect(parseHomeBackgroundOffset(serializeHomeBackgroundOffset(-24))).toBe(-24);
+  });
+
+  it('transform 先缩放再平移，并按倍率夹紧保证不露白边', () => {
+    expect(homeBackgroundTransform(1, 50, 50)).toBe('translate(0%, 0%) scale(1)');
+    expect(homeBackgroundTransform(2, 50, -30)).toBe('translate(50%, -30%) scale(2)');
+    expect(homeBackgroundTransform(2, 999, -999)).toBe('translate(50%, -50%) scale(2)');
+    expect(homeBackgroundTransform(4, 120, 0)).toBe('translate(120%, 0%) scale(4)');
   });
 });

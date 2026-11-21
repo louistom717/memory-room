@@ -36,6 +36,7 @@ describe('首页背景：设置里可选、首页会应用、持久保存', () =
 
     // 固定层尺寸只取决于视口，与页面内容和文字倍率无关。
     expect(backdrop).toContain('className="home-backdrop"');
+    expect(backdrop).toContain('homeBackgroundTransform(scale, offsetX, offsetY)');
     expect(baseCss).toMatch(/\.home-backdrop \{[^}]*position: fixed;[^}]*inset: 0;/s);
     expect(baseCss).toMatch(
       /\.home-backdrop img \{[^}]*width: 100%;[^}]*height: 100%;[^}]*object-fit: cover;/s,
@@ -57,6 +58,29 @@ describe('首页背景：设置里可选、首页会应用、持久保存', () =
     expect(settings).toContain('id="wallpaper-transparency"');
     expect(settings).toContain('背景图片透明度');
     expect(settings).toContain('serializeHomeBackgroundTransparency');
+  });
+
+  it('自定义壁纸提供大小、左右、上下控制，并共用本机持久化', () => {
+    expect(settings).toContain('HOME_BACKGROUND_SCALE_KEY');
+    expect(settings).toContain('HOME_BACKGROUND_OFFSET_X_KEY');
+    expect(settings).toContain('HOME_BACKGROUND_OFFSET_Y_KEY');
+    expect(settings).toContain('id="wallpaper-scale"');
+    expect(settings).toContain('min={MIN_HOME_BACKGROUND_SCALE}');
+    expect(settings).toContain('max={MAX_HOME_BACKGROUND_SCALE}');
+    expect(settings).toContain('step={0.1}');
+    expect(settings).toContain('壁纸大小');
+    expect(settings).toContain('id="wallpaper-offset-x"');
+    expect(settings).toContain('id="wallpaper-offset-y"');
+    expect(settings).toContain('左右位置');
+    expect(settings).toContain('上下位置');
+    expect(settings).toContain('disabled={backgroundOffsetLimit === 0}');
+    expect(settings).toContain('clampHomeBackgroundOffset');
+    expect(settings).toContain('serializeHomeBackgroundScale');
+
+    expect(home).toContain('HOME_BACKGROUND_SCALE_KEY');
+    expect(home).toContain('HOME_BACKGROUND_OFFSET_X_KEY');
+    expect(home).toContain('HOME_BACKGROUND_OFFSET_Y_KEY');
+    expect(settingsCss).toMatch(/\.settings-wallpaper-control\s*\{/);
   });
 
   it('设置里的预设色块有选中态', () => {
