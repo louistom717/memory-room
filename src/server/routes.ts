@@ -63,6 +63,7 @@ import {
 import {
   activeWall,
   clampPaperOpacity,
+  clampPolaroidDatePosition,
   clampWallLineWidth,
   clampWallScale,
   clampWallShape,
@@ -79,9 +80,12 @@ import {
   normalizeWall,
   normalizeWallColor,
   normalizeWallpaper,
+  normalizeWallPolaroidDate,
   normalizeWallPoint,
   shapeVertexCount,
   WALL_MAX_ITEMS,
+  WALL_POLAROID_DATE_DEFAULT_X,
+  WALL_POLAROID_DATE_DEFAULT_Y,
   WALL_PAPER_OPACITY_DEFAULT,
   WALL_SHAPE_FILL,
   WALL_SHAPE_STROKE,
@@ -1637,6 +1641,15 @@ function normalizeWallItem(item: Record<string, unknown>): WallItem {
   if (type === 'polaroid') {
     // 底部文字字体与影集共用同一套内置字体；非法值直接忽略，保持默认衬线
     const captionFont = normalizeFontFamily(item.captionFont);
+    const dateFont = normalizeFontFamily(item.dateFont);
+    // 手填日期必须是合法日期文本；给了非法值就整批拒绝，不静默写坏数据
+    const dateText =
+      item.dateText === undefined || item.dateText === ''
+        ? null
+        : normalizeWallPolaroidDate(item.dateText);
+    if (item.dateText !== undefined && item.dateText !== '' && !dateText) {
+      bad('拍立得日期格式需为 YYYY.MM.DD');
+    }
     return {
       ...base,
       type: 'polaroid',
@@ -1646,6 +1659,15 @@ function normalizeWallItem(item: Record<string, unknown>): WallItem {
       width: clampWallShape(Number(item.width ?? 1)),
       height: clampWallShape(Number(item.height ?? 1)),
       ...(captionFont ? { captionFont } : {}),
+      ...(item.showDate === true ? { showDate: true } : {}),
+      ...(dateText ? { dateText } : {}),
+      ...(dateFont ? { dateFont } : {}),
+      ...(item.showDate === true
+        ? {
+            dateX: clampPolaroidDatePosition(item.dateX, WALL_POLAROID_DATE_DEFAULT_X),
+            dateY: clampPolaroidDatePosition(item.dateY, WALL_POLAROID_DATE_DEFAULT_Y),
+          }
+        : {}),
     };
   }
   return {

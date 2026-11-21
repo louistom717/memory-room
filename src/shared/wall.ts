@@ -1,4 +1,4 @@
-import type { Note, Wall, WallItem, WallShapeKind, WallShapePoint, WallState } from './types.ts';
+import type { Note, Photo, Wall, WallItem, WallShapeKind, WallShapePoint, WallState } from './types.ts';
 
 /** 三套墙纸（PRD 5.4：墙纸与材质可更换，换后已贴物品位置不变） */
 export const WALLPAPERS = {
@@ -284,6 +284,60 @@ export function polaroidShapeFor(
   const innerWidth = WALL_POLAROID_BASE - WALL_POLAROID_PAD * 2;
   const frameHeight = WALL_POLAROID_PAD * 2 + WALL_POLAROID_CAPTION + (innerWidth * height) / width;
   return { width: 1, height: clampWallShape(frameHeight / WALL_POLAROID_BASE) };
+}
+
+/** 拍立得日期可选的几种数字字体，沿用应用内置字体栈。 */
+export const WALL_POLAROID_DATE_FONTS = [
+  { id: 'serif', label: '常规' },
+  { id: 'sans', label: '简洁' },
+  { id: 'fz-shuti', label: '手写' },
+  { id: 'st-kaiti', label: '楷体' },
+] as const;
+
+/** 日期默认落在相纸下方空白处，水平居中。 */
+export const WALL_POLAROID_DATE_DEFAULT_X = 50;
+export const WALL_POLAROID_DATE_DEFAULT_Y = 86;
+
+/** 把 EXIF 的 2026-11-22 日期转成相纸上的 2026.11.22。 */
+export function formatWallPolaroidDate(value: string | null | undefined): string | null {
+  if (typeof value !== 'string') return null;
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(value.trim());
+  return match ? `${match[1]}.${match[2]}.${match[3]}` : null;
+}
+
+/** 用户手填日期统一成 YYYY.MM.DD；格式不对返回 null。 */
+export function normalizeWallPolaroidDate(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  const match = /^(\d{4})[.\-/](\d{2})[.\-/](\d{2})$/.exec(trimmed);
+  if (!match) return null;
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  if (month < 1 || month > 12 || day < 1 || day > 31) return null;
+  return `${match[1]}.${match[2]}.${match[3]}`;
+}
+
+/** 日期位置夹在相纸内部 0～100。 */
+export function clampPolaroidDatePosition(value: unknown, fallback: number): number {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.round(Math.min(100, Math.max(0, n)) * 100) / 100;
+}
+
+/**
+ * 相纸上实际显示的日期：手填优先；没有手填时只在照片带 EXIF 拍摄日期时
+ * 自动显示，绝不用导入日期顶替。未勾选“显示日期”时返回 null。
+ */
+export function wallPolaroidDateText(
+  item: { showDate?: boolean; dateText?: string },
+  photo: Pick<Photo, 'takenAt' | 'takenAtSource'> | null | undefined,
+): string | null {
+  if (!item.showDate) return null;
+  const manual = normalizeWallPolaroidDate(item.dateText);
+  if (manual) return manual;
+  if (photo?.takenAtSource === 'exif') return formatWallPolaroidDate(photo.takenAt);
+  return null;
 }
 
 /** 背景墙视图：缩放倍数与平移像素。 */

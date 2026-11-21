@@ -629,6 +629,20 @@
     0 24px 36px -20px rgba(50, 34, 16, 0.7);
 }
 
+/* 相纸上的日期：相对相纸定位，可拖到照片区域，不参与相纸本身的拖拽 */
+.wall-polaroid-date {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  color: rgba(52, 42, 30, 0.82);
+  line-height: 1;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  cursor: move;
+  touch-action: none;
+  user-select: none;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.72);
+}
+
 /* 墙上的 ＋ */
 .wall-fab {
   position: absolute;
@@ -701,6 +715,7 @@
 
 .wall-field textarea,
 .wall-field input[type='text'],
+.wall-field input[type='date'],
 .wall-field input:not([type]) {
   width: 100%;
   border: 1px solid rgba(90, 72, 50, 0.24);
@@ -716,6 +731,28 @@
 .wall-field input[type='range'] {
   width: 100%;
   accent-color: #a9743f;
+}
+
+/* 日期字体预设：按钮本身用对应字体渲染，选了立刻生效 */
+.wall-date-fonts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.wall-date-font {
+  border: 1px solid rgba(90, 72, 50, 0.24);
+  background: #fffdf7;
+  padding: 5px 9px;
+  font-size: calc(13px * var(--app-text-scale, 1));
+  color: var(--app-text-color, #4a3d2c);
+  cursor: pointer;
+}
+
+.wall-date-font.is-active {
+  border-color: #c1743c;
+  color: #a85f2c;
+  box-shadow: inset 0 0 0 1px rgba(193, 116, 60, 0.35);
 }
 
 .wall-line-styles {

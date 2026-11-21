@@ -245,6 +245,12 @@ export const wallItemSchema = z.discriminatedUnion('type', [
       scale: z.number(),
       rotation: z.number(),
       zIndex: z.number(),
+      // 日期显示是后加字段，旧数据没有也能正常读取
+      showDate: z.boolean().optional(),
+      dateText: z.string().optional(),
+      dateFont: z.string().optional(),
+      dateX: z.number().optional(),
+      dateY: z.number().optional(),
     })
     .passthrough(),
   z

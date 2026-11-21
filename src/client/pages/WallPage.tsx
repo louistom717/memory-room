@@ -18,12 +18,16 @@ import {
   WALL_PAN_START_PX,
   WALL_PAPER_OPACITY_DEFAULT,
   WALL_POLAROID_BASE,
+  WALL_POLAROID_DATE_DEFAULT_X,
+  WALL_POLAROID_DATE_DEFAULT_Y,
+  WALL_POLAROID_DATE_FONTS,
   WALL_SHAPE_BASE,
   WALL_SHAPE_FILL,
   WALL_SHAPE_STROKE,
   WALL_STICKER_BASE,
   WALL_DEFAULT_LINE_WIDTH,
   clampPaperOpacity,
+  clampPolaroidDatePosition,
   clampWallLineWidth,
   clampWallShape,
   defaultShapeVertices,
@@ -33,8 +37,10 @@ import {
   moveShapeVertex,
   moveTrapezoidBase,
   nextWallPlacement,
+  formatWallPolaroidDate,
   normalizeCustomPapers,
   normalizeWallPoint,
+  normalizeWallPolaroidDate,
   normalizeWallpaper,
   panWallView,
   patchWallNote,
@@ -43,12 +49,22 @@ import {
   upsertWallNote,
   wallBackdropVars,
   wallDisplayName,
+  wallPolaroidDateText,
   zBottom,
   zTop,
   zoomWallView,
 } from '../../shared/wall.ts';
 import type { WallNotePatch, WallView } from '../../shared/wall.ts';
-import type { Note, Photo, Sticker, Wall, WallItem, WallShapeItem, WallShapeKind } from '../../shared/types.ts';
+import type {
+  Note,
+  Photo,
+  Sticker,
+  Wall,
+  WallItem,
+  WallPolaroidItem,
+  WallShapeItem,
+  WallShapeKind,
+} from '../../shared/types.ts';
 import '../styles/wall.css';
 
 const SHAPE_LABELS: Record<WallShapeKind, string> = {
@@ -604,6 +620,62 @@ export default function WallPage() {
     window.addEventListener('pointerup', onUp);
   };
 
+  // 日期文本独立拖拽：坐标相对相纸宽高，允许盖到照片上，但不出相纸。
+  const beginPolaroidDateDrag = (
+    event: ReactPointerEvent<HTMLSpanElement>,
+    item: WallPolaroidItem,
+  ) => {
+    event.stopPropagation();
+    if (event.button !== 0) return;
+    setSelectedId(item.id);
+    const frame = (
+      event.currentTarget.closest('.wall-polaroid') as HTMLElement | null
+    )?.getBoundingClientRect();
+    if (!frame || frame.width <= 0 || frame.height <= 0) return;
+    const startX = event.clientX;
+    const startY = event.clientY;
+    const originX = clampPolaroidDatePosition(item.dateX, WALL_POLAROID_DATE_DEFAULT_X);
+    const originY = clampPolaroidDatePosition(item.dateY, WALL_POLAROID_DATE_DEFAULT_Y);
+    let moved = false;
+
+    const onMove = (moveEvent: PointerEvent) => {
+      if (!moved && Math.hypot(moveEvent.clientX - startX, moveEvent.clientY - startY) < 3) {
+        return;
+      }
+      moved = true;
+      const dx = ((moveEvent.clientX - startX) / frame.width) * 100;
+      const dy = ((moveEvent.clientY - startY) / frame.height) * 100;
+      setItems((prev) => {
+        const next = prev.map((entry) =>
+          entry.id === item.id && entry.type === 'polaroid'
+            ? {
+                ...entry,
+                dateX: clampPolaroidDatePosition(
+                  originX + dx,
+                  WALL_POLAROID_DATE_DEFAULT_X,
+                ),
+                dateY: clampPolaroidDatePosition(
+                  originY + dy,
+                  WALL_POLAROID_DATE_DEFAULT_Y,
+                ),
+              }
+            : entry,
+        );
+        itemsRef.current = next;
+        return next;
+      });
+    };
+
+    const onUp = () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      if (moved) queueSave({ items: itemsRef.current });
+    };
+
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+  };
+
   // 拖动右下角把手改变纸张 / 相纸宽高；缩放后按当前比例换算位移。
   const beginResize = (event: ReactPointerEvent<HTMLElement>, item: WallItem) => {
     event.stopPropagation();
@@ -1111,7 +1183,9 @@ export default function WallPage() {
         if (!photo) return;
         mutateItems((prev) =>
           prev.map((item) =>
-            item.id === currentId && item.type === 'polaroid' ? { ...item, photoId: photo.id } : item,
+            item.id === currentId && item.type === 'polaroid'
+              ? { ...item, photoId: photo.id, dateText: undefined }
+              : item,
           ),
         );
         setSelectedId(currentId);
@@ -1513,6 +1587,31 @@ export default function WallPage() {
                       <figcaption style={{ fontFamily: fontStack(item.captionFont ?? 'serif') }}>
                         {item.caption || (photo ? '写一行字…' : '照片不在了')}
                       </figcaption>
+                      {(() => {
+                        const dateText = wallPolaroidDateText(item, photo);
+                        if (!dateText) return null;
+                        return (
+                          <span
+                            className="wall-polaroid-date"
+                            title="拖动调整日期位置"
+                            style={{
+                              left: `${clampPolaroidDatePosition(
+                                item.dateX,
+                                WALL_POLAROID_DATE_DEFAULT_X,
+                              )}%`,
+                              top: `${clampPolaroidDatePosition(
+                                item.dateY,
+                                WALL_POLAROID_DATE_DEFAULT_Y,
+                              )}%`,
+                              fontFamily: fontStack(item.dateFont ?? 'serif'),
+                              fontSize: `${Math.max(9, 11 * item.scale)}px`,
+                            }}
+                            onPointerDown={(event) => beginPolaroidDateDrag(event, item)}
+                          >
+                            {dateText}
+                          </span>
+                        );
+                      })()}
                       <span
                         className="wall-polaroid-resize"
                         title="拖动改变相纸大小与形状"
@@ -1691,6 +1790,61 @@ export default function WallPage() {
                         onChange={(captionFont) => updateSelected({ captionFont } as Partial<WallItem>)}
                       />
                     </div>
+                    <label className="wall-check">
+                      <input
+                        type="checkbox"
+                        checked={Boolean(selected.showDate)}
+                        onChange={(event) =>
+                          updateSelected({ showDate: event.target.checked } as Partial<WallItem>)
+                        }
+                      />
+                      显示日期
+                    </label>
+                    {selected.showDate ? (
+                      <>
+                        {selectedPhoto?.takenAtSource === 'exif' ? (
+                          <p className="wall-hint">
+                            照片拍摄日期：{formatWallPolaroidDate(selectedPhoto.takenAt) ?? '—'}
+                          </p>
+                        ) : (
+                          <label className="wall-field">
+                            <span>拍摄日期</span>
+                            <input
+                              type="date"
+                              value={selected.dateText ? selected.dateText.replaceAll('.', '-') : ''}
+                              onChange={(event) =>
+                                updateSelected({
+                                  dateText: formatWallPolaroidDate(event.target.value) ?? '',
+                                } as Partial<WallItem>)
+                              }
+                            />
+                          </label>
+                        )}
+                        <div className="wall-field">
+                          <span>日期字体</span>
+                          <div className="wall-date-fonts" role="group" aria-label="日期字体">
+                            {WALL_POLAROID_DATE_FONTS.map((preset) => (
+                              <button
+                                key={preset.id}
+                                type="button"
+                                className={`wall-date-font${
+                                  (selected.dateFont ?? 'serif') === preset.id ? ' is-active' : ''
+                                }`}
+                                style={{ fontFamily: fontStack(preset.id) }}
+                                onClick={() =>
+                                  updateSelected({ dateFont: preset.id } as Partial<WallItem>)
+                                }
+                              >
+                                {preset.label}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                        {wallPolaroidDateText(selected, selectedPhoto) ? null : (
+                          <p className="wall-hint">这张照片没有拍摄日期，请手动填写。</p>
+                        )}
+                      </>
+                    ) : null}
                     <button className="wall-ghost-btn" onClick={swapPhoto}>
                       换一张照片
                     </button>
