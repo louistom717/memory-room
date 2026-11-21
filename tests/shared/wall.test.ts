@@ -16,14 +16,19 @@ import {
   clampWallScale,
   clampWallShape,
   clampWallZoom,
+  defaultShapeVertices,
   inkForPaper,
+  isWallPolygonKind,
   keepWallSelection,
+  moveShapeVertex,
+  moveTrapezoidBase,
   nextWallPlacement,
   normalizePaperColor,
   normalizePaperImage,
   normalizeCustomPapers,
   normalizeShapeRotation,
   normalizeShapePoints,
+  normalizeShapeVertices,
   normalizeWallColor,
   normalizeWallPoint,
   normalizeStickerRotation,
@@ -32,6 +37,7 @@ import {
   patchWallNote,
   polaroidShapeFor,
   resizeWallShape,
+  shapeVertexCount,
   upsertWallNote,
   wallBackdropVars,
   zoomWallView,
@@ -301,6 +307,78 @@ describe('直线与画笔轨迹', () => {
     expect(normalizeShapePoints([{ x: 0, y: 0 }, { x: 50, y: -1 }])).toBeNull();
     expect(normalizeShapePoints([{ x: 0, y: 0 }, { y: 50 }])).toBeNull();
     expect(normalizeShapePoints('nope')).toBeNull();
+  });
+});
+
+describe('三角形、四边形、梯形顶点', () => {
+  it('默认顶点数量分别是 3、4、4，且都落在图形框内', () => {
+    expect(shapeVertexCount('triangle')).toBe(3);
+    expect(shapeVertexCount('quad')).toBe(4);
+    expect(shapeVertexCount('trapezoid')).toBe(4);
+    for (const kind of ['triangle', 'quad', 'trapezoid'] as const) {
+      expect(isWallPolygonKind(kind)).toBe(true);
+      const vertices = defaultShapeVertices(kind);
+      expect(vertices).toHaveLength(shapeVertexCount(kind));
+      for (const point of vertices) {
+        expect(point.x).toBeGreaterThanOrEqual(0);
+        expect(point.x).toBeLessThanOrEqual(100);
+        expect(point.y).toBeGreaterThanOrEqual(0);
+        expect(point.y).toBeLessThanOrEqual(100);
+      }
+    }
+    expect(isWallPolygonKind('rect')).toBe(false);
+    expect(isWallPolygonKind('brush')).toBe(false);
+  });
+
+  it('顶点允许拖出图形框，数量或坐标非法时判非法', () => {
+    expect(
+      normalizeShapeVertices(
+        [
+          { x: -40, y: 120 },
+          { x: 150, y: -20 },
+          { x: 50, y: 50 },
+        ],
+        3,
+      ),
+    ).toEqual([
+      { x: -40, y: 120 },
+      { x: 150, y: -20 },
+      { x: 50, y: 50 },
+    ]);
+    expect(normalizeShapeVertices([{ x: 0, y: 0 }], 3)).toBeNull();
+    expect(normalizeShapeVertices([{ x: 0, y: 0 }, { x: 50, y: 50 }, { x: 10 }], 3)).toBeNull();
+    expect(
+      normalizeShapeVertices(
+        [
+          { x: 0, y: 0 },
+          { x: 10, y: 10 },
+          { x: 600, y: 20 },
+        ],
+        3,
+      ),
+    ).toBeNull();
+    expect(normalizeShapeVertices('nope', 4)).toBeNull();
+  });
+
+  it('三角形拖动一个顶点时，对边（另外两个顶点）保持不动', () => {
+    const origin = defaultShapeVertices('triangle');
+    const next = moveShapeVertex(origin, 0, 10, 20);
+    expect(next[0]).toEqual({ x: 10, y: 20 });
+    expect(next[1]).toEqual(origin[1]);
+    expect(next[2]).toEqual(origin[2]);
+  });
+
+  it('梯形拖动一条底边时整条边平移，另一条底边不动且两底保持平行', () => {
+    const origin = defaultShapeVertices('trapezoid');
+    const next = moveTrapezoidBase(origin, 1, 12, 8);
+    expect(next[0]).toEqual({ x: origin[0].x + 12, y: origin[0].y + 8 });
+    expect(next[1]).toEqual({ x: origin[1].x + 12, y: origin[1].y + 8 });
+    expect(next[2]).toEqual(origin[2]);
+    expect(next[3]).toEqual(origin[3]);
+    // 两条底边的方向向量仍然共线（叉积为 0）
+    const top = { x: next[1].x - next[0].x, y: next[1].y - next[0].y };
+    const bottom = { x: next[3].x - next[2].x, y: next[3].y - next[2].y };
+    expect(top.x * bottom.y - top.y * bottom.x).toBe(0);
   });
 });
 

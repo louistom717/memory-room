@@ -263,7 +263,7 @@ export const wallItemSchema = z.discriminatedUnion('type', [
     .object({
       id: z.string(),
       type: z.literal('shape'),
-      shape: z.enum(['rect', 'circle', 'arrow', 'line', 'brush']),
+      shape: z.enum(['rect', 'circle', 'arrow', 'line', 'brush', 'triangle', 'quad', 'trapezoid']),
       x: z.number(),
       y: z.number(),
       scale: z.number(),
@@ -274,7 +274,9 @@ export const wallItemSchema = z.discriminatedUnion('type', [
       fillColor: z.string().optional(),
       fillEnabled: z.boolean().optional(),
       lineWidth: z.number().optional(),
+      lineStyle: z.enum(['solid', 'dashed']).optional(),
       points: z.array(z.object({ x: z.number(), y: z.number() })).optional(),
+      vertices: z.array(z.object({ x: z.number(), y: z.number() })).optional(),
     })
     .passthrough(),
 ]);

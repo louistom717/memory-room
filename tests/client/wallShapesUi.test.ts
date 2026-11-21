@@ -7,12 +7,14 @@ const wallPage = read('pages/WallPage.tsx');
 const wallCss = read('styles/wall.css');
 
 describe('随心贴：工具栏图形', () => {
-  it('头部有工具栏入口，能选矩形、圆形、箭头、直线、画笔', () => {
+  it('头部有工具栏入口，能选矩形、圆形、箭头、直线、画笔、三角形、四边形、梯形', () => {
     expect(wallPage).toContain('工具栏');
-    for (const label of ['矩形', '圆形', '箭头', '直线', '画笔']) {
+    for (const label of ['矩形', '圆形', '箭头', '直线', '画笔', '三角形', '四边形', '梯形']) {
       expect(wallPage).toContain(`${label}`);
     }
-    expect(wallPage).toMatch(/\['rect', 'circle', 'arrow', 'line', 'brush'\] as WallShapeKind\[\]/);
+    expect(wallPage).toMatch(
+      /\['rect', 'circle', 'arrow', 'line', 'brush', 'triangle', 'quad', 'trapezoid'\] as WallShapeKind\[\]/,
+    );
     expect(wallPage).toContain('按住拖动绘制');
   });
 
@@ -62,10 +64,23 @@ describe('随心贴：工具栏图形', () => {
   });
 
   it('直线与画笔只提供颜色和粗细，不出现填充选项', () => {
-    expect(wallPage).toMatch(/selected\.shape === 'rect' \|\| selected\.shape === 'circle' \? \(/);
+    expect(wallPage).toMatch(
+      /selected\.shape === 'rect' \|\|[\s\S]{0,120}isWallPolygonKind\(selected\.shape\) \? \(/,
+    );
     expect(wallPage).toContain("const isStroke = kind === 'line' || kind === 'brush'");
     expect(wallPage).toContain('pointsInBox(trail, box)');
     expect(wallPage).toContain('WALL_MAX_SHAPE_POINTS');
+  });
+
+  it('三角形、四边形、梯形用多边形顶点渲染，选中后可拖动顶点', () => {
+    expect(wallPage).toContain('<polygon');
+    expect(wallPage).toContain('const beginVertexDrag');
+    expect(wallPage).toContain('wall-shape-vertex');
+    expect(wallPage).toContain('wall-shape-vertex ${');
+    expect(wallPage).toContain('moveShapeVertex(origin, index');
+    expect(wallPage).toContain('moveTrapezoidBase(origin, index');
+    expect(wallPage).toContain('顶点可以拖到图形框外');
+    expect(wallCss).toMatch(/\.wall-shape-vertex\s*\{/);
   });
 
   it('选中任何图形都能在右侧切换实线/虚线', () => {

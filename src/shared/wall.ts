@@ -1,4 +1,4 @@
-import type { Note, Wall, WallItem, WallState } from './types.ts';
+import type { Note, Wall, WallItem, WallShapeKind, WallShapePoint, WallState } from './types.ts';
 
 /** 三套墙纸（PRD 5.4：墙纸与材质可更换，换后已贴物品位置不变） */
 export const WALLPAPERS = {
@@ -159,7 +159,94 @@ export function normalizeShapePoints(value: unknown): { x: number; y: number }[]
   return points;
 }
 
-/** 便签宽高倍数夹在 50%～240%。 */
+/** 可调顶点的多边形：三角形、四边形、梯形 */
+export type WallPolygonKind = Extract<WallShapeKind, 'triangle' | 'quad' | 'trapezoid'>;
+
+/** 顶点允许拖出图形框，这里只挡住异常数据 */
+export const WALL_VERTEX_LIMIT = 500;
+
+/** 新建多边形时的默认顶点，坐标相对图形框 0～100 */
+export const WALL_POLYGON_VERTICES: Record<WallPolygonKind, WallShapePoint[]> = {
+  triangle: [
+    { x: 50, y: 2 },
+    { x: 2, y: 98 },
+    { x: 98, y: 98 },
+  ],
+  quad: [
+    { x: 2, y: 2 },
+    { x: 98, y: 2 },
+    { x: 98, y: 98 },
+    { x: 2, y: 98 },
+  ],
+  trapezoid: [
+    { x: 30, y: 2 },
+    { x: 70, y: 2 },
+    { x: 98, y: 98 },
+    { x: 2, y: 98 },
+  ],
+};
+
+export function isWallPolygonKind(kind: WallShapeKind): kind is WallPolygonKind {
+  return kind === 'triangle' || kind === 'quad' || kind === 'trapezoid';
+}
+
+/** 三角形 3 个顶点，四边形与梯形各 4 个 */
+export function shapeVertexCount(kind: WallPolygonKind): number {
+  return kind === 'triangle' ? 3 : 4;
+}
+
+export function defaultShapeVertices(kind: WallPolygonKind): WallShapePoint[] {
+  return WALL_POLYGON_VERTICES[kind].map((point) => ({ ...point }));
+}
+
+const roundVertex = (value: number) => Math.round(value * 100) / 100;
+
+/** 校验多边形顶点：数量必须匹配，坐标可出框但限制在安全范围内；非法返回 null。 */
+export function normalizeShapeVertices(value: unknown, count: number): WallShapePoint[] | null {
+  if (!Array.isArray(value) || value.length !== count) return null;
+  const vertices: WallShapePoint[] = [];
+  for (const entry of value) {
+    if (!entry || typeof entry !== 'object') return null;
+    const x = Number((entry as { x?: unknown }).x);
+    const y = Number((entry as { y?: unknown }).y);
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
+    if (Math.abs(x) > WALL_VERTEX_LIMIT || Math.abs(y) > WALL_VERTEX_LIMIT) return null;
+    vertices.push({ x: roundVertex(x), y: roundVertex(y) });
+  }
+  return vertices;
+}
+
+/** 三角形/四边形：只移动被拖的顶点，对边与其它顶点都不动。 */
+export function moveShapeVertex(
+  vertices: readonly WallShapePoint[],
+  index: number,
+  x: number,
+  y: number,
+): WallShapePoint[] {
+  return vertices.map((point, i) =>
+    i === index ? { x: roundVertex(x), y: roundVertex(y) } : { ...point },
+  );
+}
+
+/**
+ * 梯形：拖动某个顶点时整条底边一起平移，另一条底边不动。
+ * 平移不改变方向，因此上下底始终保持平行。
+ */
+export function moveTrapezoidBase(
+  vertices: readonly WallShapePoint[],
+  index: number,
+  dx: number,
+  dy: number,
+): WallShapePoint[] {
+  const pair = index === 0 || index === 1 ? [0, 1] : [2, 3];
+  return vertices.map((point, i) =>
+    i === pair[0] || i === pair[1]
+      ? { x: roundVertex(point.x + dx), y: roundVertex(point.y + dy) }
+      : { ...point },
+  );
+}
+
+/** 便签/图形宽高倍数夹在 5%～500%。 */
 export function clampWallShape(value: number, fallback = 1): number {
   const n = Number.isFinite(value) ? value : fallback;
   return Math.round(Math.min(WALL_MAX_SHAPE, Math.max(WALL_MIN_SHAPE, n)) * 100) / 100;

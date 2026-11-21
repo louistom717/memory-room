@@ -1034,6 +1034,25 @@
   z-index: 2;
 }
 
+.wall-shape-vertex {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  border: 2px solid #a9743f;
+  background: #fffdf7;
+  box-shadow: 0 1px 4px rgba(47, 32, 17, 0.35);
+  cursor: grab;
+  touch-action: none;
+  z-index: 3;
+}
+
+.wall-shape-vertex.is-active {
+  background: #a9743f;
+  border-color: #6f4a25;
+}
+
 .wall-shape-resize::before {
   content: '';
   position: absolute;

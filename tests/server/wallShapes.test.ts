@@ -308,6 +308,82 @@ describe('随心贴：工具栏图形', () => {
     expect(after.get('dash-arrow')).toMatchObject({ lineStyle: 'dashed' });
   });
 
+  it('三角形/四边形/梯形保存顶点，允许凹形与出框顶点，重启后保持', async () => {
+    const wall = await getWall();
+    const triangleVerts = [
+      { x: 50, y: 2 },
+      { x: 2, y: 98 },
+      { x: 98, y: 98 },
+    ];
+    // 自交的四边形也要原样保存（允许凹形与边交叉）
+    const quadVerts = [
+      { x: 2, y: 2 },
+      { x: 98, y: 98 },
+      { x: 2, y: 98 },
+      { x: 98, y: 2 },
+    ];
+    // 上底被拖到图形框外，但上下底保持平行
+    const trapezoidVerts = [
+      { x: -40, y: 10 },
+      { x: 40, y: 10 },
+      { x: 98, y: 98 },
+      { x: 2, y: 98 },
+    ];
+    const items = [
+      ...wall.items,
+      shape('triangle-1', { shape: 'triangle', vertices: triangleVerts }),
+      shape('quad-1', { shape: 'quad', vertices: quadVerts }),
+      shape('trapezoid-1', { shape: 'trapezoid', vertices: trapezoidVerts }),
+      shape('quad-default', { shape: 'quad' }),
+    ];
+    const put = await saveWall(wall, items);
+    expect(put.statusCode).toBe(200);
+    const saved = new Map(
+      (put.json().items as Record<string, unknown>[]).map((item) => [item.id as string, item]),
+    );
+    expect(saved.get('triangle-1')).toMatchObject({ vertices: triangleVerts, fillEnabled: true });
+    expect(saved.get('quad-1')).toMatchObject({ vertices: quadVerts });
+    expect(saved.get('trapezoid-1')).toMatchObject({ vertices: trapezoidVerts });
+    expect((saved.get('quad-default') as { vertices: unknown[] }).vertices).toHaveLength(4);
+
+    await server.close();
+    server = await startServer(dir);
+    const after = new Map(
+      ((await getWall()).items as Record<string, unknown>[]).map((item) => [item.id as string, item]),
+    );
+    expect(after.get('triangle-1')).toMatchObject({ vertices: triangleVerts });
+    expect(after.get('quad-1')).toMatchObject({ vertices: quadVerts });
+    expect(after.get('trapezoid-1')).toMatchObject({ vertices: trapezoidVerts });
+  });
+
+  it('多边形顶点数量不匹配或超出安全范围时整批拒绝，墙面不变', async () => {
+    const wall = await getWall();
+    const before = wall.items.map((item: { id: string }) => item.id);
+    const badItems = [
+      ...wall.items,
+      shape('bad-triangle', { shape: 'triangle', vertices: [{ x: 0, y: 0 }, { x: 50, y: 50 }] }),
+    ];
+    const bad = await saveWall(wall, badItems);
+    expect(bad.statusCode).toBe(400);
+
+    const tooFar = await saveWall(wall, [
+      ...wall.items,
+      shape('far-quad', {
+        shape: 'quad',
+        vertices: [
+          { x: 0, y: 0 },
+          { x: 600, y: 0 },
+          { x: 100, y: 100 },
+          { x: 0, y: 100 },
+        ],
+      }),
+    ]);
+    expect(tooFar.statusCode).toBe(400);
+
+    const after = await getWall();
+    expect(after.items.map((item: { id: string }) => item.id)).toEqual(before);
+  });
+
   it('尺寸与线宽按范围校正，便签也能整圈旋转', async () => {
     const note = (
       await server.app.inject({ method: 'POST', url: '/api/notes', payload: { text: '旧物件仍在' } })

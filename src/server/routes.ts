@@ -66,16 +66,20 @@ import {
   clampWallScale,
   clampWallShape,
   createWall,
+  defaultShapeVertices,
+  isWallPolygonKind,
   nextWallName,
   normalizeCustomPapers,
   normalizePaperColor,
   normalizePaperImage,
   normalizeShapePoints,
+  normalizeShapeVertices,
   normalizeShapeRotation,
   normalizeWall,
   normalizeWallColor,
   normalizeWallpaper,
   normalizeWallPoint,
+  shapeVertexCount,
   WALL_MAX_ITEMS,
   WALL_PAPER_OPACITY_DEFAULT,
   WALL_SHAPE_FILL,
@@ -1539,7 +1543,10 @@ function normalizeWallItem(item: Record<string, unknown>): WallItem {
       kind !== 'circle' &&
       kind !== 'arrow' &&
       kind !== 'line' &&
-      kind !== 'brush'
+      kind !== 'brush' &&
+      kind !== 'triangle' &&
+      kind !== 'quad' &&
+      kind !== 'trapezoid'
     ) {
       bad('图形类型不合法');
     }
@@ -1549,7 +1556,8 @@ function normalizeWallItem(item: Record<string, unknown>): WallItem {
     if (!strokeColor) bad('图形边框色需为 #rrggbb');
     const fillColor = item.fillColor === undefined ? WALL_SHAPE_FILL : normalizeWallColor(item.fillColor);
     if (!fillColor) bad('图形填充色需为 #rrggbb');
-    const fillable = kind === 'rect' || kind === 'circle';
+    const polygon = isWallPolygonKind(kind);
+    const fillable = kind === 'rect' || kind === 'circle' || polygon;
     const shapeItem: WallItem = {
       ...base,
       type: 'shape',
@@ -1568,6 +1576,15 @@ function normalizeWallItem(item: Record<string, unknown>): WallItem {
       if (!points) bad('直线/画笔的轨迹不合法');
       shapeItem.points = points;
       shapeItem.fillEnabled = false;
+    }
+    if (polygon) {
+      // 顶点允许拖出图形框；缺省时补上默认形状，非法值整批拒绝
+      const vertices =
+        item.vertices === undefined
+          ? defaultShapeVertices(kind)
+          : normalizeShapeVertices(item.vertices, shapeVertexCount(kind));
+      if (!vertices) bad('三角形/四边形/梯形的顶点不合法');
+      shapeItem.vertices = vertices;
     }
     return shapeItem;
   }

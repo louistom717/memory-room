@@ -26,8 +26,12 @@ import {
   clampPaperOpacity,
   clampWallLineWidth,
   clampWallShape,
+  defaultShapeVertices,
   inkForPaper,
+  isWallPolygonKind,
   keepWallSelection,
+  moveShapeVertex,
+  moveTrapezoidBase,
   nextWallPlacement,
   normalizeCustomPapers,
   normalizeWallPoint,
@@ -53,6 +57,9 @@ const SHAPE_LABELS: Record<WallShapeKind, string> = {
   arrow: '箭头',
   line: '直线',
   brush: '画笔',
+  triangle: '三角形',
+  quad: '四边形',
+  trapezoid: '梯形',
 };
 
 /** 图形用 SVG 绘制，缩放/旋转后仍是矢量，不会发虚或出现位图锯齿。 */
@@ -64,11 +71,19 @@ function ShapeGraphic({
   lineWidth,
   lineStyle,
   points,
+  vertices,
   width = 100,
   height = 100,
 }: Pick<
   WallShapeItem,
-  'shape' | 'strokeColor' | 'fillColor' | 'fillEnabled' | 'lineWidth' | 'lineStyle' | 'points'
+  | 'shape'
+  | 'strokeColor'
+  | 'fillColor'
+  | 'fillEnabled'
+  | 'lineWidth'
+  | 'lineStyle'
+  | 'points'
+  | 'vertices'
 > & {
   width?: number;
   height?: number;
@@ -80,13 +95,19 @@ function ShapeGraphic({
   const pad = stroke / 2;
   // 虚线间隔跟随线宽，缩放后观感一致
   const dashArray = lineStyle === 'dashed' ? `${stroke * 4} ${stroke * 3}` : undefined;
-  const fill = fillEnabled && (shape === 'rect' || shape === 'circle') ? fillColor : 'none';
+  const fill =
+    fillEnabled && shape !== 'arrow' && shape !== 'line' && shape !== 'brush' ? fillColor : 'none';
   const headLength = Math.min(w * 0.9, Math.min(w * 0.28, Math.max(10, h * 0.5)));
   const headHalf = Math.min(h * 0.32, headLength * 0.8);
   // 直线与画笔都走同一条轨迹；点坐标是相对包围盒的 0～100
   const trail =
     (shape === 'line' || shape === 'brush') && points && points.length >= 2
       ? points.map((point) => `${(point.x / 100) * w} ${(point.y / 100) * h}`).join(' L ')
+      : null;
+  // 三角形/四边形/梯形的顶点允许在框外，SVG 已设置 overflow: visible
+  const polygon =
+    isWallPolygonKind(shape) && vertices && vertices.length >= 3
+      ? vertices.map((point) => `${(point.x / 100) * w} ${(point.y / 100) * h}`).join(' ')
       : null;
   return (
     <svg
@@ -104,6 +125,15 @@ function ShapeGraphic({
           strokeWidth={stroke}
           strokeDasharray={dashArray}
           strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      ) : polygon ? (
+        <polygon
+          points={polygon}
+          fill={fill}
+          stroke={strokeColor}
+          strokeWidth={stroke}
+          strokeDasharray={dashArray}
           strokeLinejoin="round"
         />
       ) : shape === 'rect' ? (
@@ -206,7 +236,10 @@ export default function WallPage() {
     width: number;
     height: number;
     points: { x: number; y: number }[];
+    vertices?: { x: number; y: number }[];
   } | null>(null);
+  // 被点中的多边形顶点，选中后高亮，便于继续拖动
+  const [focusedVertex, setFocusedVertex] = useState<{ itemId: string; index: number } | null>(null);
 
   const wallRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<WallView>(view);
@@ -530,6 +563,7 @@ export default function WallPage() {
     event.stopPropagation();
     if (event.button !== 0) return;
     setSelectedId(item.id);
+    setFocusedVertex(null);
     const rect = wallRef.current?.getBoundingClientRect();
     if (!rect || rect.width <= 0 || rect.height <= 0) return;
     const zoom = viewRef.current.zoom || 1;
@@ -630,6 +664,66 @@ export default function WallPage() {
     window.addEventListener('pointerup', onUp);
   };
 
+  /**
+   * 拖动三角形/四边形/梯形的顶点。
+   * 顶点可以拖到图形框外；三角形与四边形只动被拖的点（三角形对边自然锁定），
+   * 梯形则整条底边平移，另一条底边不动，因此上下底始终平行。
+   */
+  const beginVertexDrag = (
+    event: ReactPointerEvent<HTMLElement>,
+    item: WallShapeItem,
+    index: number,
+  ) => {
+    event.stopPropagation();
+    event.preventDefault();
+    if (event.button !== 0 || !isWallPolygonKind(item.shape)) return;
+    setSelectedId(item.id);
+    setFocusedVertex({ itemId: item.id, index });
+    const zoom = viewRef.current.zoom || 1;
+    const widthPx = WALL_SHAPE_BASE * (item.scale || 1) * (item.width ?? 1) * zoom;
+    const heightPx = WALL_SHAPE_BASE * (item.scale || 1) * (item.height ?? 1) * zoom;
+    if (widthPx <= 0 || heightPx <= 0) return;
+
+    const startX = event.clientX;
+    const startY = event.clientY;
+    const origin = (item.vertices ?? defaultShapeVertices(item.shape)).map((point) => ({ ...point }));
+    const rad = ((item.rotation || 0) * Math.PI) / 180;
+    const cos = Math.cos(rad);
+    const sin = Math.sin(rad);
+    const kind = item.shape;
+    let moved = false;
+
+    const onMove = (moveEvent: PointerEvent) => {
+      const screenX = moveEvent.clientX - startX;
+      const screenY = moveEvent.clientY - startY;
+      if (!moved && Math.hypot(screenX, screenY) < 3) return;
+      moved = true;
+      // 屏幕位移先逆旋转到图形本地坐标，再换算成相对宽高的百分比
+      const localX = ((screenX * cos + screenY * sin) / widthPx) * 100;
+      const localY = ((-screenX * sin + screenY * cos) / heightPx) * 100;
+      const next =
+        kind === 'trapezoid'
+          ? moveTrapezoidBase(origin, index, localX, localY)
+          : moveShapeVertex(origin, index, origin[index].x + localX, origin[index].y + localY);
+      setItems((prev) => {
+        const updated = prev.map((entry) =>
+          entry.id === item.id && entry.type === 'shape' ? { ...entry, vertices: next } : entry,
+        );
+        itemsRef.current = updated;
+        return updated;
+      });
+    };
+
+    const onUp = () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      if (moved) queueSave({ items: itemsRef.current });
+    };
+
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+  };
+
   // 工具栏选中一种图形后，在墙面空白处按住拖动即可画出对应图形。
   const beginDraw = (event: ReactPointerEvent<HTMLDivElement>, kind: WallShapeKind) => {
     const rect = wallRef.current?.getBoundingClientRect();
@@ -646,6 +740,7 @@ export default function WallPage() {
     // 直线取首尾两点；画笔沿途采样，落成物件时再折进 0～100 的包围盒坐标
     const trail: { x: number; y: number }[] = [{ ...start }];
     const isStroke = kind === 'line' || kind === 'brush';
+    const isPolygon = isWallPolygonKind(kind);
 
     const boundsOf = (points: { x: number; y: number }[]) => {
       let minX = Infinity;
@@ -692,6 +787,7 @@ export default function WallPage() {
         width: box.width,
         height: box.height,
         points: pointsInBox(isStroke ? trail : [start, point], box),
+        vertices: isPolygon ? defaultShapeVertices(kind) : undefined,
       });
     };
 
@@ -709,9 +805,13 @@ export default function WallPage() {
           ? [180, 120]
           : kind === 'circle'
             ? [140, 140]
-            : kind === 'brush'
-              ? [160, 120]
-              : [220, 80];
+            : kind === 'triangle'
+              ? [160, 150]
+              : kind === 'quad' || kind === 'trapezoid'
+                ? [170, 130]
+                : kind === 'brush'
+                  ? [160, 120]
+                  : [220, 80];
       const widthPx = dragged ? Math.max(32, draggedWidth) : fallback[0];
       const heightPx = dragged ? Math.max(32, draggedHeight) : fallback[1];
       let points: { x: number; y: number }[] | undefined;
@@ -720,6 +820,7 @@ export default function WallPage() {
       } else if (kind === 'brush') {
         points = dragged ? pointsInBox(trail, box) : [{ x: 50, y: 50 }, { x: 50, y: 50 }];
       }
+      const vertices = isPolygon ? defaultShapeVertices(kind) : undefined;
       const item: WallShapeItem = {
         id: crypto.randomUUID(),
         type: 'shape',
@@ -733,13 +834,19 @@ export default function WallPage() {
         height: clampWallShape(heightPx / WALL_SHAPE_BASE),
         strokeColor: WALL_SHAPE_STROKE,
         fillColor: WALL_SHAPE_FILL,
-        fillEnabled: kind === 'rect' || kind === 'circle',
+        fillEnabled: kind === 'rect' || kind === 'circle' || isPolygon,
         lineWidth: WALL_DEFAULT_LINE_WIDTH,
         ...(points ? { points } : {}),
+        ...(vertices ? { vertices } : {}),
       };
       mutateItems((prev) => [...prev, item]);
       setSelectedId(item.id);
-      toast(`${SHAPE_LABELS[kind]}画好了，拖右下角可以改大小和形状`);
+      setFocusedVertex(null);
+      toast(
+        isPolygon
+          ? `${SHAPE_LABELS[kind]}画好了，拖顶点可以改形状，拖右下角可以改大小`
+          : `${SHAPE_LABELS[kind]}画好了，拖右下角可以改大小和形状`,
+      );
     };
 
     window.addEventListener('pointermove', onMove);
@@ -1087,15 +1194,17 @@ export default function WallPage() {
             </button>
             {toolMenuOpen ? (
               <div className="wall-menu wall-tool-menu">
-                {(['rect', 'circle', 'arrow', 'line', 'brush'] as WallShapeKind[]).map((kind) => (
-                  <button
-                    key={kind}
-                    className={tool === kind ? 'is-active' : ''}
-                    onClick={() => chooseTool(kind)}
-                  >
-                    {SHAPE_LABELS[kind]}
-                  </button>
-                ))}
+                {(['rect', 'circle', 'arrow', 'line', 'brush', 'triangle', 'quad', 'trapezoid'] as WallShapeKind[]).map(
+                  (kind) => (
+                    <button
+                      key={kind}
+                      className={tool === kind ? 'is-active' : ''}
+                      onClick={() => chooseTool(kind)}
+                    >
+                      {SHAPE_LABELS[kind]}
+                    </button>
+                  ),
+                )}
                 {tool ? <button onClick={() => setTool(null)}>退出绘制</button> : null}
               </div>
             ) : null}
@@ -1256,9 +1365,14 @@ export default function WallPage() {
                     shape={shapeDraft.shape}
                     strokeColor={WALL_SHAPE_STROKE}
                     fillColor={WALL_SHAPE_FILL}
-                    fillEnabled={shapeDraft.shape === 'rect' || shapeDraft.shape === 'circle'}
+                    fillEnabled={
+                      shapeDraft.shape !== 'arrow' &&
+                      shapeDraft.shape !== 'line' &&
+                      shapeDraft.shape !== 'brush'
+                    }
                     lineWidth={WALL_DEFAULT_LINE_WIDTH}
                     points={shapeDraft.points}
+                    vertices={shapeDraft.vertices}
                   />
                 </figure>
               ) : null}
@@ -1330,6 +1444,21 @@ export default function WallPage() {
                           title="拖动改变图形大小与形状"
                           onPointerDown={(event) => beginResize(event, item)}
                         />
+                        {selectedId === item.id && isWallPolygonKind(item.shape)
+                          ? (item.vertices ?? defaultShapeVertices(item.shape)).map((vertex, index) => (
+                              <span
+                                key={`vertex-${index}`}
+                                className={`wall-shape-vertex ${
+                                  focusedVertex?.itemId === item.id && focusedVertex.index === index
+                                    ? 'is-active'
+                                    : ''
+                                }`}
+                                title="拖动顶点改变形状"
+                                style={{ left: `${vertex.x}%`, top: `${vertex.y}%` }}
+                                onPointerDown={(event) => beginVertexDrag(event, item, index)}
+                              />
+                            ))
+                          : null}
                       </figure>
                     );
                   }
@@ -1580,7 +1709,9 @@ export default function WallPage() {
                         onChange={(strokeColor) => updateSelected({ strokeColor } as Partial<WallItem>)}
                       />
                     </div>
-                    {selected.shape === 'rect' || selected.shape === 'circle' ? (
+                    {selected.shape === 'rect' ||
+                    selected.shape === 'circle' ||
+                    isWallPolygonKind(selected.shape) ? (
                       <>
                         <label className="wall-check">
                           <input
@@ -1639,6 +1770,9 @@ export default function WallPage() {
                         </button>
                       </div>
                     </div>
+                    {isWallPolygonKind(selected.shape) ? (
+                      <p className="wall-hint">拖动图形上的圆点可以改形状，顶点可以拖到图形框外。</p>
+                    ) : null}
                   </>
                 ) : null}
 

@@ -272,8 +272,16 @@ export interface WallPolaroidItem {
   captionFont?: string;
 }
 
-/** 工具栏绘制的图形：矩形、圆形（椭圆）、箭头、直线、画笔 */
-export type WallShapeKind = 'rect' | 'circle' | 'arrow' | 'line' | 'brush';
+/** 工具栏绘制的图形：矩形、圆形（椭圆）、箭头、直线、画笔、三角形、四边形、梯形 */
+export type WallShapeKind =
+  | 'rect'
+  | 'circle'
+  | 'arrow'
+  | 'line'
+  | 'brush'
+  | 'triangle'
+  | 'quad'
+  | 'trapezoid';
 
 /** 直线与画笔的轨迹点，相对图形包围盒的 0～100 坐标 */
 export interface WallShapePoint {
@@ -297,7 +305,7 @@ export interface WallShapeItem {
   height?: number;
   strokeColor: string;
   fillColor: string;
-  /** 矩形与圆形可单独开关填充；箭头忽略此字段 */
+  /** 矩形、圆形、三角形、四边形、梯形可单独开关填充；箭头与线条忽略此字段 */
   fillEnabled: boolean;
   /** 线宽（基准尺寸下的像素），与图形一起缩放 */
   lineWidth: number;
@@ -305,6 +313,8 @@ export interface WallShapeItem {
   lineStyle?: 'solid' | 'dashed';
   /** 直线/画笔的轨迹点（0～100），其他图形不使用 */
   points?: WallShapePoint[];
+  /** 三角形/四边形/梯形的顶点（相对图形框 0～100，允许拖出框外） */
+  vertices?: WallShapePoint[];
 }
 
 export type WallItem = WallNoteItem | WallPolaroidItem | WallStickerItem | WallShapeItem;
