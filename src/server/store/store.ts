@@ -16,7 +16,11 @@ import {
 import type { AppConfig, DataState, FootprintColors } from '../../shared/types.ts';
 import { nowIso } from '../../shared/dates.ts';
 import { DEFAULT_APP_NAME } from '../../shared/appDefaults.ts';
-import { DEFAULT_APP_TEXT_SCALE, parseAppTextScale } from '../../shared/appText.ts';
+import {
+  DEFAULT_APP_TEXT_SCALE,
+  migrateAppTextScale,
+  parseAppTextScale,
+} from '../../shared/appText.ts';
 import { normalizeExhibition } from '../../shared/exhibition.ts';
 import { normalizeAlbumRecord } from '../../shared/albumModel.ts';
 import { migrateFootprintColors } from '../../shared/footprintMap.ts';
@@ -186,6 +190,14 @@ export class Store {
     if (!this.readOnly && migratedColors !== savedColors) {
       this.state.app.ui.footprintColors = migratedColors;
       await this.writeKey('app');
+    }
+
+    // 旧版文字大小按百分比保存（50 等于现在的 1.0），读取时换算成倍率并落盘。
+    const savedScale = this.state.app.ui.appTextScale;
+    const migratedScale = migrateAppTextScale(savedScale);
+    if (migratedScale !== savedScale) {
+      this.state.app.ui.appTextScale = migratedScale;
+      if (!this.readOnly) await this.writeKey('app');
     }
 
     const photos = await readJsonFile(this.paths.photos, photoFileSchema);

@@ -10,6 +10,7 @@ import {
   DEFAULT_APP_TEXT_SCALE,
   MAX_APP_TEXT_SCALE,
   MIN_APP_TEXT_SCALE,
+  migrateAppTextScale,
   parseAppTextScale,
 } from '../../shared/appText.ts';
 import { applyAppTextScale } from '../lib/appText.ts';
@@ -51,7 +52,7 @@ export default function SettingsPage() {
     normalizeFontFamily(bootstrap?.app.ui.appFont) ?? APP_FONT_DEFAULT,
   );
   const [appTextScale, setAppTextScale] = useState(
-    parseAppTextScale(bootstrap?.app.ui.appTextScale ?? DEFAULT_APP_TEXT_SCALE),
+    migrateAppTextScale(bootstrap?.app.ui.appTextScale ?? DEFAULT_APP_TEXT_SCALE),
   );
 
   useEffect(() => {
@@ -59,7 +60,7 @@ export default function SettingsPage() {
   }, [bootstrap?.app.ui.appFont]);
 
   useEffect(() => {
-    setAppTextScale(parseAppTextScale(bootstrap?.app.ui.appTextScale ?? DEFAULT_APP_TEXT_SCALE));
+    setAppTextScale(migrateAppTextScale(bootstrap?.app.ui.appTextScale ?? DEFAULT_APP_TEXT_SCALE));
   }, [bootstrap?.app.ui.appTextScale]);
 
   const chooseAppTextScale = async (value: number) => {
@@ -324,19 +325,19 @@ export default function SettingsPage() {
           <div className="settings-text-size">
             <label htmlFor="app-text-size">
               <span>文字大小</span>
-              <span className="settings-text-size-value">{appTextScale}%</span>
+              <span className="settings-text-size-value">{appTextScale.toFixed(1)}×</span>
             </label>
             <input
               id="app-text-size"
               type="range"
               min={MIN_APP_TEXT_SCALE}
               max={MAX_APP_TEXT_SCALE}
-              step={5}
+              step={0.1}
               value={appTextScale}
               onChange={(e) => void chooseAppTextScale(Number(e.target.value))}
             />
             <p className="muted small">
-              50% 为当前字号；影集、便签、拍立得里单独设置的字号不受影响。
+              1.0 为当前字号；只调整文字，不改变背景图片尺寸。影集、便签、拍立得里单独设置的字号不受影响。
             </p>
           </div>
         </section>

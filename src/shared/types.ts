@@ -392,7 +392,7 @@ export interface AppConfig {
     appFont?: string | null;
     /** 首次打开时顶栏名字旁的提示是否已经出现过 */
     toolbarHintSeen?: boolean;
-    /** 界面文字大小百分比；100 表示保持现有字号 */
+    /** 界面文字倍率；1 表示保持现有字号，可调 1.0–2.5 */
     appTextScale?: number;
   };
 }

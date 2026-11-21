@@ -14,20 +14,21 @@ const settingsCss = readFileSync(
 );
 
 describe('界面文字大小：设置入口、全站生效与内容保护', () => {
-  it('“应用字体”下方提供 25%–300% 的滑杆并显示当前百分比', () => {
+  it('“应用字体”下方提供 1.0–2.5 倍滑杆并显示当前倍率', () => {
     const font = settings.indexOf('应用字体');
     const size = settings.indexOf('文字大小');
     expect(size).toBeGreaterThan(font);
     expect(settings).toContain('id="app-text-size"');
     expect(settings).toMatch(/min=\{MIN_APP_TEXT_SCALE\}[\s\S]*?max=\{MAX_APP_TEXT_SCALE\}/);
-    expect(settings).toContain('step={5}');
-    expect(settings).toContain('{appTextScale}%');
-    expect(settings).toContain('50% 为当前字号');
+    expect(settings).toContain('step={0.1}');
+    expect(settings).toContain('{appTextScale.toFixed(1)}×');
+    expect(settings).toContain('1.0 为当前字号');
+    expect(settings).toContain('不改变背景图片尺寸');
     expect(settings).toContain('api.saveAppTextScale');
     expect(settingsCss).toMatch(/\.settings-text-size\s*\{/);
   });
 
-  it('选择后写到根节点并持久化，50% 时移除倍率', () => {
+  it('选择后写到根节点并持久化，1.0 倍时移除倍率', () => {
     expect(settings).toContain('applyAppTextScale(next)');
     expect(app).toContain('applyAppTextScale(appTextScale)');
     expect(helper).toContain("setProperty('--app-text-scale'");
@@ -41,5 +42,11 @@ describe('界面文字大小：设置入口、全站生效与内容保护', () =
     expect(css).toMatch(
       /\.album-cover,[\s\S]*?\.panel-note-text\s*\{[\s\S]*?--app-text-scale: initial/,
     );
+  });
+
+  it('只缩放文字，背景图片尺寸不随倍率变化', () => {
+    expect(css).not.toMatch(/background-size:[^;]*var\(--app-text-scale/);
+    expect(settingsCss).not.toMatch(/background-size:[^;]*var\(--app-text-scale/);
+    expect(settingsCss).toMatch(/\.settings-page \{[^}]*background-size: cover/s);
   });
 });
