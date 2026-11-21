@@ -1,8 +1,10 @@
 /* 随心贴：温暖手作感——墙纸纹理、暖光、纸张卷边 */
 .wall-page {
+  /* 页面底色交给全局背景层，墙面墙纸与便签仍由 wall-canvas 自己绘制 */
+  position: relative;
   margin-top: var(--topbar-h);
   min-height: calc(100vh - var(--topbar-h));
-  background: linear-gradient(180deg, #efe6d8 0%, #e7dccb 60%, #e2d6c3 100%);
+  background: transparent;
   color: var(--app-text-color, #3a322a);
 }
 

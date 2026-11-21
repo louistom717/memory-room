@@ -46,6 +46,7 @@ import {
   type HomeBackground,
 } from '../../shared/homeBackground.ts';
 import HomeBackdrop from '../components/HomeBackdrop.tsx';
+import { notifyHomeBackgroundChanged } from '../lib/homeBackgroundPreference.ts';
 import type { PhotoRelinkResult } from '../../shared/types.ts';
 import '../styles/settings.css';
 
@@ -202,6 +203,7 @@ export default function SettingsPage() {
     persistBackgroundPreference(HOME_BACKGROUND_SCALE_KEY, serializeHomeBackgroundScale(next));
     persistBackgroundPreference(HOME_BACKGROUND_OFFSET_X_KEY, serializeHomeBackgroundOffset(nextX));
     persistBackgroundPreference(HOME_BACKGROUND_OFFSET_Y_KEY, serializeHomeBackgroundOffset(nextY));
+    notifyHomeBackgroundChanged();
   };
 
   const changeBackgroundOffset = (axis: 'x' | 'y', value: number) => {
@@ -212,6 +214,7 @@ export default function SettingsPage() {
       axis === 'x' ? HOME_BACKGROUND_OFFSET_X_KEY : HOME_BACKGROUND_OFFSET_Y_KEY,
       serializeHomeBackgroundOffset(next),
     );
+    notifyHomeBackgroundChanged();
   };
 
   const changeBackgroundTransparency = (value: number) => {
@@ -225,6 +228,7 @@ export default function SettingsPage() {
     } catch {
       toast('浏览器禁止了本地存储，透明度只在本次打开时生效', 'error');
     }
+    notifyHomeBackgroundChanged();
   };
 
   const chooseHomeBackground = (background: HomeBackground) => {
@@ -234,6 +238,7 @@ export default function SettingsPage() {
       toast('浏览器禁止了本地存储，首页背景只在本次打开时生效', 'error');
     }
     setHomeBackground(background);
+    notifyHomeBackgroundChanged();
     toast('首页背景已更新');
   };
 

@@ -1821,7 +1821,8 @@
 .reader-shell {
   min-height: 100vh;
   padding-top: var(--topbar-h);
-  background: #e8e2d7;
+  /* 摊开书本的桌面底色交给全局背景层，书页纸张保持原样 */
+  background: transparent;
 }
 
 .reader-bar {

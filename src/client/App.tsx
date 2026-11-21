@@ -11,6 +11,7 @@ import { PhotoDrawer } from './components/PhotoDrawer.tsx';
 import { PhotoViewer } from './components/PhotoViewer.tsx';
 import { NoteSheet } from './components/NoteSheet.tsx';
 import { PostcardOverlay } from './components/PostcardOverlay.tsx';
+import AppBackdrop from './components/AppBackdrop.tsx';
 import HomePage from './pages/HomePage.tsx';
 import AlbumsPage from './pages/AlbumsPage.tsx';
 import AlbumReader from './pages/AlbumReader.tsx';
@@ -25,6 +26,12 @@ interface ToastItem {
   message: string;
   kind: 'info' | 'error';
 }
+
+/**
+ * 共用首页背景的模块路由。首页与设置页各自绘制背景，
+ * 足迹页由地图自身铺满视口，因此都不在这里重复叠一层。
+ */
+const MODULE_BACKGROUND_PATHS = ['/albums', '/wall', '/calendar'];
 
 export default function App() {
   const queryClient = useQueryClient();
@@ -113,6 +120,9 @@ export default function App() {
   );
 
   const appName = bootstrapQuery.data?.app.appName ?? DEFAULT_APP_NAME;
+  const showAppBackdrop = MODULE_BACKGROUND_PATHS.some(
+    (path) => location.pathname === path || location.pathname.startsWith(`${path}/`),
+  );
 
   const submitRename = async () => {
     const name = nameDraft.trim();
@@ -164,6 +174,7 @@ export default function App() {
         </header>
 
         <main>
+          {showAppBackdrop && <AppBackdrop />}
           <Routes>
             <Route path="/" element={<HomePage />} />
             <Route path="/albums" element={<AlbumsPage />} />

@@ -225,6 +225,25 @@ select {
   inset: 0;
 }
 
+/* 影集、随心贴、日历共用首页当前背景：预设渐变铺满视口，
+   自定义壁纸仍由 HomeBackdrop 绘制，透明度/大小/平移规则与首页一致 */
+.app-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-size: cover;
+  background-position: center;
+}
+
+/* 深色预设铺到模块页时加一层纸色蒙版，保证默认墨色文字仍然清晰 */
+.app-backdrop.app-backdrop-dark::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: rgba(247, 244, 238, 0.62);
+}
+
 .page-inner {
   width: min(1180px, calc(100% - 64px));
   margin: 0 auto;
