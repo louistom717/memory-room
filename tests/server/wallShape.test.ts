@@ -59,7 +59,7 @@ describe('随心贴便签形状', () => {
     expect(wall.wall.items[0].height).toBe(0.75);
   });
 
-  it('缺少宽高的老便签按 1:1 保存，越界宽高被夹在 0.5～2.4', async () => {
+  it('缺少宽高的老便签按 1:1 保存，越界宽高被夹在 5%～500%', async () => {
     const plain = await createWallNote(server, '老便签');
     const extreme = await createWallNote(server, '很宽的便签');
     const saved = await server.app.inject({
@@ -100,7 +100,7 @@ describe('随心贴便签形状', () => {
     const wall = (await server.app.inject({ method: 'GET', url: '/api/wall' })).json();
     const byId = new Map(wall.wall.items.map((item: { id: string }) => [item.id, item]));
     expect(byId.get('shape-plain')).toMatchObject({ width: 1, height: 1 });
-    expect(byId.get('shape-extreme')).toMatchObject({ width: 2.4, height: 0.5 });
+    expect(byId.get('shape-extreme')).toMatchObject({ width: 5, height: 0.1 });
   });
 
   it('便签可以拖到首屏之外，坐标原样保存', async () => {

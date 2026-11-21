@@ -13,9 +13,7 @@ import {
   PAPER_COLORS,
   WALLPAPERS,
   WALLPAPER_KEYS,
-  WALL_MAX_SCALE,
   WALL_MAX_SHAPE_POINTS,
-  WALL_MIN_SCALE,
   WALL_NOTE_BASE,
   WALL_PAN_START_PX,
   WALL_PAPER_OPACITY_DEFAULT,
@@ -27,7 +25,6 @@ import {
   WALL_DEFAULT_LINE_WIDTH,
   clampPaperOpacity,
   clampWallLineWidth,
-  clampWallScale,
   clampWallShape,
   inkForPaper,
   keepWallSelection,
@@ -1616,19 +1613,6 @@ export default function WallPage() {
                   </>
                 ) : null}
 
-                <div className="wall-field">
-                  <span>
-                    大小 <em>{Math.round(selected.scale * 100)}%</em>
-                  </span>
-                  <input
-                    type="range"
-                    min={Math.round(WALL_MIN_SCALE * 100)}
-                    max={Math.round(WALL_MAX_SCALE * 100)}
-                    step={5}
-                    value={Math.round(selected.scale * 100)}
-                    onChange={(event) => updateSelected({ scale: clampWallScale(Number(event.target.value) / 100) })}
-                  />
-                </div>
                 <div className="wall-field">
                   <span>
                     旋转 <em>{selected.rotation.toFixed(1)}°</em>

@@ -38,8 +38,9 @@ export function keepWallSelection<T extends { id: string }>(
   return selectedId && items.some((item) => item.id === selectedId) ? selectedId : null;
 }
 
-export const WALL_MIN_SCALE = 0.4;
-export const WALL_MAX_SCALE = 3;
+/** 物件大小的可调范围 5%～500%，只通过拖右下角把手改变 */
+export const WALL_MIN_SCALE = 0.05;
+export const WALL_MAX_SCALE = 5;
 export const WALL_MAX_TILT = 15;
 export const WALL_MAX_ITEMS = 120;
 export const WALL_DEFAULT_SCALE = 1;
@@ -58,8 +59,8 @@ export const WALL_MIN_LINE_WIDTH = 1;
 export const WALL_MAX_LINE_WIDTH = 24;
 /** 画笔轨迹最多保留的点数，避免异常数据撑爆墙面文件 */
 export const WALL_MAX_SHAPE_POINTS = 1200;
-export const WALL_MIN_SHAPE = 0.5;
-export const WALL_MAX_SHAPE = 2.4;
+export const WALL_MIN_SHAPE = 0.05;
+export const WALL_MAX_SHAPE = 5;
 
 /** 背景墙缩放范围 5%～800% */
 export const WALL_MIN_ZOOM = 0.05;

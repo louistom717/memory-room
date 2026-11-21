@@ -91,6 +91,15 @@ describe('贴纸：上墙交互', () => {
     expect(wallPage).not.toContain('歪一点');
   });
 
+  it('大小只靠拖右下角把手，右侧不再有“大小”滑杆', () => {
+    expect(wallPage).not.toContain('大小 <em>');
+    expect(wallPage).not.toContain('clampWallScale');
+    expect(wallPage).toContain('resizeWallShape(originWidth, originHeight, dx, dy)');
+    expect(wallPage).toMatch(/className="wall-note-resize"/);
+    expect(wallPage).toMatch(/className="wall-polaroid-resize"/);
+    expect(wallPage).toMatch(/className="wall-sticker-resize"/);
+  });
+
   it('贴纸被删掉时墙上不留坏图，层级与信息栏可用', () => {
     expect(wallPage).toMatch(/if \(!sticker\) return null/);
     expect(wallPage).toMatch(/selected\.type === 'sticker' \? '贴纸'/);

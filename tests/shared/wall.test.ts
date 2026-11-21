@@ -59,9 +59,12 @@ describe('随心贴墙面数学与纸色', () => {
     expect(normalizeWallpaper(undefined)).toBe('cork');
   });
 
-  it('尺寸夹在 40%～300%，倾斜夹在 ±15°，坐标无限延伸不夹取', () => {
-    expect(clampWallScale(0.1)).toBe(WALL_MIN_SCALE);
-    expect(clampWallScale(9)).toBe(WALL_MAX_SCALE);
+  it('尺寸夹在 5%～500%，倾斜夹在 ±15°，坐标无限延伸不夹取', () => {
+    expect(WALL_MIN_SCALE).toBe(0.05);
+    expect(WALL_MAX_SCALE).toBe(5);
+    expect(clampWallScale(0.01)).toBe(0.05);
+    expect(clampWallScale(9)).toBe(5);
+    expect(clampWallScale(0.1)).toBe(0.1);
     expect(clampWallScale(Number.NaN)).toBe(1);
     expect(clampWallScale(0.734)).toBe(0.73);
 
@@ -165,9 +168,11 @@ describe('随心贴墙面数学与纸色', () => {
   });
 
   it('拖动把手改变便签形状：宽高独立，超出范围被夹住', () => {
+    expect(WALL_MIN_SHAPE).toBe(0.05);
+    expect(WALL_MAX_SHAPE).toBe(5);
     expect(clampWallShape(Number.NaN)).toBe(1);
-    expect(clampWallShape(0.1)).toBe(WALL_MIN_SHAPE);
-    expect(clampWallShape(9)).toBe(WALL_MAX_SHAPE);
+    expect(clampWallShape(0.01)).toBe(0.05);
+    expect(clampWallShape(9)).toBe(5);
     expect(clampWallShape(1.555)).toBe(1.56);
 
     expect(resizeWallShape(1, 1, 0.5, -0.25)).toEqual({ width: 1.5, height: 0.75 });
