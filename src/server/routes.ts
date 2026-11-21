@@ -295,6 +295,7 @@ export async function registerRoutes(app: FastifyInstance, ctx: RouteContext): P
     reply.status(202);
     setImmediate(async () => {
       const imported: Photo[] = [];
+      const photoIds: string[] = [];
       const suggestions = new Map<string, ImportCitySuggestion>();
       let locatedPhotos = 0;
       let unlocatedPhotos = 0;
@@ -305,6 +306,7 @@ export async function registerRoutes(app: FastifyInstance, ctx: RouteContext): P
           job.done += 1;
           if (outcome.status === 'imported' && outcome.photo) {
             imported.push(outcome.photo);
+            photoIds.push(outcome.photo.id);
             job.imported += 1;
             const gps = outcome.gps ?? null;
             if (!gps) {
@@ -339,6 +341,8 @@ export async function registerRoutes(app: FastifyInstance, ctx: RouteContext): P
             }
           } else if (outcome.status === 'duplicate') {
             job.duplicates += 1;
+            // 重复照片也要回传已有的 id，才能定位到用户这次选中的那张，而不是库里的“最新照片”
+            if (outcome.photo) photoIds.push(outcome.photo.id);
           } else {
             job.failures.push({ name: file.name, reason: outcome.reason ?? '未知原因' });
           }
@@ -351,6 +355,7 @@ export async function registerRoutes(app: FastifyInstance, ctx: RouteContext): P
       job.locatedPhotos = locatedPhotos;
       job.unlocatedPhotos = unlocatedPhotos;
       job.unmatchedPhotos = unmatchedPhotos;
+      job.photoIds = photoIds;
       job.locationSuggestions = [...suggestions.values()]
         .map((entry) => ({ ...entry, visits: [...entry.visits].sort() }))
         .sort((a, b) => b.photoCount - a.photoCount || a.cityName.localeCompare(b.cityName, 'zh-Hans-CN'));

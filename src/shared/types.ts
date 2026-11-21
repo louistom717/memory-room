@@ -486,6 +486,8 @@ export interface ImportJobView {
   done: number;
   imported: number;
   duplicates: number;
+  /** 本批成功入库的照片 id，按上传顺序；内容已存在的照片（重复）也返回其 id */
+  photoIds?: string[];
   failures: ImportFailure[];
   error?: string;
   /** 有 GPS 且识别到城市的照片数 */

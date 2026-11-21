@@ -23,6 +23,14 @@ describe('设置页同步首页背景', () => {
     expect(setState).toBeLessThan(block.indexOf("toast('首页背景已更新')"));
   });
 
+  it('换壁纸只用本次上传回传的照片 id，不取最新导入的照片', () => {
+    const start = page.indexOf('const importWallpaper');
+    const block = page.slice(start, start + 700);
+    expect(block).toContain('job.photoIds');
+    expect(block).not.toContain('recentPhotos[0]');
+    expect(block).not.toContain('api.home()');
+  });
+
   it('自定义壁纸复用同一套样式函数，不在设置页重复拼 URL', () => {
     expect(page).not.toMatch(/\/media\/thumb/);
     expect(page).toMatch(/homeBackgroundCss/);

@@ -199,11 +199,12 @@ export default function SettingsPage() {
   const importWallpaper = async (file: File) => {
     setWallpaperBusy(true);
     try {
-      await api.importPhotos([file]);
-      const home = await api.home();
-      const photo = home.recentPhotos[0];
-      if (!photo) throw new Error('导入完成但没找到照片');
-      chooseHomeBackground({ kind: 'photo', photoId: photo.id });
+      const job = await api.importPhotos([file]);
+      // 用本次上传回传的照片 id：重复导入时也必须落到用户刚选的那张，
+      // 不能取“最新导入的照片”，否则第二次换图会退回上一张壁纸。
+      const photoId = job.photoIds?.[0];
+      if (!photoId) throw new Error(job.failures[0]?.reason ?? '导入完成但没找到照片');
+      chooseHomeBackground({ kind: 'photo', photoId });
       refresh();
     } catch (err) {
       toast((err as ApiError).message, 'error');
