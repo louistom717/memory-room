@@ -390,6 +390,8 @@ export interface AppConfig {
     footprintColors?: FootprintColors | null;
     /** 界面统一字体：内置字体 id 或 serif / sans；null 表示保持默认外观 */
     appFont?: string | null;
+    /** 首次打开时顶栏名字旁的提示是否已经出现过 */
+    toolbarHintSeen?: boolean;
   };
 }
 

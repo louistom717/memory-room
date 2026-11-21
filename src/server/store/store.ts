@@ -46,7 +46,13 @@ function defaultApp(): AppConfig {
     appName: '我的影像室',
     createdAt: now,
     lastOpenedAt: now,
-    ui: { lastPostcardShownOn: null, exhibitionsRetiredAt: null, footprintColors: null, appFont: null },
+    ui: {
+      lastPostcardShownOn: null,
+      exhibitionsRetiredAt: null,
+      footprintColors: null,
+      appFont: null,
+      toolbarHintSeen: false,
+    },
   };
 }
 
@@ -366,6 +372,12 @@ export class Store {
   async setAppFont(font: string | null): Promise<void> {
     await this.update(['app'], (draft) => {
       draft.app.ui.appFont = font;
+    });
+  }
+
+  async markToolbarHintSeen(): Promise<void> {
+    await this.update(['app'], (draft) => {
+      draft.app.ui.toolbarHintSeen = true;
     });
   }
 

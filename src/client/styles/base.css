@@ -259,6 +259,23 @@ select {
   flex: 0 0 auto;
 }
 
+/* 仅首次打开出现一次的名字旁提示；不拦截鼠标，原有交互不变 */
+.topbar-hint {
+  margin-left: 4px;
+  font-size: 11.5px;
+  color: var(--muted);
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  pointer-events: none;
+  user-select: none;
+}
+
+@media (max-width: 720px) {
+  .topbar-hint {
+    display: none;
+  }
+}
+
 .topbar-actions {
   display: flex;
   align-items: center;

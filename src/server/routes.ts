@@ -235,6 +235,7 @@ export async function registerRoutes(app: FastifyInstance, ctx: RouteContext): P
       appName?: unknown;
       footprintColors?: unknown;
       appFont?: unknown;
+      toolbarHintSeen?: unknown;
     };
     if (body.appName !== undefined) {
       const name = asString(body.appName, 'appName').trim();
@@ -250,6 +251,7 @@ export async function registerRoutes(app: FastifyInstance, ctx: RouteContext): P
         await store.setAppFont(font);
       }
     }
+    if (body.toolbarHintSeen === true) await store.markToolbarHintSeen();
     if (body.footprintColors !== undefined) {
       const colors = normalizeFootprintColors(body.footprintColors);
       if (!colors) bad('足迹配色需为三个 #rrggbb 颜色');

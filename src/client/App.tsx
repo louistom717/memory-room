@@ -75,6 +75,18 @@ export default function App() {
     applyAppFont(appFont);
   }, [appFont]);
 
+  const [showNameHint, setShowNameHint] = useState(false);
+  const nameHintRequested = useRef(false);
+  useEffect(() => {
+    if (bootstrapQuery.data?.app.ui.toolbarHintSeen !== false || nameHintRequested.current) return;
+    nameHintRequested.current = true;
+    setShowNameHint(true);
+    void api
+      .markToolbarHintSeen()
+      .then(() => queryClient.invalidateQueries({ queryKey: ['bootstrap'] }))
+      .catch(() => undefined);
+  }, [bootstrapQuery.data, queryClient]);
+
   const contextValue = useMemo(
     () => ({
       bootstrap: bootstrapQuery.data,
@@ -122,6 +134,11 @@ export default function App() {
             >
               ✎
             </button>
+            {showNameHint && (
+              <span className="topbar-hint" aria-hidden="true">
+                ←把光标放到这里来试试
+              </span>
+            )}
           </div>
           <div className="topbar-actions">
             <Link to="/settings" className="topbar-link">

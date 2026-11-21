@@ -144,6 +144,8 @@ export const api = {
   rename: (appName: string) => request<{ app: AppConfig }>('/api/app', jsonInit('PATCH', { appName })),
   saveAppFont: (appFont: string | null) =>
     request<{ app: AppConfig }>('/api/app', jsonInit('PATCH', { appFont })),
+  markToolbarHintSeen: () =>
+    request<{ app: AppConfig }>('/api/app', jsonInit('PATCH', { toolbarHintSeen: true })),
   saveFootprintColors: (footprintColors: FootprintColors) =>
     request<{ app: AppConfig }>('/api/app', jsonInit('PATCH', { footprintColors })),
 
