@@ -59,6 +59,7 @@ function defaultApp(): AppConfig {
       appFont: null,
       toolbarHintSeen: false,
       appTextScale: DEFAULT_APP_TEXT_SCALE,
+      appTextColor: null,
     },
   };
 }
@@ -399,6 +400,12 @@ export class Store {
   async setAppTextScale(scale: number): Promise<void> {
     await this.update(['app'], (draft) => {
       draft.app.ui.appTextScale = parseAppTextScale(scale);
+    });
+  }
+
+  async setAppTextColor(color: string | null): Promise<void> {
+    await this.update(['app'], (draft) => {
+      draft.app.ui.appTextColor = color;
     });
   }
 

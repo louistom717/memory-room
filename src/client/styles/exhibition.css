@@ -976,7 +976,7 @@
 }
 
 .hall-card-empty {
-  color: var(--muted);
+  color: var(--app-text-color, var(--muted));
   font-size: calc(12px * var(--app-text-scale, 1));
 }
 
@@ -1025,11 +1025,11 @@
 .ex-wall-tab i {
   font-style: normal;
   font-size: calc(11px * var(--app-text-scale, 1));
-  color: var(--muted);
+  color: var(--app-text-color, var(--muted));
 }
 
 .ex-wall-tab.is-active {
-  border-color: var(--ink);
+  border-color: var(--app-text-color, var(--ink));
   background: #fff;
 }
 
@@ -1081,7 +1081,7 @@
 
 .ex-wall-add {
   border-style: dashed;
-  color: var(--muted);
+  color: var(--app-text-color, var(--muted));
 }
 
 /* ---------- 第一人称漫游 ---------- */

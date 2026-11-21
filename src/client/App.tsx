@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError } from './api.ts';
 import { applyAppFont } from './lib/appFont.ts';
 import { applyAppTextScale } from './lib/appText.ts';
+import { applyAppTextColor } from './lib/appTextColor.ts';
 import { DEFAULT_APP_NAME } from '../shared/appDefaults.ts';
 import { AppContext, type DrawerOptions } from './state.ts';
 import { PhotoDrawer } from './components/PhotoDrawer.tsx';
@@ -81,6 +82,11 @@ export default function App() {
   useEffect(() => {
     applyAppTextScale(appTextScale);
   }, [appTextScale]);
+
+  const appTextColor = bootstrapQuery.data?.app.ui.appTextColor ?? null;
+  useEffect(() => {
+    applyAppTextColor(appTextColor);
+  }, [appTextColor]);
 
   const [showNameHint, setShowNameHint] = useState(false);
   const nameHintRequested = useRef(false);

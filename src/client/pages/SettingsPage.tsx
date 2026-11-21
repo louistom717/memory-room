@@ -14,6 +14,12 @@ import {
   parseAppTextScale,
 } from '../../shared/appText.ts';
 import { applyAppTextScale } from '../lib/appText.ts';
+import ColorPicker from '../components/ColorPicker.tsx';
+import {
+  APP_TEXT_COLOR_FALLBACK,
+  parseAppTextColor,
+} from '../../shared/appTextColor.ts';
+import { applyAppTextColor } from '../lib/appTextColor.ts';
 import {
   DEFAULT_HOME_BACKGROUND,
   DEFAULT_HOME_BACKGROUND_TRANSPARENCY,
@@ -65,6 +71,10 @@ export default function SettingsPage() {
   const [appTextScale, setAppTextScale] = useState(
     migrateAppTextScale(bootstrap?.app.ui.appTextScale ?? DEFAULT_APP_TEXT_SCALE),
   );
+  const [appTextColor, setAppTextColor] = useState<string | null>(
+    parseAppTextColor(bootstrap?.app.ui.appTextColor),
+  );
+  const textColorSaveTimer = useRef<number | null>(null);
 
   useEffect(() => {
     setAppFont(normalizeFontFamily(bootstrap?.app.ui.appFont) ?? APP_FONT_DEFAULT);
@@ -73,6 +83,17 @@ export default function SettingsPage() {
   useEffect(() => {
     setAppTextScale(migrateAppTextScale(bootstrap?.app.ui.appTextScale ?? DEFAULT_APP_TEXT_SCALE));
   }, [bootstrap?.app.ui.appTextScale]);
+
+  useEffect(() => {
+    setAppTextColor(parseAppTextColor(bootstrap?.app.ui.appTextColor));
+  }, [bootstrap?.app.ui.appTextColor]);
+
+  useEffect(
+    () => () => {
+      if (textColorSaveTimer.current !== null) window.clearTimeout(textColorSaveTimer.current);
+    },
+    [],
+  );
 
   const chooseAppTextScale = async (value: number) => {
     const previous = appTextScale;
@@ -87,6 +108,26 @@ export default function SettingsPage() {
       applyAppTextScale(previous);
       toast((err as ApiError).message, 'error');
     }
+  };
+
+  const chooseAppTextColor = (value: string | null) => {
+    const next = parseAppTextColor(value);
+    setAppTextColor(next);
+    applyAppTextColor(next);
+    // 选色盘拖动时连续触发，防抖后再落盘，避免每一步都写 app.json。
+    if (textColorSaveTimer.current !== null) window.clearTimeout(textColorSaveTimer.current);
+    textColorSaveTimer.current = window.setTimeout(() => {
+      textColorSaveTimer.current = null;
+      void api
+        .saveAppTextColor(next)
+        .then(() => refresh())
+        .catch((err) => {
+          const saved = parseAppTextColor(bootstrap?.app.ui.appTextColor);
+          setAppTextColor(saved);
+          applyAppTextColor(saved);
+          toast((err as ApiError).message, 'error');
+        });
+    }, 250);
   };
 
   const chooseAppFont = async (font: string) => {
@@ -409,6 +450,31 @@ export default function SettingsPage() {
             <p className="muted small">
               1.0 为当前字号；只调整文字，不改变背景图片尺寸。影集、便签、拍立得里单独设置的字号不受影响。
             </p>
+          </div>
+        </section>
+
+        <section className="settings-block">
+          <div className="settings-block-head">
+            <h2>文字颜色</h2>
+            <span className="muted small">全站生效</span>
+          </div>
+          <p className="muted">
+            导航、按钮、标题与正文都会使用这里的颜色。影集、便签、拍立得里单独设置过的颜色保持原样。
+          </p>
+          <div className="settings-text-color">
+            <ColorPicker
+              value={appTextColor ?? APP_TEXT_COLOR_FALLBACK}
+              label="界面文字颜色"
+              onChange={(color) => chooseAppTextColor(color)}
+            />
+            <button
+              type="button"
+              className="btn ghost small"
+              onClick={() => chooseAppTextColor(null)}
+              disabled={appTextColor === null}
+            >
+              恢复默认颜色
+            </button>
           </div>
         </section>
 

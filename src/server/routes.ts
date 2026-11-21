@@ -40,6 +40,7 @@ import type {
 import { buildAlbumPages, normalizeAlbumLayout, normalizePageRatio, PAGE_PRESETS } from '../shared/albumLayout.ts';
 import { normalizeCoverPreset } from '../shared/coverPresets.ts';
 import { normalizeFootprintColors } from '../shared/footprintMap.ts';
+import { normalizeHexColor } from '../shared/color.ts';
 import { normalizeFontFamily } from '../shared/fonts.ts';
 import {
   normalizeAlbumCoverColor,
@@ -237,6 +238,7 @@ export async function registerRoutes(app: FastifyInstance, ctx: RouteContext): P
       appFont?: unknown;
       toolbarHintSeen?: unknown;
       appTextScale?: unknown;
+      appTextColor?: unknown;
     };
     if (body.appName !== undefined) {
       const name = asString(body.appName, 'appName').trim();
@@ -257,6 +259,15 @@ export async function registerRoutes(app: FastifyInstance, ctx: RouteContext): P
       const scale = Number(body.appTextScale);
       if (!Number.isFinite(scale)) bad('文字大小需为数字');
       await store.setAppTextScale(scale);
+    }
+    if (body.appTextColor !== undefined) {
+      if (body.appTextColor === null || body.appTextColor === '') {
+        await store.setAppTextColor(null);
+      } else {
+        const color = normalizeHexColor(body.appTextColor);
+        if (!color) bad('文字颜色需为 #rrggbb');
+        await store.setAppTextColor(color);
+      }
     }
     if (body.footprintColors !== undefined) {
       const colors = normalizeFootprintColors(body.footprintColors);

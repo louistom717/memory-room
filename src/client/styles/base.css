@@ -111,7 +111,7 @@ body,
 body {
   margin: 0;
   background: var(--paper);
-  color: var(--ink);
+  color: var(--app-text-color, var(--ink));
   font-family: var(--app-font, var(--sans));
   font-size: calc(15px * var(--app-text-scale, 1));
   line-height: 1.7;
@@ -161,6 +161,7 @@ p {
 .panel-note-text {
   --app-font: initial;
   --app-text-scale: initial;
+  --app-text-color: initial;
 }
 
 a {
@@ -286,7 +287,7 @@ select {
 .topbar-hint {
   margin-left: 4px;
   font-size: calc(11.5px * var(--app-text-scale, 1));
-  color: var(--muted);
+  color: var(--app-text-color, var(--muted));
   letter-spacing: 0.02em;
   white-space: nowrap;
   pointer-events: none;
@@ -314,7 +315,7 @@ select {
   justify-content: center;
   font-size: calc(20px * var(--app-text-scale, 1));
   line-height: 1;
-  color: var(--ink);
+  color: var(--app-text-color, var(--ink));
   border: 1px solid var(--line);
   background: rgba(255, 255, 255, 0.5);
   transition: transform 180ms var(--ease), background 180ms var(--ease), border-color 180ms var(--ease);
@@ -353,24 +354,24 @@ select {
 
 .btn.ghost {
   background: transparent;
-  color: var(--ink);
+  color: var(--app-text-color, var(--ink));
   border-color: var(--line-strong);
 }
 
 .btn.ghost:hover {
   background: rgba(255, 255, 255, 0.7);
-  border-color: var(--ink);
+  border-color: var(--app-text-color, var(--ink));
 }
 
 .btn.text {
   border-color: transparent;
   background: transparent;
-  color: var(--muted);
+  color: var(--app-text-color, var(--muted));
   padding: 6px 8px;
 }
 
 .btn.text:hover {
-  color: var(--ink);
+  color: var(--app-text-color, var(--ink));
   background: transparent;
 }
 
@@ -405,7 +406,7 @@ select {
 .field > span {
   font-size: calc(12px * var(--app-text-scale, 1));
   letter-spacing: 0.16em;
-  color: var(--muted);
+  color: var(--app-text-color, var(--muted));
   text-transform: uppercase;
 }
 
@@ -437,7 +438,7 @@ select {
   align-items: center;
   gap: 8px;
   font-size: calc(13px * var(--app-text-scale, 1));
-  color: var(--ink-soft);
+  color: var(--app-text-color, var(--ink-soft));
   cursor: pointer;
 }
 
@@ -524,14 +525,14 @@ select {
   padding: 12px 0;
   font-size: calc(13.5px * var(--app-text-scale, 1));
   letter-spacing: 0.1em;
-  color: var(--muted);
+  color: var(--app-text-color, var(--muted));
   border-bottom: 1px solid transparent;
   margin-bottom: -1px;
 }
 
 .tab.active {
-  color: var(--ink);
-  border-bottom-color: var(--ink);
+  color: var(--app-text-color, var(--ink));
+  border-bottom-color: var(--app-text-color, var(--ink));
 }
 
 /* ---------- 照片网格 ---------- */
@@ -586,7 +587,7 @@ select {
 .photo-cell.selected .badge {
   background: var(--ink);
   color: var(--paper);
-  border-color: var(--ink);
+  border-color: var(--app-text-color, var(--ink));
 }
 
 /* ---------- 查看层 ---------- */
@@ -654,7 +655,7 @@ select {
   flex-wrap: wrap;
   gap: 6px 16px;
   font-size: calc(12px * var(--app-text-scale, 1));
-  color: var(--muted);
+  color: var(--app-text-color, var(--muted));
   margin-top: 6px;
 }
 
@@ -672,7 +673,7 @@ select {
 
 .note-item .note-meta {
   font-size: calc(11.5px * var(--app-text-scale, 1));
-  color: var(--muted);
+  color: var(--app-text-color, var(--muted));
   margin-top: 8px;
   display: flex;
   align-items: center;
@@ -732,7 +733,7 @@ select {
 .eyebrow {
   font-size: calc(11.5px * var(--app-text-scale, 1));
   letter-spacing: 0.26em;
-  color: var(--muted);
+  color: var(--app-text-color, var(--muted));
   text-transform: uppercase;
 }
 
@@ -745,7 +746,7 @@ select {
 
 .center-note {
   text-align: center;
-  color: var(--muted);
+  color: var(--app-text-color, var(--muted));
   font-size: calc(13px * var(--app-text-scale, 1));
   padding: 80px 0;
 }
@@ -754,7 +755,7 @@ select {
   width: 18px;
   height: 18px;
   border: 1.5px solid var(--line-strong);
-  border-top-color: var(--ink);
+  border-top-color: var(--app-text-color, var(--ink));
   border-radius: 50%;
   animation: spin 800ms linear infinite;
   display: inline-block;
@@ -788,7 +789,7 @@ select {
 }
 
 .rename-btn {
-  color: var(--muted);
+  color: var(--app-text-color, var(--muted));
   font-size: calc(13px * var(--app-text-scale, 1));
   opacity: 0;
   transition: opacity 180ms var(--ease), color 180ms var(--ease);
@@ -807,12 +808,12 @@ select {
 .topbar-link {
   font-size: calc(12.5px * var(--app-text-scale, 1));
   letter-spacing: 0.1em;
-  color: var(--muted);
+  color: var(--app-text-color, var(--muted));
   padding: 6px 4px;
 }
 
 .topbar-link:hover {
-  color: var(--ink);
+  color: var(--app-text-color, var(--ink));
 }
 
 /* ---------- 弹窗 ---------- */
@@ -862,7 +863,7 @@ select {
 
 .footprint-import-intro {
   margin-top: 10px;
-  color: var(--ink-soft);
+  color: var(--app-text-color, var(--ink-soft));
   font-size: calc(14px * var(--app-text-scale, 1));
   line-height: 1.7;
 }
@@ -906,14 +907,14 @@ select {
 
 .footprint-import-count {
   font-size: calc(12px * var(--app-text-scale, 1));
-  color: var(--ink-soft);
+  color: var(--app-text-color, var(--ink-soft));
   white-space: nowrap;
 }
 
 .footprint-import-notes {
   margin: 16px 0 0;
   padding-left: 16px;
-  color: var(--ink-soft);
+  color: var(--app-text-color, var(--ink-soft));
   font-size: calc(12px * var(--app-text-scale, 1));
   line-height: 1.8;
 }
@@ -921,7 +922,7 @@ select {
 .ref-list {
   margin: 14px 0 0;
   padding-left: 18px;
-  color: var(--ink-soft);
+  color: var(--app-text-color, var(--ink-soft));
   font-size: calc(13px * var(--app-text-scale, 1));
   max-height: 220px;
   overflow: auto;
@@ -942,7 +943,7 @@ select {
 
 .drawer-count {
   font-size: calc(11.5px * var(--app-text-scale, 1));
-  color: var(--muted);
+  color: var(--app-text-color, var(--muted));
   margin-left: auto;
 }
 
@@ -975,7 +976,7 @@ select {
   display: flex;
   justify-content: space-between;
   font-size: calc(12px * var(--app-text-scale, 1));
-  color: var(--muted);
+  color: var(--app-text-color, var(--muted));
   margin-top: 8px;
 }
 
@@ -989,7 +990,7 @@ select {
 .drawer-empty {
   padding: 46px 8px;
   text-align: center;
-  color: var(--ink-soft);
+  color: var(--app-text-color, var(--ink-soft));
   font-family: var(--app-font, var(--serif));
 }
 
@@ -1017,7 +1018,7 @@ select {
 }
 
 .muted {
-  color: var(--muted);
+  color: var(--app-text-color, var(--muted));
 }
 
 /* ---------- 随笔浮层 ---------- */
@@ -1127,7 +1128,7 @@ select {
   border: 1px solid var(--line);
   border-radius: 8px;
   background: #fff;
-  color: var(--ink);
+  color: var(--app-text-color, var(--ink));
   font-size: calc(13px * var(--app-text-scale, 1));
 }
 

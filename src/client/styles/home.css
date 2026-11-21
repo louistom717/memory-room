@@ -24,7 +24,7 @@
 
 .hero-sub {
   margin-top: 12px;
-  color: var(--muted);
+  color: var(--app-text-color, var(--muted));
   font-size: calc(14px * var(--app-text-scale, 1));
   letter-spacing: 0.06em;
 }
@@ -52,7 +52,7 @@
 
 .empty-cta:hover {
   background: #fff;
-  border-color: var(--ink);
+  border-color: var(--app-text-color, var(--ink));
   transform: translateY(-2px);
 }
 
@@ -95,7 +95,7 @@
 }
 
 .entry-desc {
-  color: var(--muted);
+  color: var(--app-text-color, var(--muted));
   font-size: calc(12.5px * var(--app-text-scale, 1));
   margin-top: 6px;
   line-height: 1.6;
@@ -105,7 +105,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  color: var(--muted);
+  color: var(--app-text-color, var(--muted));
 }
 
 .entry-arrow {
@@ -167,7 +167,7 @@
   font-size: calc(15px * var(--app-text-scale, 1));
   letter-spacing: 0.42em;
   text-transform: uppercase;
-  color: var(--muted);
+  color: var(--app-text-color, var(--muted));
   writing-mode: vertical-rl;
 }
 
@@ -329,7 +329,7 @@
   display: block;
   font-size: calc(10px * var(--app-text-scale, 1));
   letter-spacing: 0.3em;
-  color: var(--muted);
+  color: var(--app-text-color, var(--muted));
   margin-bottom: 6px;
 }
 
@@ -423,7 +423,7 @@
 
 .library-count {
   font-size: calc(13px * var(--app-text-scale, 1));
-  color: var(--muted);
+  color: var(--app-text-color, var(--muted));
   letter-spacing: 0.08em;
 }
 
@@ -481,7 +481,7 @@
 .strip-photo span {
   display: block;
   font-size: calc(11.5px * var(--app-text-scale, 1));
-  color: var(--muted);
+  color: var(--app-text-color, var(--muted));
   margin-top: 8px;
 }
 
@@ -508,17 +508,17 @@
 .home-note p {
   font-family: var(--app-font, var(--serif));
   font-size: calc(15px * var(--app-text-scale, 1));
-  color: var(--ink-soft);
+  color: var(--app-text-color, var(--ink-soft));
 }
 
 .home-note span {
   font-size: calc(11.5px * var(--app-text-scale, 1));
-  color: var(--muted);
+  color: var(--app-text-color, var(--muted));
   white-space: nowrap;
 }
 
 .home-note:hover p {
-  color: var(--ink);
+  color: var(--app-text-color, var(--ink));
 }
 
 .home-reminder {
@@ -535,7 +535,7 @@
   flex: 0 0 auto;
   font-family: var(--app-font, var(--serif));
   font-size: calc(13px * var(--app-text-scale, 1));
-  color: var(--ink);
+  color: var(--app-text-color, var(--ink));
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -551,7 +551,7 @@
 
 .reminder-text {
   font-size: calc(12.5px * var(--app-text-scale, 1));
-  color: var(--muted);
+  color: var(--app-text-color, var(--muted));
 }
 
 .home-foot {
@@ -636,7 +636,7 @@
 .postcard-line {
   font-family: var(--app-font, var(--serif));
   font-size: calc(14px * var(--app-text-scale, 1));
-  color: var(--ink-soft);
+  color: var(--app-text-color, var(--ink-soft));
 }
 
 .postcard-actions {

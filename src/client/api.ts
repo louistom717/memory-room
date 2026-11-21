@@ -148,6 +148,8 @@ export const api = {
     request<{ app: AppConfig }>('/api/app', jsonInit('PATCH', { toolbarHintSeen: true })),
   saveAppTextScale: (appTextScale: number) =>
     request<{ app: AppConfig }>('/api/app', jsonInit('PATCH', { appTextScale })),
+  saveAppTextColor: (appTextColor: string | null) =>
+    request<{ app: AppConfig }>('/api/app', jsonInit('PATCH', { appTextColor })),
   saveFootprintColors: (footprintColors: FootprintColors) =>
     request<{ app: AppConfig }>('/api/app', jsonInit('PATCH', { footprintColors })),
 

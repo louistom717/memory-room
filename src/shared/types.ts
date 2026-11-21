@@ -394,6 +394,8 @@ export interface AppConfig {
     toolbarHintSeen?: boolean;
     /** 界面文字倍率；1 表示保持现有字号，可调 1.0–2.5 */
     appTextScale?: number;
+    /** 界面文字颜色（#rrggbb）；null 表示保持现有墨色 */
+    appTextColor?: string | null;
   };
 }
 
