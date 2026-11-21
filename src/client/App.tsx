@@ -3,6 +3,7 @@ import { Link, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError } from './api.ts';
 import { applyAppFont } from './lib/appFont.ts';
+import { DEFAULT_APP_NAME } from '../shared/appDefaults.ts';
 import { AppContext, type DrawerOptions } from './state.ts';
 import { PhotoDrawer } from './components/PhotoDrawer.tsx';
 import { PhotoViewer } from './components/PhotoViewer.tsx';
@@ -99,7 +100,7 @@ export default function App() {
     [bootstrapQuery.data, toast, openDrawer, refresh],
   );
 
-  const appName = bootstrapQuery.data?.app.appName ?? '我的影像室';
+  const appName = bootstrapQuery.data?.app.appName ?? DEFAULT_APP_NAME;
 
   const submitRename = async () => {
     const name = nameDraft.trim();

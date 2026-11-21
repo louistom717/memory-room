@@ -15,6 +15,7 @@ import {
 } from '../../shared/schemas.ts';
 import type { AppConfig, DataState, FootprintColors } from '../../shared/types.ts';
 import { nowIso } from '../../shared/dates.ts';
+import { DEFAULT_APP_NAME } from '../../shared/appDefaults.ts';
 import { normalizeExhibition } from '../../shared/exhibition.ts';
 import { normalizeAlbumRecord } from '../../shared/albumModel.ts';
 import { migrateFootprintColors } from '../../shared/footprintMap.ts';
@@ -43,7 +44,7 @@ function defaultApp(): AppConfig {
   const now = nowIso();
   return {
     schemaVersion: SCHEMA_VERSION,
-    appName: '我的影像室',
+    appName: DEFAULT_APP_NAME,
     createdAt: now,
     lastOpenedAt: now,
     ui: {

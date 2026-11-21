@@ -4,6 +4,7 @@ import path from 'node:path';
 import { buildServer } from './app.ts';
 import { listenWithFallback } from './ports.ts';
 import { resolveDataDir } from './store/paths.ts';
+import { DEFAULT_APP_NAME } from '../shared/appDefaults.ts';
 
 const START_PORT = Number(process.env.PORT || 5178);
 const HOST = '127.0.0.1';
@@ -25,7 +26,7 @@ async function main(): Promise<void> {
     if (actualPort !== START_PORT) {
       console.log(`端口 ${START_PORT} 被占用，已改用 ${actualPort}`);
     }
-    console.log(`\n  我的影像室已启动\n  监听地址：http://${HOST}:${actualPort}\n  数据目录：${dataDir}\n`);
+    console.log(`\n  ${DEFAULT_APP_NAME}已启动\n  监听地址：http://${HOST}:${actualPort}\n  数据目录：${dataDir}\n`);
     if (store.alerts.length > 0) {
       for (const alert of store.alerts) console.warn(`[${alert.level}] ${alert.message}`);
     }

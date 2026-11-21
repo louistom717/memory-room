@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { api, thumbUrl } from '../api.ts';
 import { useApp } from '../state.ts';
 import { excerpt, formatDateCN, formatShortDate, greetingFor, weekdayCN } from '../lib/format.ts';
+import { DEFAULT_APP_NAME } from '../../shared/appDefaults.ts';
 import {
   HOME_BACKGROUND_KEY,
   HOME_BACKGROUND_TRANSPARENCY_KEY,
@@ -73,7 +74,7 @@ export default function HomePage() {
             {formatDateCN(todayKey)} · {weekdayCN(todayKey)}
           </p>
           <h1>
-            {greetingFor()}，{bootstrap?.app.appName ?? '我的影像室'}
+            {greetingFor()}，{bootstrap?.app.appName ?? DEFAULT_APP_NAME}
           </h1>
           <p className="hero-sub">这里放着你的照片，和照片没有说完的话。</p>
         </header>
