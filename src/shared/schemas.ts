@@ -249,6 +249,7 @@ export const wallItemSchema = z.discriminatedUnion('type', [
       showDate: z.boolean().optional(),
       dateText: z.string().optional(),
       dateFont: z.string().optional(),
+      dateSize: z.number().optional(),
       dateX: z.number().optional(),
       dateY: z.number().optional(),
     })

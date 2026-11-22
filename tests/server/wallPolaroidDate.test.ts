@@ -42,14 +42,15 @@ describe('随心贴：拍立得日期持久化', () => {
     await cleanupDir(dir);
   });
 
-  it('显示开关、手填日期、字体与位置保存后重启仍在', async () => {
+  it('显示开关、手填日期、字体、字号与位置保存后仍在', async () => {
     const wall = await getWall();
     const res = await saveWall(
       [
         polaroid('date-1', {
           showDate: true,
           dateText: '2026-11-22',
-          dateFont: 'fz-shuti',
+          dateFont: 'date-hand',
+          dateSize: 2.5,
           dateX: 42.5,
           dateY: 28.25,
         }),
@@ -60,7 +61,8 @@ describe('随心贴：拍立得日期持久化', () => {
     const saved = res.json().items[0];
     expect(saved.showDate).toBe(true);
     expect(saved.dateText).toBe('2026.11.22');
-    expect(saved.dateFont).toBe('fz-shuti');
+    expect(saved.dateFont).toBe('date-hand');
+    expect(saved.dateSize).toBe(2.5);
     expect(saved.dateX).toBe(42.5);
     expect(saved.dateY).toBe(28.25);
 
@@ -69,10 +71,33 @@ describe('随心贴：拍立得日期持久化', () => {
     expect(item).toMatchObject({
       showDate: true,
       dateText: '2026.11.22',
-      dateFont: 'fz-shuti',
+      dateFont: 'date-hand',
+      dateSize: 2.5,
       dateX: 42.5,
       dateY: 28.25,
     });
+  });
+
+  it('日期字号默认 1、放大不设上限，0 与负数回退默认且不写坏旧数据', async () => {
+    const wall = await getWall();
+    const res = await saveWall(
+      [
+        polaroid('size-1', { showDate: true, dateSize: 8 }),
+        polaroid('size-2', { showDate: true, dateSize: 120 }),
+        polaroid('size-3', { showDate: true, dateSize: 0 }),
+        polaroid('size-4', { showDate: true, dateSize: -2 }),
+        // 旧数据没有 dateSize，保存后也不应凭空多出字段
+        polaroid('size-5', { showDate: true }),
+      ],
+      wall.wall.currentWallId,
+    );
+    expect(res.statusCode).toBe(200);
+    const items = res.json().items as { id: string; dateSize?: number }[];
+    expect(items.find((item) => item.id === 'size-1')?.dateSize).toBe(8);
+    expect(items.find((item) => item.id === 'size-2')?.dateSize).toBe(120);
+    expect(items.find((item) => item.id === 'size-3')?.dateSize).toBe(1);
+    expect(items.find((item) => item.id === 'size-4')?.dateSize).toBe(1);
+    expect(items.find((item) => item.id === 'size-5')?.dateSize).toBeUndefined();
   });
 
   it('日期位置越界会夹到 0～100，未勾选时不写入日期字段', async () => {

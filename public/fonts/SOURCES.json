@@ -1,5 +1,5 @@
 {
-  "note": "随应用打包的九款开源英文字体。开发期一次性下载并提交进仓库，运行期从 /fonts/ofl 本地自托管，不引用任何在线字体服务；字体选择列表与 PDF 导出共用这里的同一份文件。变量字体用 fontTools varLib.instancer 固定为 wght=400 的静态实例（Source Sans 3 与 Roboto 使用官方静态 Regular，未修改）。",
+  "note": "随应用打包的九款开源英文字体，以及四款拍立得日期专用字体。开发期一次性下载并提交进仓库，运行期从 /fonts/ofl 本地自托管，不引用任何在线字体服务；字体选择列表与 PDF 导出共用这里的同一份文件。变量字体用 fontTools varLib.instancer 固定为 wght=400 的静态实例（Source Sans 3 与 Roboto 使用官方静态 Regular，未修改）；日期字体中的 Playfair Display 保留变量字重轴，供 CSS 直接使用。",
   "fonts": [
     {
       "file": "public/fonts/ofl/Inter.ttf",
@@ -99,6 +99,52 @@
       "licenseUrl": "https://openfontlicense.org",
       "licenseFile": "public/fonts/ofl/LICENSE-NunitoSans.txt",
       "modifications": "fontTools varLib.instancer 固定 wght=400、wdth=100、opsz=12、YTLC=500，并更新 name 表为 Regular；字形未改动。"
+    }
+  ],
+  "dateFonts": [
+    {
+      "file": "public/fonts/ofl/SpecialElite-Regular.ttf",
+      "title": "Special Elite Regular（日期字体：复古打字）",
+      "source": "Google Fonts 仓库 apache/specialelite/SpecialElite-Regular.ttf",
+      "url": "https://github.com/google/fonts/tree/main/apache/specialelite",
+      "version": "Special Elite 1.001",
+      "license": "Apache License 2.0",
+      "licenseUrl": "https://www.apache.org/licenses/LICENSE-2.0",
+      "licenseFile": "public/fonts/ofl/LICENSE-SpecialElite.txt",
+      "modifications": "未修改，直接使用官方静态 Regular 文件；已确认包含 0-9 数字字形。"
+    },
+    {
+      "file": "public/fonts/ofl/PlayfairDisplay.ttf",
+      "title": "Playfair Display（日期字体：优雅衬线）",
+      "source": "Google Fonts 仓库 ofl/playfairdisplay/PlayfairDisplay[wght].ttf",
+      "url": "https://github.com/google/fonts/tree/main/ofl/playfairdisplay",
+      "version": "Playfair Display 1.203",
+      "license": "SIL Open Font License 1.1（保留字体名 Playfair Display）",
+      "licenseUrl": "https://openfontlicense.org",
+      "licenseFile": "public/fonts/ofl/LICENSE-PlayfairDisplay.txt",
+      "modifications": "保留原始变量字重轴（wght 300-900），未修改字形；已确认包含 0-9 数字字形。"
+    },
+    {
+      "file": "public/fonts/ofl/PoiretOne-Regular.ttf",
+      "title": "Poiret One Regular（日期字体：装饰艺术）",
+      "source": "Google Fonts 仓库 ofl/poiretone/PoiretOne-Regular.ttf",
+      "url": "https://github.com/google/fonts/tree/main/ofl/poiretone",
+      "version": "Poiret One 1.101",
+      "license": "SIL Open Font License 1.1（保留字体名 Poiret One）",
+      "licenseUrl": "https://openfontlicense.org",
+      "licenseFile": "public/fonts/ofl/LICENSE-PoiretOne.txt",
+      "modifications": "未修改，直接使用官方静态 Regular 文件；已确认包含 0-9 数字字形。"
+    },
+    {
+      "file": "public/fonts/ofl/RockSalt-Regular.ttf",
+      "title": "Rock Salt Regular（日期字体：随性手写）",
+      "source": "Google Fonts 仓库 apache/rocksalt/RockSalt-Regular.ttf",
+      "url": "https://github.com/google/fonts/tree/main/apache/rocksalt",
+      "version": "Rock Salt 1.001",
+      "license": "Apache License 2.0",
+      "licenseUrl": "https://www.apache.org/licenses/LICENSE-2.0",
+      "licenseFile": "public/fonts/ofl/LICENSE-RockSalt.txt",
+      "modifications": "未修改，直接使用官方静态 Regular 文件；已确认包含 0-9 数字字形。"
     }
   ]
 }

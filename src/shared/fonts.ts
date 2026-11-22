@@ -400,9 +400,58 @@ export const EN_FONTS: FontOption[] = [
   },
 ];
 
+/**
+ * 拍立得日期专用字体：只出现在日期字体选择器里，不挤占影集/便签的字体列表。
+ * 四款文件都随应用打包，数字字形经过确认，不依赖本机安装。
+ */
+export const DATE_FONTS: FontOption[] = [
+  {
+    id: 'date-typewriter',
+    label: '复古打字',
+    lang: 'en',
+    stack: ['Special Elite', 'Courier New', 'monospace'],
+    fallback: 'serif',
+    files: ['SpecialElite-Regular.ttf'],
+    bundledFile: 'ofl/SpecialElite-Regular.ttf',
+    bundledLicense: 'ofl/LICENSE-SpecialElite.txt',
+  },
+  {
+    id: 'date-editorial',
+    label: '优雅衬线',
+    lang: 'en',
+    stack: ['Playfair Display', 'Didot', 'Georgia', 'serif'],
+    fallback: 'serif',
+    files: ['PlayfairDisplay.ttf'],
+    bundledFile: 'ofl/PlayfairDisplay.ttf',
+    bundledLicense: 'ofl/LICENSE-PlayfairDisplay.txt',
+  },
+  {
+    id: 'date-deco',
+    label: '装饰艺术',
+    lang: 'en',
+    stack: ['Poiret One', 'Futura', 'Century Gothic', 'sans-serif'],
+    fallback: 'sans',
+    files: ['PoiretOne-Regular.ttf'],
+    bundledFile: 'ofl/PoiretOne-Regular.ttf',
+    bundledLicense: 'ofl/LICENSE-PoiretOne.txt',
+  },
+  {
+    id: 'date-hand',
+    label: '随性手写',
+    lang: 'en',
+    stack: ['Rock Salt', 'Bradley Hand', 'Comic Sans MS', 'cursive'],
+    fallback: 'sans',
+    files: ['RockSalt-Regular.ttf'],
+    bundledFile: 'ofl/RockSalt-Regular.ttf',
+    bundledLicense: 'ofl/LICENSE-RockSalt.txt',
+  },
+];
+
 export const TEXT_FONTS: FontOption[] = [...ZH_FONTS, ...EN_FONTS];
 
-const FONT_BY_ID = new Map(TEXT_FONTS.map((font) => [font.id, font]));
+const FONT_BY_ID = new Map(
+  [...TEXT_FONTS, ...DATE_FONTS].map((font) => [font.id, font]),
+);
 
 export function fontOption(id: unknown): FontOption | undefined {
   return typeof id === 'string' ? FONT_BY_ID.get(id) : undefined;

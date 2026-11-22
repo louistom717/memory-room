@@ -21,6 +21,8 @@ import {
   WALL_POLAROID_DATE_DEFAULT_X,
   WALL_POLAROID_DATE_DEFAULT_Y,
   WALL_POLAROID_DATE_FONTS,
+  WALL_POLAROID_DATE_SIZE_MIN,
+  WALL_POLAROID_DATE_SIZE_SLIDER_MAX,
   WALL_SHAPE_BASE,
   WALL_TEXT_BASE,
   WALL_TEXT_DEFAULT_COLOR,
@@ -48,11 +50,13 @@ import {
   nextWallPlacement,
   formatWallPolaroidDate,
   normalizeCustomPapers,
+  normalizePolaroidDateSize,
   normalizeWallPoint,
   normalizeWallPolaroidDate,
   normalizeWallpaper,
   panWallView,
   patchWallNote,
+  polaroidDateFontSize,
   polaroidShapeFor,
   resizeWallShape,
   upsertWallNote,
@@ -208,6 +212,58 @@ function ShapeGraphic({
 function todayMonthDay(): { month: number; day: number } {
   const now = new Date();
   return { month: now.getMonth() + 1, day: now.getDate() };
+}
+
+/** 日期字号倍率：滑块覆盖常用范围，输入框可以直接放大到任意倍数。 */
+function PolaroidDateSizeField({
+  value,
+  onChange,
+}: {
+  value?: number;
+  onChange: (size: number) => void;
+}) {
+  const size = normalizePolaroidDateSize(value);
+  const [draft, setDraft] = useState(String(size));
+  useEffect(() => {
+    setDraft(String(size));
+  }, [size]);
+  const sliderMax = Math.max(WALL_POLAROID_DATE_SIZE_SLIDER_MAX, size);
+  const commit = (raw: string) => {
+    const next = normalizePolaroidDateSize(raw);
+    setDraft(String(next));
+    if (next !== size) onChange(next);
+  };
+  return (
+    <div className="wall-field">
+      <span>
+        日期字号
+        <em>{Math.round(size * 100)}%</em>
+      </span>
+      <div className="wall-date-size">
+        <input
+          type="range"
+          min={WALL_POLAROID_DATE_SIZE_MIN}
+          max={sliderMax}
+          step={0.05}
+          value={Math.min(size, sliderMax)}
+          aria-label="拖动调整日期字号"
+          onChange={(event) => onChange(normalizePolaroidDateSize(event.target.value))}
+        />
+        <input
+          type="number"
+          min={WALL_POLAROID_DATE_SIZE_MIN}
+          step={0.1}
+          value={draft}
+          aria-label="日期字号倍率"
+          onChange={(event) => setDraft(event.target.value)}
+          onBlur={(event) => commit(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter') event.currentTarget.blur();
+          }}
+        />
+      </div>
+    </div>
+  );
 }
 
 interface WallSaveDraft {
@@ -1681,7 +1737,7 @@ export default function WallPage() {
                                 WALL_POLAROID_DATE_DEFAULT_Y,
                               )}%`,
                               fontFamily: fontStack(item.dateFont ?? 'serif'),
-                              fontSize: `${Math.max(9, 11 * item.scale)}px`,
+                              fontSize: `${polaroidDateFontSize(item.scale, item.dateSize)}px`,
                             }}
                             onPointerDown={(event) => beginPolaroidDateDrag(event, item)}
                           >
@@ -1912,16 +1968,27 @@ export default function WallPage() {
                                 className={`wall-date-font${
                                   (selected.dateFont ?? 'serif') === preset.id ? ' is-active' : ''
                                 }`}
-                                style={{ fontFamily: fontStack(preset.id) }}
                                 onClick={() =>
                                   updateSelected({ dateFont: preset.id } as Partial<WallItem>)
                                 }
                               >
-                                {preset.label}
+                                <span
+                                  className="wall-date-font-sample"
+                                  style={{ fontFamily: fontStack(preset.id) }}
+                                >
+                                  2026.11.22
+                                </span>
+                                <span className="wall-date-font-label">{preset.label}</span>
                               </button>
                             ))}
                           </div>
                         </div>
+                        <PolaroidDateSizeField
+                          value={selected.dateSize}
+                          onChange={(dateSize) =>
+                            updateSelected({ dateSize } as Partial<WallItem>)
+                          }
+                        />
                         {wallPolaroidDateText(selected, selectedPhoto) ? null : (
                           <p className="wall-hint">这张照片没有拍摄日期，请手动填写。</p>
                         )}

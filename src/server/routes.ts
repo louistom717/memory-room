@@ -75,6 +75,7 @@ import {
   normalizeCustomPapers,
   normalizePaperColor,
   normalizePaperImage,
+  normalizePolaroidDateSize,
   normalizeShapePoints,
   normalizeShapeVertices,
   normalizeShapeRotation,
@@ -1689,6 +1690,10 @@ function normalizeWallItem(item: Record<string, unknown>): WallItem {
       ...(item.showDate === true ? { showDate: true } : {}),
       ...(dateText ? { dateText } : {}),
       ...(dateFont ? { dateFont } : {}),
+      // 字号倍率保留在拍立得上，关掉日期再打开也不用重调；旧数据没有就不写
+      ...(item.dateSize === undefined
+        ? {}
+        : { dateSize: normalizePolaroidDateSize(item.dateSize) }),
       ...(item.showDate === true
         ? {
             dateX: clampPolaroidDatePosition(item.dateX, WALL_POLAROID_DATE_DEFAULT_X),

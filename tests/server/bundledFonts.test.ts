@@ -3,7 +3,7 @@ import path from 'node:path';
 import fontkit from '@pdf-lib/fontkit';
 import { PDFDocument, PDFName } from 'pdf-lib';
 import { describe, expect, it } from 'vitest';
-import { EN_FONTS } from '../../src/shared/fonts.ts';
+import { DATE_FONTS, EN_FONTS } from '../../src/shared/fonts.ts';
 import type { Album } from '../../src/shared/types.ts';
 import { renderAlbumPdf } from '../../src/server/media/pdf.ts';
 
@@ -20,6 +20,13 @@ const BUNDLED = [
   { id: 'libre-bodoni', file: 'ofl/LibreBodoni.ttf', family: 'Libre Bodoni', license: 'SIL Open Font License' },
   { id: 'roboto', file: 'ofl/Roboto.ttf', family: 'Roboto', license: 'Apache License' },
   { id: 'nunito-sans', file: 'ofl/NunitoSans.ttf', family: 'Nunito Sans', license: 'SIL Open Font License' },
+];
+
+const DATE_BUNDLED = [
+  { id: 'date-typewriter', file: 'ofl/SpecialElite-Regular.ttf', family: 'Special Elite', license: 'Apache License' },
+  { id: 'date-editorial', file: 'ofl/PlayfairDisplay.ttf', family: 'Playfair Display', license: 'SIL Open Font License' },
+  { id: 'date-deco', file: 'ofl/PoiretOne-Regular.ttf', family: 'Poiret One', license: 'SIL Open Font License' },
+  { id: 'date-hand', file: 'ofl/RockSalt-Regular.ttf', family: 'Rock Salt', license: 'Apache License' },
 ];
 
 function walk(dir: string, out: string[] = []): string[] {
@@ -67,6 +74,46 @@ describe('内置开源字体：打包、可用性、离线与 PDF 嵌入', () =>
     expect(sources.fonts).toHaveLength(BUNDLED.length);
     for (const item of BUNDLED) {
       const entry = sources.fonts.find((font) => font.file === `public/fonts/${item.file}`);
+      expect(entry).toBeDefined();
+      expect(entry?.source.length).toBeGreaterThan(0);
+      expect(entry?.url).toMatch(/^https:\/\/github\.com\//);
+      expect(entry?.version).toMatch(/\d+\.\d+/);
+      expect(entry?.license).toContain(item.license);
+      expect(existsSync(path.join(root, ...(entry?.licenseFile ?? '').split('/')))).toBe(true);
+    }
+  });
+
+  it('四款拍立得日期字体随仓库提交，数字字形可用且来源许可齐全', () => {
+    const sources = JSON.parse(readFileSync(path.join(fontDir, 'SOURCES.json'), 'utf8')) as {
+      dateFonts: {
+        file: string;
+        source: string;
+        url: string;
+        version: string;
+        license: string;
+        licenseFile: string;
+      }[];
+    };
+    expect(sources.dateFonts).toHaveLength(DATE_BUNDLED.length);
+    for (const item of DATE_BUNDLED) {
+      const file = path.join(fontDir, ...item.file.split('/'));
+      expect(existsSync(file)).toBe(true);
+      const font = fontkit.create(readFileSync(file)) as unknown as {
+        familyName: string;
+        characterSet: number[];
+      };
+      expect(font.familyName).toBe(item.family);
+      for (let digit = 0; digit <= 9; digit += 1) {
+        expect(font.characterSet).toContain(48 + digit);
+      }
+
+      const option = DATE_FONTS.find((entry) => entry.id === item.id);
+      expect(option?.bundledFile).toBe(item.file);
+      const license = path.join(fontDir, ...(option?.bundledLicense ?? '').split('/'));
+      expect(existsSync(license)).toBe(true);
+      expect(readFileSync(license, 'utf8')).toContain(item.license);
+
+      const entry = sources.dateFonts.find((font) => font.file === `public/fonts/${item.file}`);
       expect(entry).toBeDefined();
       expect(entry?.source.length).toBeGreaterThan(0);
       expect(entry?.url).toMatch(/^https:\/\/github\.com\//);

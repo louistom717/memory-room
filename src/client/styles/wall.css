@@ -733,26 +733,69 @@
   accent-color: #a9743f;
 }
 
-/* 日期字体预设：按钮本身用对应字体渲染，选了立刻生效 */
+/* 日期字体预设：每个按钮先用数字示例展示字形，差异一眼可见 */
 .wall-date-fonts {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 6px;
 }
 
 .wall-date-font {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
   border: 1px solid rgba(90, 72, 50, 0.24);
   background: #fffdf7;
-  padding: 5px 9px;
-  font-size: calc(13px * var(--app-text-scale, 1));
+  padding: 6px 4px;
+  font-family: inherit;
   color: var(--app-text-color, #4a3d2c);
   cursor: pointer;
+}
+
+.wall-date-font-sample {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: calc(14px * var(--app-text-scale, 1));
+  line-height: 1.2;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.wall-date-font-label {
+  font-size: calc(10.5px * var(--app-text-scale, 1));
+  letter-spacing: 0.08em;
+  color: var(--app-text-color, rgba(58, 50, 42, 0.6));
 }
 
 .wall-date-font.is-active {
   border-color: #c1743c;
   color: #a85f2c;
   box-shadow: inset 0 0 0 1px rgba(193, 116, 60, 0.35);
+}
+
+.wall-date-font.is-active .wall-date-font-label {
+  color: #a85f2c;
+}
+
+/* 日期字号：滑块负责常用倍率，右侧输入框可以继续放大 */
+.wall-date-size {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 74px;
+  gap: 8px;
+  align-items: center;
+}
+
+.wall-date-size input[type='number'] {
+  width: 100%;
+  border: 1px solid rgba(90, 72, 50, 0.24);
+  background: #fffdf7;
+  padding: 6px 8px;
+  font-size: calc(12.5px * var(--app-text-scale, 1));
+  font-family: var(--app-font, var(--serif));
+  color: #3a322a;
+  text-align: right;
 }
 
 .wall-line-styles {

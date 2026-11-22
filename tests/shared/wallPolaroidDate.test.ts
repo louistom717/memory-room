@@ -3,11 +3,15 @@ import {
   WALL_POLAROID_DATE_DEFAULT_X,
   WALL_POLAROID_DATE_DEFAULT_Y,
   WALL_POLAROID_DATE_FONTS,
+  WALL_POLAROID_DATE_SIZE_DEFAULT,
   clampPolaroidDatePosition,
   formatWallPolaroidDate,
+  normalizePolaroidDateSize,
   normalizeWallPolaroidDate,
+  polaroidDateFontSize,
   wallPolaroidDateText,
 } from '../../src/shared/wall.ts';
+import { DATE_FONTS, fontStack, normalizeFontFamily } from '../../src/shared/fonts.ts';
 
 describe('随心贴：拍立得日期', () => {
   it('EXIF 日期转成相纸上的点分格式', () => {
@@ -55,12 +59,53 @@ describe('随心贴：拍立得日期', () => {
     );
   });
 
-  it('提供常规、简洁、手写、楷体几种日期字体预设', () => {
+  it('日期字体预设风格差异明显，并包含真正随性的手写体', () => {
     expect(WALL_POLAROID_DATE_FONTS.map((preset) => preset.id)).toEqual([
       'serif',
       'sans',
-      'fz-shuti',
-      'st-kaiti',
+      'date-typewriter',
+      'date-editorial',
+      'date-deco',
+      'date-hand',
     ]);
+    expect(WALL_POLAROID_DATE_FONTS.map((preset) => preset.label)).toContain('随性手写');
+  });
+
+  it('日期专用字体全部随应用打包，不依赖本机安装', () => {
+    expect(DATE_FONTS.map((font) => font.id)).toEqual([
+      'date-typewriter',
+      'date-editorial',
+      'date-deco',
+      'date-hand',
+    ]);
+    for (const font of DATE_FONTS) {
+      expect(font.bundledFile).toMatch(/^ofl\//);
+      expect(font.bundledLicense).toMatch(/^ofl\//);
+      expect(normalizeFontFamily(font.id)).toBe(font.id);
+      // 打包字体在 CSS 里用 MR 前缀的独立族名，避免本机同名族抢先
+      expect(fontStack(font.id)).toContain('MR');
+    }
+  });
+
+  it('日期字号倍率默认 1，只挡 0 与负数，放大不设上限', () => {
+    expect(WALL_POLAROID_DATE_SIZE_DEFAULT).toBe(1);
+    expect(normalizePolaroidDateSize(undefined)).toBe(1);
+    expect(normalizePolaroidDateSize(0)).toBe(1);
+    expect(normalizePolaroidDateSize(-3)).toBe(1);
+    expect(normalizePolaroidDateSize('bad')).toBe(1);
+    expect(normalizePolaroidDateSize(2.5)).toBe(2.5);
+    expect(normalizePolaroidDateSize(120)).toBe(120);
+    expect(normalizePolaroidDateSize(1.23456)).toBe(1.235);
+  });
+
+  it('默认倍率下日期字号与旧版一致，放大后按倍率增长', () => {
+    expect(polaroidDateFontSize(1)).toBe(11);
+    expect(polaroidDateFontSize(1, 1)).toBe(11);
+    expect(polaroidDateFontSize(2)).toBe(22);
+    expect(polaroidDateFontSize(1, 2)).toBe(22);
+    expect(polaroidDateFontSize(1, 0)).toBe(11);
+    expect(polaroidDateFontSize(1, 120)).toBe(1320);
+    // 小相纸仍保留 9px 下限，与旧版一致
+    expect(polaroidDateFontSize(0.5)).toBe(9);
   });
 });

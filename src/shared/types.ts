@@ -276,6 +276,8 @@ export interface WallPolaroidItem {
   dateText?: string;
   /** 日期字体（内置字体 id 或 serif / sans）；缺省时沿用默认衬线 */
   dateFont?: string;
+  /** 日期字号倍率；缺省为 1，保持原有大小，放大不设上限 */
+  dateSize?: number;
   /** 日期文本在相纸内的相对位置（0～100），默认落在相纸下方空白处 */
   dateX?: number;
   dateY?: number;

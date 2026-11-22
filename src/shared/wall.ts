@@ -303,17 +303,49 @@ export function polaroidShapeFor(
   return { width: 1, height: clampWallShape(frameHeight / WALL_POLAROID_BASE) };
 }
 
-/** 拍立得日期可选的几种数字字体，沿用应用内置字体栈。 */
+/**
+ * 拍立得日期字体预设：默认衬线保持旧数据观感，其余四款风格拉开明显差异，
+ * 其中「随性手写」是真正潦草的手写体，而不是规整楷体。
+ */
 export const WALL_POLAROID_DATE_FONTS = [
-  { id: 'serif', label: '常规' },
-  { id: 'sans', label: '简洁' },
-  { id: 'fz-shuti', label: '手写' },
-  { id: 'st-kaiti', label: '楷体' },
+  { id: 'serif', label: '默认衬线' },
+  { id: 'sans', label: '简洁无衬线' },
+  { id: 'date-typewriter', label: '复古打字' },
+  { id: 'date-editorial', label: '优雅衬线' },
+  { id: 'date-deco', label: '装饰艺术' },
+  { id: 'date-hand', label: '随性手写' },
 ] as const;
 
 /** 日期默认落在相纸下方空白处，水平居中。 */
 export const WALL_POLAROID_DATE_DEFAULT_X = 50;
 export const WALL_POLAROID_DATE_DEFAULT_Y = 86;
+
+/** 日期字号倍率：默认 1，保持旧版视觉不变。 */
+export const WALL_POLAROID_DATE_SIZE_DEFAULT = 1;
+/** 界面滑块允许缩到的最小倍率；输入框仍可手填更小的正数。 */
+export const WALL_POLAROID_DATE_SIZE_MIN = 0.4;
+/** 滑块常规上限；需要更大时用输入框，服务端不设上限。 */
+export const WALL_POLAROID_DATE_SIZE_SLIDER_MAX = 5;
+
+/**
+ * 日期字号倍率归一化：缺省、非数字、0 与负数回退到 1，
+ * 其余正数原样保留（最多三位小数），不夹上限。
+ */
+export function normalizePolaroidDateSize(value: unknown): number {
+  const n = Number(value);
+  if (!Number.isFinite(n) || n <= 0) return WALL_POLAROID_DATE_SIZE_DEFAULT;
+  const rounded = Math.round(n * 1000) / 1000;
+  return rounded > 0 ? rounded : WALL_POLAROID_DATE_SIZE_DEFAULT;
+}
+
+/**
+ * 相纸上的日期字号（px）：基准 11px 随相纸缩放，再乘字号倍率。
+ * 默认倍率下与旧版 Math.max(9, 11 * scale) 完全一致。
+ */
+export function polaroidDateFontSize(scale: number, size?: number): number {
+  const base = Math.max(9, 11 * (Number.isFinite(scale) ? scale : 1));
+  return Math.round(base * normalizePolaroidDateSize(size) * 100) / 100;
+}
 
 /** 把 EXIF 的 2026-11-22 日期转成相纸上的 2026.11.22。 */
 export function formatWallPolaroidDate(value: string | null | undefined): string | null {
