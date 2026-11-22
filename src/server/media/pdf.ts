@@ -1,5 +1,7 @@
+import { existsSync } from 'node:fs';
 import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import fontkit from '@pdf-lib/fontkit';
 import { PDFDocument, rgb, type PDFFont, type PDFImage, type PDFPage } from 'pdf-lib';
 import sharp from 'sharp';
@@ -24,7 +26,54 @@ import { createFontResolver } from './systemFonts.ts';
 import { StoreError } from '../store/store.ts';
 
 const MM = 2.834645669;
-const FONT_DIR = path.resolve(process.env.MEMORY_FONT_DIR || path.join(process.cwd(), 'public', 'fonts'));
+
+/** 源码运行（src/server/media）与交付产物（dist-server/server/media）向上三级都是应用根目录。 */
+const APP_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
+
+export interface FontDirOptions {
+  env?: NodeJS.ProcessEnv;
+  cwd?: string;
+  appRoot?: string;
+}
+
+/**
+ * PDF 字体目录的探测顺序：显式 MEMORY_FONT_DIR → 工作目录 public/fonts → 工作目录 dist/fonts
+ * → 应用根目录 public/fonts → 应用根目录 dist/fonts。
+ * 交付包里没有 public，构建时 public/fonts 会被复制到 dist/fonts，由后两级命中。
+ */
+export function resolveFontDirs(options: FontDirOptions = {}): string[] {
+  const env = options.env ?? process.env;
+  const cwd = path.resolve(options.cwd ?? process.cwd());
+  const appRoot = path.resolve(options.appRoot ?? APP_ROOT);
+  const candidates: string[] = [];
+  if (env.MEMORY_FONT_DIR) candidates.push(path.resolve(env.MEMORY_FONT_DIR));
+  candidates.push(
+    path.join(cwd, 'public', 'fonts'),
+    path.join(cwd, 'dist', 'fonts'),
+    path.join(appRoot, 'public', 'fonts'),
+    path.join(appRoot, 'dist', 'fonts'),
+  );
+  // 工作目录就是应用根目录时两级会重复，按平台大小写规则去重，避免重复探测。
+  const seen = new Set<string>();
+  const dirs: string[] = [];
+  for (const dir of candidates) {
+    const key = process.platform === 'win32' ? dir.toLowerCase() : dir;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    dirs.push(dir);
+  }
+  return dirs;
+}
+
+/** 在候选目录里按顺序查找字体文件（支持 ofl/xxx.ttf 这类子路径），返回第一个命中的完整路径。 */
+export function findFontFile(dirs: readonly string[], name: string): string | null {
+  const parts = name.split('/').filter(Boolean);
+  for (const dir of dirs) {
+    const file = path.join(dir, ...parts);
+    if (existsSync(file)) return file;
+  }
+  return null;
+}
 
 interface FontCache {
   serif: Buffer | null;
@@ -35,9 +84,12 @@ let fontCache: FontCache | null = null;
 
 async function loadFonts(): Promise<FontCache> {
   if (fontCache) return fontCache;
+  const dirs = resolveFontDirs();
   const read = async (name: string): Promise<Buffer | null> => {
+    const file = findFontFile(dirs, name);
+    if (!file) return null;
     try {
-      return await readFile(path.join(FONT_DIR, name));
+      return await readFile(file);
     } catch {
       return null;
     }
@@ -257,6 +309,8 @@ interface RenderInput {
 export async function renderAlbumPdf(input: RenderInput): Promise<Uint8Array> {
   const { album, photos, notes, includeNotes, pagePreset, photosDir } = input;
   const fonts = await loadFonts();
+  // 与 loadFonts 同一套探测顺序：源码目录用 public/fonts，交付目录用 dist/fonts。
+  const fontDirs = resolveFontDirs();
 
   const doc = await PDFDocument.create();
   doc.registerFontkit(fontkit);
@@ -266,7 +320,7 @@ export async function renderAlbumPdf(input: RenderInput): Promise<Uint8Array> {
   const serifBuffer = fonts.serif ?? fonts.sans;
   const sansBuffer = fonts.sans ?? fonts.serif;
   if (!serifBuffer || !sansBuffer) {
-    throw new StoreError('FONT_MISSING', '缺少中文字体文件（public/fonts），无法生成 PDF', 500);
+    throw new StoreError('FONT_MISSING', '缺少中文字体文件（public/fonts 或 dist/fonts），无法生成 PDF', 500);
   }
   const serifFont = await doc.embedFont(serifBuffer, { subset: false });
   const sansFont = serifBuffer === sansBuffer ? serifFont : await doc.embedFont(sansBuffer, { subset: false });
@@ -292,8 +346,8 @@ export async function renderAlbumPdf(input: RenderInput): Promise<Uint8Array> {
   const photoById = new Map(photos.map((p) => [p.id, p]));
   const imageCache = new Map<string, PDFImage>();
 
-  // 打包字体直接嵌入 public/fonts 下的本地文件，与界面用同一份字形；
-  // 其余商业字体只有本机装了才嵌入，缺失时按衬线/无衬线回退，
+  // 打包字体直接嵌入字体目录下的本地文件（源码是 public/fonts，交付包是 dist/fonts），
+  // 与界面用同一份字形；其余商业字体只有本机装了才嵌入，缺失时按衬线/无衬线回退，
   // 保证 PDF 里不会出现空白字或方框。
   const resolveSystemFont = createFontResolver();
   const familyFonts = new Map<string, PDFFont>();
@@ -307,7 +361,7 @@ export async function renderAlbumPdf(input: RenderInput): Promise<Uint8Array> {
   for (const family of usedFamilies) {
     if (family === 'serif' || family === 'sans') continue;
     const bundled = bundledFontFile(family);
-    const file = bundled ? path.join(FONT_DIR, ...bundled.split('/')) : resolveSystemFont(family);
+    const file = bundled ? findFontFile(fontDirs, bundled) : resolveSystemFont(family);
     if (!file) continue;
     try {
       familyFonts.set(family, await doc.embedFont(await readFile(file), { subset: false }));
