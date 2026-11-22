@@ -402,12 +402,73 @@ export const EN_FONTS: FontOption[] = [
 
 /**
  * 拍立得日期专用字体：只出现在日期字体选择器里，不挤占影集/便签的字体列表。
- * 四款文件都随应用打包，数字字形经过确认，不依赖本机安装。
+ * 新一组按参考图的价格数字风格对应到可自由分发的免费字体，全部随应用打包。
  */
 export const DATE_FONTS: FontOption[] = [
   {
+    id: 'date-poster',
+    label: '价格粗黑',
+    lang: 'en',
+    stack: ['Archivo Black', 'Arial Black', 'Impact', 'sans-serif'],
+    fallback: 'sans',
+    files: ['ArchivoBlack-Regular.ttf'],
+    bundledFile: 'ofl/ArchivoBlack-Regular.ttf',
+    bundledLicense: 'ofl/LICENSE-ArchivoBlack.txt',
+  },
+  {
+    id: 'date-geometric',
+    label: '几何细体',
+    lang: 'en',
+    stack: ['Poppins', 'Futura', 'Century Gothic', 'sans-serif'],
+    fallback: 'sans',
+    files: ['Poppins-Regular.ttf'],
+    bundledFile: 'ofl/Poppins-Regular.ttf',
+    bundledLicense: 'ofl/LICENSE-Poppins.txt',
+  },
+  {
+    id: 'date-condensed',
+    label: '窄体科技',
+    lang: 'en',
+    stack: ['Barlow Condensed', 'DIN Alternate', 'Arial Narrow', 'sans-serif'],
+    fallback: 'sans',
+    files: ['BarlowCondensed-Regular.ttf'],
+    bundledFile: 'ofl/BarlowCondensed-Regular.ttf',
+    bundledLicense: 'ofl/LICENSE-BarlowCondensed.txt',
+  },
+  {
+    id: 'date-display',
+    label: '展示宽体',
+    lang: 'en',
+    stack: ['Righteous', 'Futura', 'Century Gothic', 'sans-serif'],
+    fallback: 'sans',
+    files: ['Righteous-Regular.ttf'],
+    bundledFile: 'ofl/Righteous-Regular.ttf',
+    bundledLicense: 'ofl/LICENSE-Righteous.txt',
+  },
+  {
+    id: 'date-italic',
+    label: '优雅斜体',
+    lang: 'en',
+    stack: ['Libre Baskerville Italic', 'Baskerville', 'Georgia', 'serif'],
+    fallback: 'serif',
+    files: ['LibreBaskerville-Italic.ttf'],
+    bundledFile: 'ofl/LibreBaskerville-Italic.ttf',
+    bundledLicense: 'ofl/LICENSE-LibreBaskerville.txt',
+  },
+  {
+    id: 'date-marker',
+    label: '随性手写',
+    lang: 'en',
+    stack: ['Permanent Marker', 'Bradley Hand', 'Comic Sans MS', 'cursive'],
+    fallback: 'sans',
+    files: ['PermanentMarker-Regular.ttf'],
+    bundledFile: 'ofl/PermanentMarker-Regular.ttf',
+    bundledLicense: 'ofl/LICENSE-PermanentMarker.txt',
+  },
+  // 上一版日期字体：不再出现在选择器里，但保留映射与文件，旧拍立得仍按原字体显示。
+  {
     id: 'date-typewriter',
-    label: '复古打字',
+    label: '复古打字（旧）',
     lang: 'en',
     stack: ['Special Elite', 'Courier New', 'monospace'],
     fallback: 'serif',
@@ -417,7 +478,7 @@ export const DATE_FONTS: FontOption[] = [
   },
   {
     id: 'date-editorial',
-    label: '优雅衬线',
+    label: '优雅衬线（旧）',
     lang: 'en',
     stack: ['Playfair Display', 'Didot', 'Georgia', 'serif'],
     fallback: 'serif',
@@ -427,7 +488,7 @@ export const DATE_FONTS: FontOption[] = [
   },
   {
     id: 'date-deco',
-    label: '装饰艺术',
+    label: '装饰艺术（旧）',
     lang: 'en',
     stack: ['Poiret One', 'Futura', 'Century Gothic', 'sans-serif'],
     fallback: 'sans',
@@ -437,7 +498,7 @@ export const DATE_FONTS: FontOption[] = [
   },
   {
     id: 'date-hand',
-    label: '随性手写',
+    label: '随性手写（旧）',
     lang: 'en',
     stack: ['Rock Salt', 'Bradley Hand', 'Comic Sans MS', 'cursive'],
     fallback: 'sans',

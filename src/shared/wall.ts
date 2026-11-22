@@ -304,16 +304,19 @@ export function polaroidShapeFor(
 }
 
 /**
- * 拍立得日期字体预设：默认衬线保持旧数据观感，其余四款风格拉开明显差异，
- * 其中「随性手写」是真正潦草的手写体，而不是规整楷体。
+ * 拍立得日期字体预设：按参考图的价格数字风格归并为六种差异明显的写法。
+ * 上一版的复古打字/优雅衬线/装饰艺术/随性手写不再出现在选择器里，
+ * 但字体映射仍保留，旧拍立得继续按原字体显示。
  */
 export const WALL_POLAROID_DATE_FONTS = [
   { id: 'serif', label: '默认衬线' },
   { id: 'sans', label: '简洁无衬线' },
-  { id: 'date-typewriter', label: '复古打字' },
-  { id: 'date-editorial', label: '优雅衬线' },
-  { id: 'date-deco', label: '装饰艺术' },
-  { id: 'date-hand', label: '随性手写' },
+  { id: 'date-poster', label: '价格粗黑' },
+  { id: 'date-geometric', label: '几何细体' },
+  { id: 'date-condensed', label: '窄体科技' },
+  { id: 'date-display', label: '展示宽体' },
+  { id: 'date-italic', label: '优雅斜体' },
+  { id: 'date-marker', label: '随性手写' },
 ] as const;
 
 /** 日期默认落在相纸下方空白处，水平居中。 */

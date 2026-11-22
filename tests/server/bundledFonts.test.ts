@@ -23,6 +23,13 @@ const BUNDLED = [
 ];
 
 const DATE_BUNDLED = [
+  { id: 'date-poster', file: 'ofl/ArchivoBlack-Regular.ttf', family: 'Archivo Black', license: 'SIL Open Font License' },
+  { id: 'date-geometric', file: 'ofl/Poppins-Regular.ttf', family: 'Poppins', license: 'SIL Open Font License' },
+  { id: 'date-condensed', file: 'ofl/BarlowCondensed-Regular.ttf', family: 'Barlow Condensed', license: 'SIL Open Font License' },
+  { id: 'date-display', file: 'ofl/Righteous-Regular.ttf', family: 'Righteous', license: 'SIL Open Font License' },
+  { id: 'date-italic', file: 'ofl/LibreBaskerville-Italic.ttf', family: 'Libre Baskerville', license: 'SIL Open Font License' },
+  { id: 'date-marker', file: 'ofl/PermanentMarker-Regular.ttf', family: 'Permanent Marker', license: 'Apache License' },
+  // 上一版日期字体保留文件，旧拍立得仍可回显
   { id: 'date-typewriter', file: 'ofl/SpecialElite-Regular.ttf', family: 'Special Elite', license: 'Apache License' },
   { id: 'date-editorial', file: 'ofl/PlayfairDisplay.ttf', family: 'Playfair Display', license: 'SIL Open Font License' },
   { id: 'date-deco', file: 'ofl/PoiretOne-Regular.ttf', family: 'Poiret One', license: 'SIL Open Font License' },
@@ -83,7 +90,7 @@ describe('内置开源字体：打包、可用性、离线与 PDF 嵌入', () =>
     }
   });
 
-  it('四款拍立得日期字体随仓库提交，数字字形可用且来源许可齐全', () => {
+  it('日期字体随仓库提交，数字字形可用且来源许可齐全', () => {
     const sources = JSON.parse(readFileSync(path.join(fontDir, 'SOURCES.json'), 'utf8')) as {
       dateFonts: {
         file: string;

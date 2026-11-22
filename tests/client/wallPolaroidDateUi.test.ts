@@ -31,11 +31,28 @@ describe('随心贴：拍立得日期字体与字号', () => {
     expect(wallPage).toContain('updateSelected({ dateSize }');
   });
 
-  it('四款日期字体都通过本地 @font-face 提供，不访问在线字体服务', () => {
-    for (const family of ['MRSpecialElite', 'MRPlayfairDisplay', 'MRPoiretOne', 'MRRockSalt']) {
+  it('当前日期字体都通过本地 @font-face 提供，旧版字体保留回显', () => {
+    for (const family of [
+      'MRArchivoBlack',
+      'MRPoppins',
+      'MRBarlowCondensed',
+      'MRRighteous',
+      'MRLibreBaskervilleItalic',
+      'MRPermanentMarker',
+      'MRSpecialElite',
+      'MRPlayfairDisplay',
+      'MRPoiretOne',
+      'MRRockSalt',
+    ]) {
       expect(baseCss).toContain(`font-family: '${family}'`);
     }
     for (const file of [
+      'ArchivoBlack-Regular.ttf',
+      'Poppins-Regular.ttf',
+      'BarlowCondensed-Regular.ttf',
+      'Righteous-Regular.ttf',
+      'LibreBaskerville-Italic.ttf',
+      'PermanentMarker-Regular.ttf',
       'SpecialElite-Regular.ttf',
       'PlayfairDisplay.ttf',
       'PoiretOne-Regular.ttf',

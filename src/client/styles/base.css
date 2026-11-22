@@ -79,7 +79,50 @@
   font-display: swap;
 }
 
-/* 拍立得日期专用字体：同样本地自托管，只用于相纸上的日期。 */
+/* 拍立得日期专用字体：按参考图风格换成免费替代字体，同样本地自托管。 */
+@font-face {
+  font-family: 'MRArchivoBlack';
+  src: url('/fonts/ofl/ArchivoBlack-Regular.ttf') format('truetype');
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'MRPoppins';
+  src: url('/fonts/ofl/Poppins-Regular.ttf') format('truetype');
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'MRBarlowCondensed';
+  src: url('/fonts/ofl/BarlowCondensed-Regular.ttf') format('truetype');
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'MRRighteous';
+  src: url('/fonts/ofl/Righteous-Regular.ttf') format('truetype');
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'MRLibreBaskervilleItalic';
+  src: url('/fonts/ofl/LibreBaskerville-Italic.ttf') format('truetype');
+  font-weight: 400 700;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'MRPermanentMarker';
+  src: url('/fonts/ofl/PermanentMarker-Regular.ttf') format('truetype');
+  font-weight: 400;
+  font-display: swap;
+}
+
+/* 上一版日期字体：仅用于旧拍立得回显，不再出现在选择器里。 */
 @font-face {
   font-family: 'MRSpecialElite';
   src: url('/fonts/ofl/SpecialElite-Regular.ttf') format('truetype');

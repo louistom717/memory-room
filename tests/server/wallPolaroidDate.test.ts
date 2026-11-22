@@ -49,7 +49,7 @@ describe('随心贴：拍立得日期持久化', () => {
         polaroid('date-1', {
           showDate: true,
           dateText: '2026-11-22',
-          dateFont: 'date-hand',
+          dateFont: 'date-marker',
           dateSize: 2.5,
           dateX: 42.5,
           dateY: 28.25,
@@ -61,7 +61,7 @@ describe('随心贴：拍立得日期持久化', () => {
     const saved = res.json().items[0];
     expect(saved.showDate).toBe(true);
     expect(saved.dateText).toBe('2026.11.22');
-    expect(saved.dateFont).toBe('date-hand');
+    expect(saved.dateFont).toBe('date-marker');
     expect(saved.dateSize).toBe(2.5);
     expect(saved.dateX).toBe(42.5);
     expect(saved.dateY).toBe(28.25);
@@ -71,7 +71,7 @@ describe('随心贴：拍立得日期持久化', () => {
     expect(item).toMatchObject({
       showDate: true,
       dateText: '2026.11.22',
-      dateFont: 'date-hand',
+      dateFont: 'date-marker',
       dateSize: 2.5,
       dateX: 42.5,
       dateY: 28.25,

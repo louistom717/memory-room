@@ -59,20 +59,29 @@ describe('随心贴：拍立得日期', () => {
     );
   });
 
-  it('日期字体预设风格差异明显，并包含真正随性的手写体', () => {
+  it('日期字体预设换成参考图风格，并保留随性手写', () => {
     expect(WALL_POLAROID_DATE_FONTS.map((preset) => preset.id)).toEqual([
       'serif',
       'sans',
-      'date-typewriter',
-      'date-editorial',
-      'date-deco',
-      'date-hand',
+      'date-poster',
+      'date-geometric',
+      'date-condensed',
+      'date-display',
+      'date-italic',
+      'date-marker',
     ]);
     expect(WALL_POLAROID_DATE_FONTS.map((preset) => preset.label)).toContain('随性手写');
   });
 
-  it('日期专用字体全部随应用打包，不依赖本机安装', () => {
+  it('日期专用字体全部随应用打包，旧版字体保留映射用于回显', () => {
     expect(DATE_FONTS.map((font) => font.id)).toEqual([
+      'date-poster',
+      'date-geometric',
+      'date-condensed',
+      'date-display',
+      'date-italic',
+      'date-marker',
+      // 上一版字体不再出现在选择器里，但必须仍能解析，旧拍立得才不会突然变样
       'date-typewriter',
       'date-editorial',
       'date-deco',
