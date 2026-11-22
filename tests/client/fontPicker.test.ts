@@ -54,7 +54,8 @@ describe('全局字体：内置打包、本机优先、缺失回退', () => {
 
   it('PDF 导出优先嵌入打包字体，其余嵌入本机实际字体', () => {
     expect(pdf).toContain('bundledFontFile(family)');
-    expect(pdf).toContain('path.join(FONT_DIR, ...bundled.split(\'/\'))');
+    expect(pdf).toContain('findFontFile(fontDirs, bundled)');
+    expect(pdf).toContain('resolveFontDirs()');
     expect(pdf).toContain('createFontResolver()');
     expect(pdf).toContain('doc.embedFont(await readFile(file), { subset: false })');
     expect(pdf).toContain('fontFallback(family)');
