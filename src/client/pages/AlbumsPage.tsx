@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError } from '../api.ts';
 import { useApp } from '../state.ts';
 import { formatShortDate } from '../lib/format.ts';
-import { STYLE_PRESETS, normalizePageRatio, type AlbumTextBlock } from '../../shared/albumLayout.ts';
+import { STYLE_PRESETS, layoutTextBlocks, normalizePageRatio, type AlbumTextBlock } from '../../shared/albumLayout.ts';
 import { normalizeCoverPreset } from '../../shared/coverPresets.ts';
 import { resolveCoverRegionColors } from '../../shared/albumModel.ts';
 import AlbumCover from '../components/AlbumCover.tsx';
@@ -37,20 +37,8 @@ function readShelfTheme(): ShelfTheme {
 function coverTextBlocks(album: Album): AlbumTextBlock[] | undefined {
   const cover = album.layout?.[0];
   if (!cover) return undefined;
-  const blocks = cover.elements
-    .filter((element) => element.kind === 'text' && typeof element.text === 'string')
-    .map<AlbumTextBlock>((element) => ({
-      id: element.id,
-      x: element.x,
-      y: element.y,
-      w: element.w,
-      h: element.h,
-      text: element.text ?? '',
-      role: element.role ?? 'body',
-      color: element.color,
-      fontSize: element.fontSize,
-      fontFamily: element.fontFamily,
-    }));
+  // 与阅读器、PDF、编辑器预览共用同一份文字块转换，避免各处各写一套。
+  const blocks = layoutTextBlocks(cover.elements);
   return blocks.length > 0 ? blocks : undefined;
 }
 

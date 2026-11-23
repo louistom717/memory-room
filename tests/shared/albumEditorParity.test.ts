@@ -4,6 +4,7 @@ import {
   PAGE_RATIO_VALUES,
   buildAlbumPages,
   fitPhotoBoxAnchored,
+  layoutTextBlocks,
   normalizePageRatio,
   textFontSize,
 } from '../../src/shared/albumLayout.ts';
@@ -269,5 +270,77 @@ describe('三端实现不许漂移', () => {
     expect(reader).toContain('normalizePageRatio(album.pageRatio)');
     expect(pdf).toContain('normalizePageRatio(album.pageRatio)');
     expect(normalizePageRatio('landscape')).toBe('landscape');
+  });
+});
+
+describe('封面预览与成品共用同一套渲染', () => {
+  const shelf = readFileSync(new URL('../../src/client/pages/AlbumsPage.tsx', import.meta.url), 'utf8');
+  const coverComponent = readFileSync(
+    new URL('../../src/client/components/AlbumCover.tsx', import.meta.url),
+    'utf8',
+  );
+  const layoutSource = readFileSync(new URL('../../src/shared/albumLayout.ts', import.meta.url), 'utf8');
+
+  it('编辑器预览与成品都把同一份封面文字块交给 AlbumCover', () => {
+    // 预览不再走预设默认文字，而是与书架/阅读器/PDF 同一份排版文字块
+    expect(editor).toContain('layoutTextBlocks(coverPage ? coverPage.elements : defaultCoverBlocks(coverPreset, title))');
+    // 主预览、版式缩略图、生成步骤预览三处都用同一份文字块
+    expect(editor.match(/textBlocks=\{coverPreviewBlocks\}/g)).toHaveLength(3);
+    expect(editor).toContain('themeColors={resolvedCoverColors}');
+    expect(editor).toContain('typography={typo}');
+    expect(shelf).toContain('layoutTextBlocks(cover.elements)');
+    expect(reader).toContain('textBlocks={page.textBlocks}');
+    expect(pdf).toContain('buildAlbumPages(');
+  });
+
+  it('文字块转换只实现一份，书架不再各自拼装', () => {
+    expect(layoutSource.match(/export function layoutTextBlocks/g)).toHaveLength(1);
+    expect(layoutSource.match(/const textBlocks = layoutTextBlocks\(layoutPage\.elements\);/g)).toHaveLength(1);
+    expect(shelf).not.toContain(".filter((element) => element.kind === 'text'");
+  });
+
+  it('竖版 / 方形 / 横版三种画幅下文字块完全相同，渲染不按画幅分支', () => {
+    const expected = layoutTextBlocks(LAYOUT[0].elements);
+    for (const ratio of RATIOS) {
+      const pages = buildAlbumPages({ album: albumFor(ratio), photos: PHOTOS, notes: [] });
+      expect(pages[0].textBlocks).toEqual(expected);
+    }
+    // AlbumCover 只用画幅决定容器比例，文字层与画幅无关
+    expect(coverComponent).toContain('...(pageRatio ? { aspectRatio: pageRatioCss(pageRatio) } : {})');
+    expect(coverComponent).not.toMatch(/pageRatio\s*===/);
+    expect(coverComponent).not.toMatch(/ratio-(portrait|square|landscape)/);
+  });
+
+  it('加粗与分段字体在预览、书架、阅读器、PDF 之间保持一致', () => {
+    const coverPage: AlbumLayoutPage = {
+      id: 'cover',
+      elements: [
+        {
+          id: 'cover-title',
+          kind: 'text',
+          role: 'title',
+          text: '加粗标题',
+          bold: true,
+          x: 0.1,
+          y: 0.2,
+          w: 0.8,
+          h: 0.1,
+          fontRuns: [{ start: 0, end: 2, fontFamily: 'sans' }],
+        },
+      ],
+    };
+    const blocks = layoutTextBlocks(coverPage.elements);
+    expect(blocks).toHaveLength(1);
+    expect(blocks[0].text).toBe('加粗标题');
+    expect(blocks[0].bold).toBe(true);
+    expect(blocks[0].fontRuns?.[0]).toMatchObject({ start: 0, end: 2, fontFamily: 'sans' });
+    for (const ratio of RATIOS) {
+      const pages = buildAlbumPages({
+        album: { ...albumFor(ratio), layout: [coverPage] },
+        photos: PHOTOS,
+        notes: [],
+      });
+      expect(pages[0].textBlocks).toEqual(blocks);
+    }
   });
 });

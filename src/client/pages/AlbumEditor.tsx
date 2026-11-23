@@ -10,6 +10,7 @@ import ColorPicker from '../components/ColorPicker.tsx';
 import RichText from '../components/RichText.tsx';
 import { fontStack } from '../../shared/fonts.ts';
 import { COVER_PAPER, COVER_PRESETS, COVER_PRESET_IDS, coverTintRegions, normalizeCoverPreset } from '../../shared/coverPresets.ts';
+import { defaultCoverBlocks } from '../../shared/coverLayout.ts';
 import {
   DEFAULT_BODY_FONT_SIZE,
   DEFAULT_TITLE_FONT_SIZE,
@@ -25,6 +26,7 @@ import {
   clampPosition,
   clampTextBoxHeight,
   defaultLayoutFor,
+  layoutTextBlocks,
   planPhotoPlacement,
   fitPhotoBoxAnchored,
   normalizePageRatio,
@@ -685,6 +687,14 @@ export default function AlbumEditor() {
   const activeRegion = coverRegions.find((region) => region.id === coverRegion) ?? coverRegions[0];
   const resolvedCoverColors = resolveCoverRegionColors({ coverColor, coverPreset, coverColors });
   const activeRegionColor = resolvedCoverColors[activeRegion.id] ?? activeRegion.color;
+  /**
+   * 封面预览与成品同源：优先用排版页里用户真正排好的文字块；
+   * 还没进入排版步骤时，用第 5 步将要生成的同一份默认文字块，保证前后看到的是同一套版式。
+   */
+  const coverPreviewBlocks = useMemo(() => {
+    const coverPage = layoutPages?.[0];
+    return layoutTextBlocks(coverPage ? coverPage.elements : defaultCoverBlocks(coverPreset, title));
+  }, [layoutPages, coverPreset, title]);
 
   const setRegionColor = (color: string) => {
     setCoverColors((prev) => ({ ...(prev ?? {}), [`${coverPreset}:${activeRegion.id}`]: color }));
@@ -893,6 +903,7 @@ export default function AlbumEditor() {
                   pageRatio={pageRatio}
                   themeColors={resolvedCoverColors}
                   typography={typo}
+                  textBlocks={coverPreviewBlocks}
                   className="cover-preview-art"
                 />
                 <div className="cover-choices">
@@ -924,6 +935,7 @@ export default function AlbumEditor() {
                         photoCount={ids.length}
                         pageRatio={pageRatio}
                         typography={typo}
+                        textBlocks={coverPreviewBlocks}
                         className="cover-preset-thumb"
                       />
                       <span>{COVER_PRESETS[presetId].label}</span>
@@ -1466,6 +1478,7 @@ export default function AlbumEditor() {
                   pageRatio={pageRatio}
                   themeColors={resolvedCoverColors}
                   typography={typo}
+                  textBlocks={coverPreviewBlocks}
                   className="cover-preview-art small"
                 />
               </div>

@@ -798,6 +798,33 @@ export function defaultLayoutFor(params: {
   return pages;
 }
 
+/**
+ * 把一页布局里的文字元素转成封面/阅读共用的文字块。
+ * 封面预览、书架、阅读器与 PDF 都走这一份转换，位置、字号、字体、加粗与分段样式只归一化一次。
+ */
+export function layoutTextBlocks(elements: AlbumLayoutElement[]): AlbumTextBlock[] {
+  const textBlocks: AlbumTextBlock[] = [];
+  for (const el of elements) {
+    if (el.kind !== 'text' || !el.text?.trim()) continue;
+    const trimmed = trimTextWithRuns(el.text, el.fontRuns);
+    textBlocks.push({
+      id: el.id,
+      x: el.x,
+      y: el.y,
+      w: el.w,
+      h: el.h,
+      text: trimmed.text,
+      role: el.role === 'title' ? 'title' : 'body',
+      color: normalizeTextColor(el.color),
+      fontSize: normalizeTextFontSize(el.fontSize),
+      fontFamily: normalizeTextFontFamily(el.fontFamily),
+      bold: el.bold === true,
+      fontRuns: trimmed.fontRuns,
+    });
+  }
+  return textBlocks;
+}
+
 export function buildAlbumPages(params: {
   album: Pick<Album, 'title' | 'stylePreset' | 'typography' | 'photoIds' | 'coverPhotoId' | 'pageRatio'> & {
     layout?: AlbumLayoutPage[] | null;
@@ -826,28 +853,12 @@ export function buildAlbumPages(params: {
   if (album.layout && album.layout.length > 0) {
     return album.layout.map((layoutPage, index) => {
       const blocks: AlbumBlock[] = [];
-      const textBlocks: AlbumTextBlock[] = [];
       for (const el of layoutPage.elements) {
         if (el.kind === 'photo' && el.photoId && byId.has(el.photoId)) {
           blocks.push(fitBlock({ photoId: el.photoId, x: el.x, y: el.y, w: el.w, h: el.h }));
-        } else if (el.kind === 'text' && el.text?.trim()) {
-          const trimmed = trimTextWithRuns(el.text, el.fontRuns);
-          textBlocks.push({
-            id: el.id,
-            x: el.x,
-            y: el.y,
-            w: el.w,
-            h: el.h,
-            text: trimmed.text,
-            role: el.role === 'title' ? 'title' : 'body',
-            color: normalizeTextColor(el.color),
-            fontSize: normalizeTextFontSize(el.fontSize),
-            fontFamily: normalizeTextFontFamily(el.fontFamily),
-            bold: el.bold === true,
-            fontRuns: trimmed.fontRuns,
-          });
         }
       }
+      const textBlocks = layoutTextBlocks(layoutPage.elements);
       return {
         kind: index === 0 ? 'cover' : 'photos',
         pageNumber: index + 1,
