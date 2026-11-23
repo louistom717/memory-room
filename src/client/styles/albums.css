@@ -81,6 +81,43 @@
   --shelf-panel-edge: rgba(120, 96, 68, 0.2);
 }
 
+/* 两套深色书架：面板压暗，标题与操作文字同步换成浅色，避免深字压深底 */
+.shelf.theme-night {
+  --shelf-board-1: #4a5058;
+  --shelf-board-2: #343a42;
+  --shelf-board-3: #23282e;
+  --shelf-shadow: rgba(8, 10, 13, 0.7);
+  --shelf-panel-1: #2f353c;
+  --shelf-panel-2: #262b31;
+  --shelf-panel-edge: rgba(232, 238, 244, 0.14);
+  --shelf-ink: #f1ece2;
+  --shelf-ink-soft: rgba(241, 236, 226, 0.68);
+}
+
+.shelf.theme-moss {
+  --shelf-board-1: #56604f;
+  --shelf-board-2: #3d4639;
+  --shelf-board-3: #2a3127;
+  --shelf-shadow: rgba(10, 14, 9, 0.7);
+  --shelf-panel-1: #333a30;
+  --shelf-panel-2: #2a3028;
+  --shelf-panel-edge: rgba(226, 234, 220, 0.14);
+  --shelf-ink: #eef1e8;
+  --shelf-ink-soft: rgba(238, 241, 232, 0.66);
+}
+
+.shelf.theme-night .album-caption h3,
+.shelf.theme-moss .album-caption h3 {
+  color: var(--shelf-ink);
+}
+
+.shelf.theme-night .album-caption p,
+.shelf.theme-moss .album-caption p,
+.shelf.theme-night .album-actions .btn.text,
+.shelf.theme-moss .album-actions .btn.text {
+  color: var(--shelf-ink-soft);
+}
+
 .shelf-themes {
   display: flex;
   align-items: center;
@@ -118,6 +155,14 @@
 
 .shelf-theme-dot.theme-walnut {
   background: linear-gradient(135deg, #b79b82, #7e6049);
+}
+
+.shelf-theme-dot.theme-night {
+  background: linear-gradient(135deg, #59606a, #262b31);
+}
+
+.shelf-theme-dot.theme-moss {
+  background: linear-gradient(135deg, #626c5b, #2a3028);
 }
 
 .albums-head-actions {

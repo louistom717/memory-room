@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { cleanupDir, startServer, tempDir, type TestServer } from './helpers.ts';
+import { APP_TEXT_COLOR_PRESETS } from '../../src/shared/appTextColor.ts';
 
 describe('界面文字颜色：持久化与校验', () => {
   let dataDir: string;
@@ -54,5 +55,22 @@ describe('界面文字颜色：持久化与校验', () => {
     });
     expect(cleared.statusCode).toBe(200);
     expect(cleared.json().app.ui.appTextColor).toBeNull();
+  });
+
+  it('两套深色预设都能保存，重启后保持', async () => {
+    for (const preset of APP_TEXT_COLOR_PRESETS) {
+      const res = await server.app.inject({
+        method: 'PATCH',
+        url: '/api/app',
+        payload: { appTextColor: preset.color },
+      });
+      expect(res.statusCode).toBe(200);
+      expect(res.json().app.ui.appTextColor).toBe(preset.color);
+    }
+
+    await server.close();
+    server = await startServer(dataDir);
+    const bootstrap = (await server.app.inject({ method: 'GET', url: '/api/bootstrap' })).json();
+    expect(bootstrap.app.ui.appTextColor).toBe(APP_TEXT_COLOR_PRESETS.at(-1)!.color);
   });
 });

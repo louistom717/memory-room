@@ -19,6 +19,8 @@ const SHELF_THEMES = [
   { id: 'theme-slate', label: '雾蓝' },
   { id: 'theme-olive', label: '橄榄' },
   { id: 'theme-walnut', label: '胡桃' },
+  { id: 'theme-night', label: '墨夜' },
+  { id: 'theme-moss', label: '深苔' },
 ] as const;
 
 type ShelfTheme = (typeof SHELF_THEMES)[number]['id'];

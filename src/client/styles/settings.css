@@ -133,6 +133,55 @@
   gap: 14px;
 }
 
+/* 深色文字预设：色点在左，名称跟随界面文字颜色，深色背景下仍然可读 */
+.settings-text-color-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.text-color-preset {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--app-text-color, var(--ink));
+  font-size: calc(13px * var(--app-text-scale, 1));
+  cursor: pointer;
+}
+
+.text-color-preset:hover {
+  border-color: var(--app-text-color, var(--ink));
+}
+
+.text-color-preset.active {
+  border-color: var(--app-text-color, var(--ink));
+  box-shadow: inset 0 0 0 1px var(--app-text-color, var(--ink));
+}
+
+.text-color-preset-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(0, 0, 0, 0.14);
+}
+
+.settings-page.settings-dark .text-color-preset {
+  border-color: rgba(242, 238, 230, 0.4);
+}
+
+.settings-page.settings-dark .text-color-preset:hover,
+.settings-page.settings-dark .text-color-preset.active {
+  border-color: #f2eee6;
+}
+
+.settings-page.settings-dark .text-color-preset.active {
+  box-shadow: inset 0 0 0 1px #f2eee6;
+}
+
 .settings-transparency,
 .settings-text-size,
 .settings-wallpaper-control {

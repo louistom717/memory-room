@@ -17,6 +17,7 @@ import { applyAppTextScale } from '../lib/appText.ts';
 import ColorPicker from '../components/ColorPicker.tsx';
 import {
   APP_TEXT_COLOR_FALLBACK,
+  APP_TEXT_COLOR_PRESETS,
   parseAppTextColor,
 } from '../../shared/appTextColor.ts';
 import { applyAppTextColor } from '../lib/appTextColor.ts';
@@ -480,6 +481,32 @@ export default function SettingsPage() {
             >
               恢复默认颜色
             </button>
+            <div className="settings-text-color-presets" role="group" aria-label="深色文字预设">
+              {APP_TEXT_COLOR_PRESETS.map((preset) => (
+                <button
+                  key={preset.id}
+                  type="button"
+                  className={`text-color-preset ${
+                    appTextColor === preset.color ? 'active' : ''
+                  }`}
+                  aria-pressed={appTextColor === preset.color}
+                  title={`界面文字颜色 · ${preset.label}`}
+                  onClick={() => chooseAppTextColor(preset.color)}
+                >
+                  <span
+                    className="text-color-preset-dot"
+                    style={{ background: preset.color }}
+                    aria-hidden="true"
+                  />
+                  {preset.label}
+                </button>
+              ))}
+            </div>
+            {backgroundDark && (
+              <p className="muted small">
+                深色背景上界面文字会自动改用浅色；选好的颜色会保存，切回浅色背景后按原色显示。
+              </p>
+            )}
           </div>
         </section>
 

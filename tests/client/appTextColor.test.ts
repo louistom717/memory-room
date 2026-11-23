@@ -8,6 +8,10 @@ const appTextColor = readFileSync(
   'utf8',
 );
 const css = readFileSync(new URL('../../src/client/styles/base.css', import.meta.url), 'utf8');
+const settingsCss = readFileSync(
+  new URL('../../src/client/styles/settings.css', import.meta.url),
+  'utf8',
+);
 const albumsCss = readFileSync(new URL('../../src/client/styles/albums.css', import.meta.url), 'utf8');
 const wallCss = readFileSync(new URL('../../src/client/styles/wall.css', import.meta.url), 'utf8');
 
@@ -26,11 +30,29 @@ describe('界面文字颜色：设置入口、全站生效与内容保护', () =
     expect(settings).toContain('appTextColor ?? APP_TEXT_COLOR_FALLBACK');
   });
 
+  it('新增两套深色预设，可从设置页直接选择', () => {
+    expect(settings).toContain('APP_TEXT_COLOR_PRESETS.map');
+    expect(settings).toContain('aria-pressed={appTextColor === preset.color}');
+    expect(settings).toContain('onClick={() => chooseAppTextColor(preset.color)}');
+    expect(settingsCss).toContain('.settings-text-color-presets');
+    expect(settingsCss).toContain('.text-color-preset-dot');
+  });
+
   it('选择后写到根节点，恢复默认时移除覆盖', () => {
     expect(appTextColor).toContain('document.documentElement');
     expect(appTextColor).toContain("setProperty('--app-text-color'");
     expect(appTextColor).toContain("removeProperty('--app-text-color')");
     expect(app).toContain('applyAppTextColor(appTextColor)');
+  });
+
+  it('深色页面内把文字变量改成浅色，内容区仍保留自身配色', () => {
+    expect(css).toMatch(
+      /\.home\.home-dark,\s*\.settings-page\.settings-dark\s*\{[\s\S]*?--app-text-color: #f2eee6/,
+    );
+    // 内容区重置规则没有被挪走或削弱
+    expect(css).toMatch(
+      /\.album-cover,[\s\S]*?\.panel-note-text\s*\{[\s\S]*?--app-text-color: initial;/,
+    );
   });
 
   it('正文、按钮等界面文字跟随应用文字颜色', () => {

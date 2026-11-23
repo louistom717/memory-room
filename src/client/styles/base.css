@@ -316,6 +316,13 @@ select {
   background: rgba(247, 244, 238, 0.62);
 }
 
+/* 真正深色的首页与设置页：界面文字统一改用浅色，
+   避免深色文字预设或自定义深色字压深底；内容区仍各自重置 --app-text-color */
+.home.home-dark,
+.settings-page.settings-dark {
+  --app-text-color: #f2eee6;
+}
+
 .page-inner {
   width: min(1180px, calc(100% - 64px));
   margin: 0 auto;

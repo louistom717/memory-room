@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
   APP_TEXT_COLOR_FALLBACK,
+  APP_TEXT_COLOR_PRESETS,
   DEFAULT_APP_TEXT_COLOR,
+  contrastRatio,
   parseAppTextColor,
 } from '../../src/shared/appTextColor.ts';
 
@@ -24,5 +26,21 @@ describe('界面文字颜色', () => {
     expect(parseAppTextColor('not-a-color')).toBeNull();
     expect(parseAppTextColor('#12345')).toBeNull();
     expect(parseAppTextColor(42)).toBeNull();
+  });
+});
+
+describe('深色文字预设', () => {
+  it('新增两套深色预设，默认仍不覆盖', () => {
+    expect(APP_TEXT_COLOR_PRESETS).toHaveLength(2);
+    expect(DEFAULT_APP_TEXT_COLOR).toBeNull();
+    for (const preset of APP_TEXT_COLOR_PRESETS) {
+      expect(parseAppTextColor(preset.color)).toBe(preset.color);
+    }
+  });
+
+  it('深色字落在默认浅色纸上，正文对比不低于 7:1', () => {
+    for (const preset of APP_TEXT_COLOR_PRESETS) {
+      expect(contrastRatio(preset.color, '#f7f4ee')).toBeGreaterThanOrEqual(7);
+    }
   });
 });

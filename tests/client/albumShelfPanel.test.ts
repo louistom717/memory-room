@@ -3,7 +3,14 @@ import { describe, expect, it } from 'vitest';
 
 const css = readFileSync(new URL('../../src/client/styles/albums.css', import.meta.url), 'utf8');
 
-const THEMES = ['theme-linen', 'theme-slate', 'theme-olive', 'theme-walnut'];
+const THEMES = [
+  'theme-linen',
+  'theme-slate',
+  'theme-olive',
+  'theme-walnut',
+  'theme-night',
+  'theme-moss',
+];
 
 describe('书架配色：底板与卡片背后的矩形同时着色', () => {
   it('书架面板本身使用面板色，而不是只染底部隔板', () => {
