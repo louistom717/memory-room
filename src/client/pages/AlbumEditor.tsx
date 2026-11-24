@@ -234,6 +234,16 @@ export default function AlbumEditor() {
     [ids, knownPhotos],
   );
 
+  /**
+   * 封面预览与成品同源：优先用排版页里用户真正排好的文字块；
+   * 还没进入排版步骤时，用第 5 步将要生成的同一份默认文字块，保证前后看到的是同一套版式。
+   * 必须放在「加载中提前返回」之前：否则首屏与加载完成两次渲染的 Hook 数量不同，会直接白屏。
+   */
+  const coverPreviewBlocks = useMemo(() => {
+    const coverPage = layoutPages?.[0];
+    return layoutTextBlocks(coverPage ? coverPage.elements : defaultCoverBlocks(coverPreset, title));
+  }, [layoutPages, coverPreset, title]);
+
   const pickPhotos = () => {
     openDrawer({
       mode: 'select',
@@ -687,14 +697,6 @@ export default function AlbumEditor() {
   const activeRegion = coverRegions.find((region) => region.id === coverRegion) ?? coverRegions[0];
   const resolvedCoverColors = resolveCoverRegionColors({ coverColor, coverPreset, coverColors });
   const activeRegionColor = resolvedCoverColors[activeRegion.id] ?? activeRegion.color;
-  /**
-   * 封面预览与成品同源：优先用排版页里用户真正排好的文字块；
-   * 还没进入排版步骤时，用第 5 步将要生成的同一份默认文字块，保证前后看到的是同一套版式。
-   */
-  const coverPreviewBlocks = useMemo(() => {
-    const coverPage = layoutPages?.[0];
-    return layoutTextBlocks(coverPage ? coverPage.elements : defaultCoverBlocks(coverPreset, title));
-  }, [layoutPages, coverPreset, title]);
 
   const setRegionColor = (color: string) => {
     setCoverColors((prev) => ({ ...(prev ?? {}), [`${coverPreset}:${activeRegion.id}`]: color }));

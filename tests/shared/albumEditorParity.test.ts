@@ -273,6 +273,24 @@ describe('三端实现不许漂移', () => {
   });
 });
 
+describe('编辑器加载已有影集不触发 Hooks 顺序错误（白屏回归）', () => {
+  it('所有 Hook 都在「加载中」提前返回之前调用', () => {
+    const loadingReturn = editor.indexOf('if (isEdit && albumQuery.isLoading)');
+    expect(loadingReturn).toBeGreaterThan(-1);
+    // 旧实现把封面预览的 useMemo 放在提前返回之后：首屏 loading 少调用一个 Hook，
+    // 数据到达后多调用一个，React 抛 "Rendered more hooks than during the previous render"，整页白屏。
+    const hooks = [...editor.matchAll(/\buse(?:State|Effect|Ref|Memo|Callback|Query|QueryClient|Navigate|Params|App)\(/g)];
+    expect(hooks.length).toBeGreaterThan(0);
+    const afterReturn = hooks.filter((match) => (match.index ?? 0) > loadingReturn).map((match) => match[0]);
+    expect(afterReturn).toEqual([]);
+  });
+
+  it('封面预览文字块在提前返回之前就算好，供三处预览共用', () => {
+    const loadingReturn = editor.indexOf('if (isEdit && albumQuery.isLoading)');
+    expect(editor.indexOf('const coverPreviewBlocks = useMemo(')).toBeLessThan(loadingReturn);
+  });
+});
+
 describe('封面预览与成品共用同一套渲染', () => {
   const shelf = readFileSync(new URL('../../src/client/pages/AlbumsPage.tsx', import.meta.url), 'utf8');
   const coverComponent = readFileSync(
