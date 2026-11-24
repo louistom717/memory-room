@@ -10,8 +10,8 @@ function rule(selector: string): string {
   return match ? match[1] : '';
 }
 
-describe('随心贴「多面墙」：墙面选择栏与墙纸选择栏分两行', () => {
-  it('先渲染墙面选择栏，再渲染墙纸选择栏，两行结构分明', () => {
+describe('随心贴「多面墙」：墙面选择栏与墙纸选择栏分区', () => {
+  it('先渲染墙面选择栏，再渲染墙纸选择栏，两栏结构分明', () => {
     const tabsAt = wallPage.indexOf('className="wall-tabs"');
     const papersAt = wallPage.indexOf('className="wall-wallpapers"');
     expect(tabsAt).toBeGreaterThan(-1);

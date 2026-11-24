@@ -23,6 +23,42 @@ describe('随心贴顶栏不遮挡右上角按钮', () => {
   });
 });
 
+describe('随心贴改版：选择栏移到左栏，墙面放大', () => {
+  it('墙面与墙纸选择栏放进左侧 wall-side，顺序仍在画布之前', () => {
+    const sideAt = wallPage.indexOf('<aside className="wall-side">');
+    const tabsAt = wallPage.indexOf('className="wall-tabs"');
+    const papersAt = wallPage.indexOf('className="wall-wallpapers"');
+    const canvasAt = wallPage.indexOf('wall-canvas wallpaper-');
+    expect(sideAt).toBeGreaterThan(-1);
+    expect(tabsAt).toBeGreaterThan(sideAt);
+    expect(papersAt).toBeGreaterThan(tabsAt);
+    expect(canvasAt).toBeGreaterThan(papersAt);
+    expect(wallPage).toMatch(/<\/aside>\s*<\/div>|<\/aside>\s*\n\s*<div/);
+  });
+
+  it('三栏布局：左栏固定，墙面弹性放大，右侧说明面板跟在最后', () => {
+    expect(rule('.wall-stage')).toMatch(/grid-template-columns:\s*168px\s+minmax\(0,\s*1fr\)\s+258px/);
+    expect(wallPage.indexOf('className="wall-inspector"')).toBeGreaterThan(
+      wallPage.indexOf('wall-canvas wallpaper-'),
+    );
+    expect(rule('.wall-inner')).toMatch(/max-width:\s*1480px/);
+  });
+
+  it('左栏竖排，墙面高度略微加高', () => {
+    expect(rule('.wall-side')).toMatch(/flex-direction:\s*column/);
+    expect(rule('.wall-side .wall-tabs')).toMatch(/flex-direction:\s*column/);
+    expect(rule('.wall-side .wall-wallpapers')).toMatch(/flex-direction:\s*column/);
+    expect(rule('.wall-side .wall-tab')).toMatch(/width:\s*100%/);
+    expect(rule('.wall-canvas')).toMatch(/min-height:\s*72vh/);
+  });
+
+  it('窄屏回到单列，选择栏横向排列在画布上方', () => {
+    const narrow = css.slice(css.indexOf('@media (max-width: 900px)'));
+    expect(narrow).toMatch(/\.wall-stage\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)/);
+    expect(narrow).toMatch(/\.wall-side\s*\{[^}]*flex-direction:\s*row/);
+  });
+});
+
 describe('随心贴背景板没有隐形边界', () => {
   it('拖动便签时坐标不夹取，拖多远都按位移原样更新', () => {
     expect(wallPage).toMatch(/x:\s*normalizeWallPoint\(originX \+ dx\)/);

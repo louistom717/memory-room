@@ -9,7 +9,7 @@
 }
 
 .wall-inner {
-  max-width: 1240px;
+  max-width: 1480px;
   margin: 0 auto;
   padding: 30px 28px 70px;
 }
@@ -229,16 +229,70 @@
   box-shadow: inset 0 0 0 1px rgba(60, 44, 26, 0.18);
 }
 
+/* 左侧栏：墙面选择与墙纸选择竖排，给墙面让出横向与顶部空间 */
+.wall-side {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  align-self: stretch;
+  position: sticky;
+  top: calc(var(--topbar-h) + 18px);
+}
+
+.wall-side .wall-tabs {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  margin-bottom: 0;
+  padding-bottom: 14px;
+  border-bottom: 1px solid rgba(90, 72, 50, 0.14);
+}
+
+.wall-side .wall-tab {
+  width: 100%;
+  justify-content: space-between;
+}
+
+.wall-side .wall-tab-name {
+  flex: 1;
+  text-align: left;
+}
+
+.wall-side .wall-tab-add {
+  width: 100%;
+}
+
+.wall-side .wall-wallpapers {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  margin-bottom: 0;
+}
+
+.wall-side .wall-paper-chip {
+  width: 100%;
+  justify-content: flex-start;
+}
+
+.wall-side .wall-paper-custom {
+  width: 100%;
+}
+
+.wall-side .wall-paper-custom .wall-paper-chip {
+  flex: 1;
+  min-width: 0;
+}
+
 .wall-stage {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 258px;
+  grid-template-columns: 168px minmax(0, 1fr) 258px;
   gap: 20px;
   align-items: start;
 }
 
 .wall-canvas {
   position: relative;
-  min-height: 68vh;
+  min-height: 72vh;
   border-radius: 2px;
   overflow: hidden;
   box-shadow:
@@ -998,6 +1052,34 @@
 
   .wall-stage {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* 窄屏回到横排：墙面与墙纸仍在画布上方，不占左栏 */
+  .wall-side {
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 10px;
+    position: static;
+  }
+
+  .wall-side .wall-tabs,
+  .wall-side .wall-wallpapers {
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding-bottom: 0;
+    border-bottom: 0;
+  }
+
+  .wall-side .wall-tab,
+  .wall-side .wall-tab-add,
+  .wall-side .wall-paper-chip,
+  .wall-side .wall-paper-custom {
+    width: auto;
+  }
+
+  .wall-side .wall-paper-custom .wall-paper-chip {
+    flex: none;
   }
 
   .wall-inspector {

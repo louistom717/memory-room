@@ -1405,83 +1405,85 @@ export default function WallPage() {
           </div>
         </header>
 
-        <div className="wall-tabs" role="tablist" aria-label="墙面">
-          {walls.map((entry, index) => (
-            <div className={`wall-tab ${entry.wallId === currentWallId ? 'is-active' : ''}`} key={entry.wallId}>
-              <button
-                className="wall-tab-name"
-                role="tab"
-                aria-selected={entry.wallId === currentWallId}
-                onClick={() => void switchWall(entry.wallId)}
-              >
-                {wallDisplayName(entry, index)}
-              </button>
-              <button
-                className="wall-tab-close"
-                aria-label={`删除${wallDisplayName(entry, index)}`}
-                title={walls.length <= 1 ? '最后一面墙不能删除' : '删除这面墙'}
-                disabled={walls.length <= 1}
-                onClick={() => void removeWall(entry.wallId)}
-              >
-                ×
+        <div className="wall-stage">
+          <aside className="wall-side">
+            <div className="wall-tabs" role="tablist" aria-label="墙面">
+              {walls.map((entry, index) => (
+                <div className={`wall-tab ${entry.wallId === currentWallId ? 'is-active' : ''}`} key={entry.wallId}>
+                  <button
+                    className="wall-tab-name"
+                    role="tab"
+                    aria-selected={entry.wallId === currentWallId}
+                    onClick={() => void switchWall(entry.wallId)}
+                  >
+                    {wallDisplayName(entry, index)}
+                  </button>
+                  <button
+                    className="wall-tab-close"
+                    aria-label={`删除${wallDisplayName(entry, index)}`}
+                    title={walls.length <= 1 ? '最后一面墙不能删除' : '删除这面墙'}
+                    disabled={walls.length <= 1}
+                    onClick={() => void removeWall(entry.wallId)}
+                  >
+                    ×
+                  </button>
+                </div>
+              ))}
+              <button className="wall-tab-add" onClick={() => void addWall()}>
+                ＋ 新墙面
               </button>
             </div>
-          ))}
-          <button className="wall-tab-add" onClick={() => void addWall()}>
-            ＋ 新墙面
-          </button>
-        </div>
 
-        <div className="wall-wallpapers">
-          {WALLPAPER_KEYS.map((key) => (
-            <button
-              key={key}
-              className={`wall-paper-chip ${!backgroundImage && wallpaper === key ? 'is-active' : ''}`}
-              title={WALLPAPERS[key].hint}
-              onClick={() => changeWallpaper(key)}
-            >
-              <span className={`wall-paper-dot swatch-${key}`} />
-              {WALLPAPERS[key].label}
-            </button>
-          ))}
-          {customWallpapers.map((photoId) => (
-            <span className="wall-paper-custom" key={photoId}>
+            <div className="wall-wallpapers">
+              {WALLPAPER_KEYS.map((key) => (
+                <button
+                  key={key}
+                  className={`wall-paper-chip ${!backgroundImage && wallpaper === key ? 'is-active' : ''}`}
+                  title={WALLPAPERS[key].hint}
+                  onClick={() => changeWallpaper(key)}
+                >
+                  <span className={`wall-paper-dot swatch-${key}`} />
+                  {WALLPAPERS[key].label}
+                </button>
+              ))}
+              {customWallpapers.map((photoId) => (
+                <span className="wall-paper-custom" key={photoId}>
+                  <button
+                    className={`wall-paper-chip ${backgroundImage === photoId ? 'is-active' : ''}`}
+                    title="使用这张自定义墙纸"
+                    onClick={() => useCustomWallpaper(photoId)}
+                  >
+                    <span
+                      className="wall-paper-dot swatch-custom"
+                      style={{ backgroundImage: `url("${photoThumbUrlById(photoId, '240')}")` }}
+                    />
+                    自定义墙纸
+                  </button>
+                  <button
+                    className="wall-paper-remove"
+                    aria-label="删除这张自定义墙纸"
+                    title="从这面墙移除"
+                    onClick={() => removeCustomWallpaper(photoId)}
+                  >
+                    ×
+                  </button>
+                </span>
+              ))}
               <button
-                className={`wall-paper-chip ${backgroundImage === photoId ? 'is-active' : ''}`}
-                title="使用这张自定义墙纸"
-                onClick={() => useCustomWallpaper(photoId)}
+                className="wall-paper-chip wall-paper-add"
+                title="从照片库选一张图片做整面背景板，也可以先导入"
+                onClick={chooseBackground}
               >
-                <span
-                  className="wall-paper-dot swatch-custom"
-                  style={{ backgroundImage: `url("${photoThumbUrlById(photoId, '240')}")` }}
-                />
-                自定义墙纸
+                ＋ 墙纸
               </button>
-              <button
-                className="wall-paper-remove"
-                aria-label="删除这张自定义墙纸"
-                title="从这面墙移除"
-                onClick={() => removeCustomWallpaper(photoId)}
-              >
-                ×
-              </button>
-            </span>
-          ))}
-          <button
-            className="wall-paper-chip wall-paper-add"
-            title="从照片库选一张图片做整面背景板，也可以先导入"
-            onClick={chooseBackground}
-          >
-            ＋ 墙纸
-          </button>
-          {backgroundImage ? (
-            <button className="wall-paper-chip is-reset" onClick={clearBackground}>
-              换回墙纸
-            </button>
-          ) : null}
-        </div>
+              {backgroundImage ? (
+                <button className="wall-paper-chip is-reset" onClick={clearBackground}>
+                  换回墙纸
+                </button>
+              ) : null}
+            </div>
+          </aside>
 
-        <div className="wall-stage">
           <div
             className={`wall-canvas wallpaper-${wallpaper} ${backgroundImage ? 'has-custom-bg' : ''} ${
               panning ? 'is-panning' : ''
