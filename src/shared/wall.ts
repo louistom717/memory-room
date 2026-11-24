@@ -377,6 +377,58 @@ export function clampPolaroidDatePosition(value: unknown, fallback: number): num
   return Math.round(Math.min(100, Math.max(0, n)) * 100) / 100;
 }
 
+/** 底部文字默认落在相纸下方空白处，水平居中。 */
+export const WALL_POLAROID_CAPTION_DEFAULT_X = 50;
+export const WALL_POLAROID_CAPTION_DEFAULT_Y = 92;
+
+/** 拍立得的八个缩放把手：四条边只改对应的一边，四个角同时改宽高。 */
+export const WALL_RESIZE_HANDLES = ['n', 'ne', 'e', 'se', 's', 'sw', 'w', 'nw'] as const;
+export type WallResizeHandle = (typeof WALL_RESIZE_HANDLES)[number];
+
+/**
+ * 把屏幕位移换算成相纸本地坐标后，按把手方向算出新的宽高与中心位移。
+ * 中心位移 = 被拖动那条边的位移的一半，所以对边保持不动。
+ */
+export function resizeWallByHandle(
+  width: number,
+  height: number,
+  localDx: number,
+  localDy: number,
+  handle: WallResizeHandle,
+): { width: number; height: number; shiftX: number; shiftY: number } {
+  const horizontal = handle.includes('e') ? 1 : handle.includes('w') ? -1 : 0;
+  const vertical = handle.includes('s') ? 1 : handle.includes('n') ? -1 : 0;
+  const dx = Number.isFinite(localDx) ? localDx : 0;
+  const dy = Number.isFinite(localDy) ? localDy : 0;
+  return {
+    width: horizontal === 0 ? clampWallShape(width) : clampWallShape(width + horizontal * dx),
+    height: vertical === 0 ? clampWallShape(height) : clampWallShape(height + vertical * dy),
+    // 无论拖的是左边还是右边，中心都朝拖动方向移动一半；
+    // 上下同理。这样只有被拖的那条边在动，对边锁定。
+    shiftX: horizontal === 0 ? 0 : dx / 2,
+    shiftY: vertical === 0 ? 0 : dy / 2,
+  };
+}
+
+/** 把手方向随物件旋转后，选最接近的八方向光标。 */
+export function wallResizeCursor(handle: WallResizeHandle, rotation = 0): string {
+  const base: Record<WallResizeHandle, number> = {
+    e: 0,
+    se: 45,
+    s: 90,
+    sw: 135,
+    w: 180,
+    nw: 225,
+    n: 270,
+    ne: 315,
+  };
+  const angle = (((base[handle] + (Number.isFinite(rotation) ? rotation : 0)) % 180) + 180) % 180;
+  if (angle < 22.5 || angle >= 157.5) return 'ew-resize';
+  if (angle < 67.5) return 'nwse-resize';
+  if (angle < 112.5) return 'ns-resize';
+  return 'nesw-resize';
+}
+
 /**
  * 相纸上实际显示的日期：手填优先；没有手填时只在照片带 EXIF 拍摄日期时
  * 自动显示，绝不用导入日期顶替。未勾选“显示日期”时返回 null。

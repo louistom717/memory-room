@@ -270,6 +270,12 @@ export interface WallPolaroidItem {
   height?: number;
   /** 底部文字的字体（内置字体 id 或 serif / sans）；缺省时沿用默认衬线 */
   captionFont?: string;
+  /** 是否显示底部文字；缺省视为显示，未勾选时连占位字样都不渲染 */
+  showCaption?: boolean;
+  /** 底部文字在相纸内的相对位置（0～100）与旋转角度 */
+  captionX?: number;
+  captionY?: number;
+  captionRotation?: number;
   /** 是否在相纸上显示拍摄日期 */
   showDate?: boolean;
   /** 用户手填的日期（YYYY.MM.DD）；仅在没有 EXIF 拍摄日期时使用 */
@@ -281,6 +287,8 @@ export interface WallPolaroidItem {
   /** 日期文本在相纸内的相对位置（0～100），默认落在相纸下方空白处 */
   dateX?: number;
   dateY?: number;
+  /** 日期旋转角度，和底部文字一样可以自由旋转 */
+  dateRotation?: number;
 }
 
 /** 工具栏绘制的图形：矩形、圆形（椭圆）、箭头、直线、画笔、三角形、四边形、梯形 */

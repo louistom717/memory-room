@@ -18,6 +18,8 @@ import {
   WALL_PAN_START_PX,
   WALL_PAPER_OPACITY_DEFAULT,
   WALL_POLAROID_BASE,
+  WALL_POLAROID_CAPTION_DEFAULT_X,
+  WALL_POLAROID_CAPTION_DEFAULT_Y,
   WALL_POLAROID_DATE_DEFAULT_X,
   WALL_POLAROID_DATE_DEFAULT_Y,
   WALL_POLAROID_DATE_FONTS,
@@ -36,6 +38,7 @@ import {
   WALL_SHAPE_STROKE,
   WALL_STICKER_BASE,
   WALL_DEFAULT_LINE_WIDTH,
+  WALL_RESIZE_HANDLES,
   clampPaperOpacity,
   clampPolaroidDatePosition,
   clampWallLineWidth,
@@ -60,15 +63,17 @@ import {
   polaroidDateFontSize,
   polaroidShapeFor,
   resizeWallShape,
+  resizeWallByHandle,
   upsertWallNote,
   wallBackdropVars,
   wallDisplayName,
   wallPolaroidDateText,
+  wallResizeCursor,
   zBottom,
   zTop,
   zoomWallView,
 } from '../../shared/wall.ts';
-import type { WallNotePatch, WallView } from '../../shared/wall.ts';
+import type { WallNotePatch, WallResizeHandle, WallView } from '../../shared/wall.ts';
 import type {
   Note,
   Photo,
@@ -713,47 +718,63 @@ export default function WallPage() {
     window.addEventListener('pointerup', onUp);
   };
 
-  // 日期文本独立拖拽：坐标相对相纸宽高，允许盖到照片上，但不出相纸。
-  const beginPolaroidDateDrag = (
-    event: ReactPointerEvent<HTMLSpanElement>,
+  // 日期/底部文字独立拖拽：坐标相对相纸宽高，允许盖到照片上，但不出相纸。
+  // 相纸旋转后按反方向换算，指针往哪拖，文字就往哪走。
+  const beginPolaroidTextDrag = (
+    event: ReactPointerEvent<HTMLElement>,
     item: WallPolaroidItem,
+    kind: 'date' | 'caption',
   ) => {
     event.stopPropagation();
     if (event.button !== 0) return;
     setSelectedId(item.id);
-    const frame = (
-      event.currentTarget.closest('.wall-polaroid') as HTMLElement | null
-    )?.getBoundingClientRect();
-    if (!frame || frame.width <= 0 || frame.height <= 0) return;
+    const frameEl = event.currentTarget.closest('.wall-polaroid') as HTMLElement | null;
+    const frame = frameEl?.getBoundingClientRect();
+    if (!frameEl || !frame || frame.width <= 0 || frame.height <= 0) return;
+    // offsetWidth/Height 不受旋转影响，用它换算百分比才准
+    const frameWidth = frameEl.offsetWidth || frame.width;
+    const frameHeight = frameEl.offsetHeight || frame.height;
+    const defaultX =
+      kind === 'date' ? WALL_POLAROID_DATE_DEFAULT_X : WALL_POLAROID_CAPTION_DEFAULT_X;
+    const defaultY =
+      kind === 'date' ? WALL_POLAROID_DATE_DEFAULT_Y : WALL_POLAROID_CAPTION_DEFAULT_Y;
+    const originX =
+      kind === 'date'
+        ? clampPolaroidDatePosition(item.dateX, defaultX)
+        : clampPolaroidDatePosition(item.captionX, defaultX);
+    const originY =
+      kind === 'date'
+        ? clampPolaroidDatePosition(item.dateY, defaultY)
+        : clampPolaroidDatePosition(item.captionY, defaultY);
+    const rad = ((item.rotation || 0) * Math.PI) / 180;
+    const cos = Math.cos(rad);
+    const sin = Math.sin(rad);
     const startX = event.clientX;
     const startY = event.clientY;
-    const originX = clampPolaroidDatePosition(item.dateX, WALL_POLAROID_DATE_DEFAULT_X);
-    const originY = clampPolaroidDatePosition(item.dateY, WALL_POLAROID_DATE_DEFAULT_Y);
     let moved = false;
 
     const onMove = (moveEvent: PointerEvent) => {
-      if (!moved && Math.hypot(moveEvent.clientX - startX, moveEvent.clientY - startY) < 3) {
-        return;
-      }
+      const screenX = moveEvent.clientX - startX;
+      const screenY = moveEvent.clientY - startY;
+      if (!moved && Math.hypot(screenX, screenY) < 3) return;
       moved = true;
-      const dx = ((moveEvent.clientX - startX) / frame.width) * 100;
-      const dy = ((moveEvent.clientY - startY) / frame.height) * 100;
+      const dx = ((screenX * cos + screenY * sin) / frameWidth) * 100;
+      const dy = ((-screenX * sin + screenY * cos) / frameHeight) * 100;
       setItems((prev) => {
-        const next = prev.map((entry) =>
-          entry.id === item.id && entry.type === 'polaroid'
-            ? {
-                ...entry,
-                dateX: clampPolaroidDatePosition(
-                  originX + dx,
-                  WALL_POLAROID_DATE_DEFAULT_X,
-                ),
-                dateY: clampPolaroidDatePosition(
-                  originY + dy,
-                  WALL_POLAROID_DATE_DEFAULT_Y,
-                ),
-              }
-            : entry,
-        );
+        const next = prev.map((entry) => {
+          if (entry.id !== item.id || entry.type !== 'polaroid') return entry;
+          const patch =
+            kind === 'date'
+              ? {
+                  dateX: clampPolaroidDatePosition(originX + dx, defaultX),
+                  dateY: clampPolaroidDatePosition(originY + dy, defaultY),
+                }
+              : {
+                  captionX: clampPolaroidDatePosition(originX + dx, defaultX),
+                  captionY: clampPolaroidDatePosition(originY + dy, defaultY),
+                };
+          return { ...entry, ...patch };
+        });
         itemsRef.current = next;
         return next;
       });
@@ -770,7 +791,12 @@ export default function WallPage() {
   };
 
   // 拖动右下角把手改变纸张 / 相纸宽高；缩放后按当前比例换算位移。
-  const beginResize = (event: ReactPointerEvent<HTMLElement>, item: WallItem) => {
+  // 拍立得八向把手：拖边只改那一边，拖角同时改宽高；旋转后按相纸本地坐标计算。
+  const beginResize = (
+    event: ReactPointerEvent<HTMLElement>,
+    item: WallItem,
+    handle: WallResizeHandle = 'se',
+  ) => {
     event.stopPropagation();
     if (event.button !== 0) return;
     setSelectedId(item.id);
@@ -787,6 +813,14 @@ export default function WallPage() {
               : WALL_NOTE_BASE;
     const unit = base * (item.scale || 1) * zoom;
     if (unit <= 0) return;
+    const isPolaroid = item.type === 'polaroid';
+    const wallRect = isPolaroid ? wallRef.current?.getBoundingClientRect() : null;
+    if (isPolaroid && (!wallRect || wallRect.width <= 0 || wallRect.height <= 0)) return;
+    const wallWidth = wallRect?.width ?? 0;
+    const wallHeight = wallRect?.height ?? 0;
+    const rad = ((item.rotation || 0) * Math.PI) / 180;
+    const cos = Math.cos(rad);
+    const sin = Math.sin(rad);
     const startX = event.clientX;
     const startY = event.clientY;
     const originWidth = item.width ?? 1;
@@ -795,18 +829,46 @@ export default function WallPage() {
     let moved = false;
 
     const onMove = (moveEvent: PointerEvent) => {
-      const dx = (moveEvent.clientX - startX) / unit;
-      const dy = (moveEvent.clientY - startY) / unit;
-      if (!moved && Math.hypot(dx * unit, dy * unit) < 3) return;
+      const screenX = moveEvent.clientX - startX;
+      const screenY = moveEvent.clientY - startY;
+      if (!moved && Math.hypot(screenX, screenY) < 3) return;
       moved = true;
+      if (isPolaroid) {
+        // 屏幕位移先逆旋转成相纸本地坐标，再按把手方向改宽高
+        const localX = (screenX * cos + screenY * sin) / unit;
+        const localY = (-screenX * sin + screenY * cos) / unit;
+        const shaped = resizeWallByHandle(originWidth, originHeight, localX, localY, handle);
+        // 中心跟着被拖动的那条边移动，对边保持不动；本地位移再旋回屏幕方向
+        const shiftPxX = shaped.shiftX * unit;
+        const shiftPxY = shaped.shiftY * unit;
+        const screenShiftX = shiftPxX * cos - shiftPxY * sin;
+        const screenShiftY = shiftPxX * sin + shiftPxY * cos;
+        const dx = screenShiftX / (wallWidth * zoom);
+        const dy = screenShiftY / (wallHeight * zoom);
+        setItems((prev) => {
+          const next = prev.map((entry) =>
+            entry.id === item.id && entry.type === 'polaroid' && item.type === 'polaroid'
+              ? {
+                  ...entry,
+                  x: normalizeWallPoint(item.x + dx),
+                  y: normalizeWallPoint(item.y + dy),
+                  width: shaped.width,
+                  height: shaped.height,
+                }
+              : entry,
+          );
+          itemsRef.current = next;
+          return next;
+        });
+        return;
+      }
+      const dx = screenX / unit;
+      const dy = screenY / unit;
       const shaped = resizeWallShape(originWidth, originHeight, dx, dy);
       setItems((prev) => {
         const next = prev.map((entry) => {
           if (entry.id !== item.id) return entry;
           if (entry.type === 'note' && item.type === 'note') {
-            return { ...entry, width: shaped.width, height: shaped.height };
-          }
-          if (entry.type === 'polaroid' && item.type === 'polaroid') {
             return { ...entry, width: shaped.width, height: shaped.height };
           }
           if (entry.type === 'sticker' && item.type === 'sticker') {
@@ -1755,9 +1817,31 @@ export default function WallPage() {
                       <div className="wall-polaroid-photo">
                         {photo ? <img src={thumbUrl(photo, '640')} alt={photo.originalName} draggable={false} /> : null}
                       </div>
-                      <figcaption style={{ fontFamily: fontStack(item.captionFont ?? 'serif') }}>
-                        {item.caption || (photo ? '写一行字…' : '照片不在了')}
-                      </figcaption>
+                      {(() => {
+                        const caption = item.caption.trim();
+                        // 没勾选“显示文字”或没写内容时，连占位字样都不渲染
+                        if (item.showCaption === false || !caption) return null;
+                        return (
+                          <figcaption
+                            title="拖动调整文字位置"
+                            style={{
+                              left: `${clampPolaroidDatePosition(
+                                item.captionX,
+                                WALL_POLAROID_CAPTION_DEFAULT_X,
+                              )}%`,
+                              top: `${clampPolaroidDatePosition(
+                                item.captionY,
+                                WALL_POLAROID_CAPTION_DEFAULT_Y,
+                              )}%`,
+                              fontFamily: fontStack(item.captionFont ?? 'serif'),
+                              transform: `translate(-50%, -50%) rotate(${item.captionRotation ?? 0}deg)`,
+                            }}
+                            onPointerDown={(event) => beginPolaroidTextDrag(event, item, 'caption')}
+                          >
+                            {caption}
+                          </figcaption>
+                        );
+                      })()}
                       {(() => {
                         const dateText = wallPolaroidDateText(item, photo);
                         if (!dateText) return null;
@@ -1776,18 +1860,34 @@ export default function WallPage() {
                               )}%`,
                               fontFamily: fontStack(item.dateFont ?? 'serif'),
                               fontSize: `${polaroidDateFontSize(item.scale, item.dateSize)}px`,
+                              transform: `translate(-50%, -50%) rotate(${item.dateRotation ?? 0}deg)`,
                             }}
-                            onPointerDown={(event) => beginPolaroidDateDrag(event, item)}
+                            onPointerDown={(event) => beginPolaroidTextDrag(event, item, 'date')}
                           >
                             {dateText}
                           </span>
                         );
                       })()}
-                      <span
-                        className="wall-polaroid-resize"
-                        title="拖动改变相纸大小与形状"
-                        onPointerDown={(event) => beginResize(event, item)}
-                      />
+                      {/* 四条边各改一条边，四个角同时改宽高；右下角沿用原来的把手样式 */}
+                      {WALL_RESIZE_HANDLES.map((handle) =>
+                        handle === 'se' ? (
+                          <span
+                            key={handle}
+                            className="wall-polaroid-resize"
+                            title="拖动改变相纸大小与形状"
+                            style={{ cursor: wallResizeCursor(handle, item.rotation) }}
+                            onPointerDown={(event) => beginResize(event, item)}
+                          />
+                        ) : (
+                          <span
+                            key={handle}
+                            className={`wall-polaroid-handle is-${handle}`}
+                            title={handle.length === 1 ? '拖动改变这一边的位置' : '拖动改变相纸大小'}
+                            style={{ cursor: wallResizeCursor(handle, item.rotation) }}
+                            onPointerDown={(event) => beginResize(event, item, handle)}
+                          />
+                        ),
+                      )}
                     </figure>
                   );
                 })}
@@ -1950,6 +2050,16 @@ export default function WallPage() {
 
                 {selected.type === 'polaroid' ? (
                   <>
+                    <label className="wall-check">
+                      <input
+                        type="checkbox"
+                        checked={selected.showCaption !== false}
+                        onChange={(event) =>
+                          updateSelected({ showCaption: event.target.checked } as Partial<WallItem>)
+                        }
+                      />
+                      显示文字
+                    </label>
                     <label className="wall-field">
                       <span>底部那行字</span>
                       <input
@@ -1964,6 +2074,24 @@ export default function WallPage() {
                       <FontPicker
                         value={selected.captionFont ?? 'serif'}
                         onChange={(captionFont) => updateSelected({ captionFont } as Partial<WallItem>)}
+                      />
+                    </div>
+                    <div className="wall-field">
+                      <span>
+                        文字角度 <em>{Math.round(selected.captionRotation ?? 0)}°</em>
+                      </span>
+                      <input
+                        type="range"
+                        min={-180}
+                        max={180}
+                        step={1}
+                        value={selected.captionRotation ?? 0}
+                        aria-label="文字旋转角度"
+                        onChange={(event) =>
+                          updateSelected({
+                            captionRotation: Number(event.target.value),
+                          } as Partial<WallItem>)
+                        }
                       />
                     </div>
                     <label className="wall-check">
@@ -2027,6 +2155,24 @@ export default function WallPage() {
                             updateSelected({ dateSize } as Partial<WallItem>)
                           }
                         />
+                        <div className="wall-field">
+                          <span>
+                            日期角度 <em>{Math.round(selected.dateRotation ?? 0)}°</em>
+                          </span>
+                          <input
+                            type="range"
+                            min={-180}
+                            max={180}
+                            step={1}
+                            value={selected.dateRotation ?? 0}
+                            aria-label="日期旋转角度"
+                            onChange={(event) =>
+                              updateSelected({
+                                dateRotation: Number(event.target.value),
+                              } as Partial<WallItem>)
+                            }
+                          />
+                        </div>
                         {wallPolaroidDateText(selected, selectedPhoto) ? null : (
                           <p className="wall-hint">这张照片没有拍摄日期，请手动填写。</p>
                         )}

@@ -626,6 +626,81 @@
   opacity: 0.95;
 }
 
+/* 拍立得其余七向把手：四条边只改对应的一边，三个角同时改宽高 */
+.wall-polaroid-handle {
+  position: absolute;
+  z-index: 3;
+  opacity: 0;
+  touch-action: none;
+  border-radius: 2px;
+  transition: opacity 160ms var(--ease), background 160ms var(--ease);
+}
+
+.wall-polaroid:hover .wall-polaroid-handle,
+.wall-polaroid.is-selected .wall-polaroid-handle {
+  opacity: 1;
+}
+
+.wall-polaroid-handle:hover {
+  background: rgba(193, 116, 60, 0.3);
+}
+
+.wall-polaroid-handle.is-n {
+  top: -5px;
+  left: 14px;
+  right: 14px;
+  height: 10px;
+  cursor: ns-resize;
+}
+
+.wall-polaroid-handle.is-s {
+  bottom: -5px;
+  left: 14px;
+  right: 14px;
+  height: 10px;
+  cursor: ns-resize;
+}
+
+.wall-polaroid-handle.is-e {
+  right: -5px;
+  top: 14px;
+  bottom: 14px;
+  width: 10px;
+  cursor: ew-resize;
+}
+
+.wall-polaroid-handle.is-w {
+  left: -5px;
+  top: 14px;
+  bottom: 14px;
+  width: 10px;
+  cursor: ew-resize;
+}
+
+.wall-polaroid-handle.is-ne {
+  right: -6px;
+  top: -6px;
+  width: 16px;
+  height: 16px;
+  cursor: nesw-resize;
+}
+
+.wall-polaroid-handle.is-sw {
+  left: -6px;
+  bottom: -6px;
+  width: 16px;
+  height: 16px;
+  cursor: nesw-resize;
+}
+
+.wall-polaroid-handle.is-nw {
+  left: -6px;
+  top: -6px;
+  width: 16px;
+  height: 16px;
+  cursor: nwse-resize;
+}
+
 /* 拍立得 */
 .wall-polaroid {
   position: absolute;
@@ -662,19 +737,20 @@
   filter: saturate(0.94) contrast(1.03);
 }
 
+/* 底部文字：可在相纸内自由拖动、旋转，位置由内联样式给出 */
 .wall-polaroid figcaption {
   position: absolute;
-  left: 10px;
-  right: 10px;
-  bottom: 7px;
+  transform: translate(-50%, -50%);
+  max-width: 100%;
   font-family: var(--app-font, var(--serif));
   font-style: italic;
   font-size: calc(12px * var(--app-text-scale, 1));
   color: rgba(60, 48, 34, 0.78);
   text-align: center;
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  cursor: move;
+  touch-action: none;
+  user-select: none;
 }
 
 .wall-note.is-selected,

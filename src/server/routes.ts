@@ -87,6 +87,8 @@ import {
   normalizeWallPoint,
   shapeVertexCount,
   WALL_MAX_ITEMS,
+  WALL_POLAROID_CAPTION_DEFAULT_X,
+  WALL_POLAROID_CAPTION_DEFAULT_Y,
   WALL_POLAROID_DATE_DEFAULT_X,
   WALL_POLAROID_DATE_DEFAULT_Y,
   WALL_TEXT_DEFAULT_COLOR,
@@ -1705,6 +1707,18 @@ function normalizeWallItem(item: Record<string, unknown>): WallItem {
       width: clampWallShape(Number(item.width ?? 1)),
       height: clampWallShape(Number(item.height ?? 1)),
       ...(captionFont ? { captionFont } : {}),
+      // 未勾选“显示文字”时显式存 false；旧数据没有该字段时继续按显示处理
+      ...(item.showCaption === false ? { showCaption: false } : {}),
+      // 底部文字可自由拖动、旋转，位置缺省时由前端回落到默认点
+      ...(item.captionX === undefined
+        ? {}
+        : { captionX: clampPolaroidDatePosition(item.captionX, WALL_POLAROID_CAPTION_DEFAULT_X) }),
+      ...(item.captionY === undefined
+        ? {}
+        : { captionY: clampPolaroidDatePosition(item.captionY, WALL_POLAROID_CAPTION_DEFAULT_Y) }),
+      ...(item.captionRotation === undefined
+        ? {}
+        : { captionRotation: normalizeShapeRotation(Number(item.captionRotation)) }),
       ...(item.showDate === true ? { showDate: true } : {}),
       ...(dateText ? { dateText } : {}),
       ...(dateFont ? { dateFont } : {}),
@@ -1712,6 +1726,9 @@ function normalizeWallItem(item: Record<string, unknown>): WallItem {
       ...(item.dateSize === undefined
         ? {}
         : { dateSize: normalizePolaroidDateSize(item.dateSize) }),
+      ...(item.dateRotation === undefined
+        ? {}
+        : { dateRotation: normalizeShapeRotation(Number(item.dateRotation)) }),
       ...(item.showDate === true
         ? {
             dateX: clampPolaroidDatePosition(item.dateX, WALL_POLAROID_DATE_DEFAULT_X),

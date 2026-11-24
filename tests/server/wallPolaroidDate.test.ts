@@ -119,6 +119,71 @@ describe('随心贴：拍立得日期持久化', () => {
     expect(hidden.dateX).toBeUndefined();
   });
 
+  it('显示文字开关、文字位置与旋转、日期旋转都能持久化', async () => {
+    const wall = await getWall();
+    const res = await saveWall(
+      [
+        polaroid('caption-1', {
+          caption: '夏天的风',
+          showCaption: false,
+          captionX: 33.5,
+          captionY: 61.25,
+          captionRotation: 720 + 15,
+          showDate: true,
+          dateText: '2026.11.22',
+          dateRotation: -90,
+        }),
+        polaroid('caption-2', { caption: '默认位置' }),
+      ],
+      wall.wall.currentWallId,
+    );
+    expect(res.statusCode).toBe(200);
+    const items = res.json().items as {
+      id: string;
+      showCaption?: boolean;
+      captionX?: number;
+      captionY?: number;
+      captionRotation?: number;
+      dateRotation?: number;
+    }[];
+    const hidden = items.find((item) => item.id === 'caption-1');
+    expect(hidden?.showCaption).toBe(false);
+    expect(hidden?.captionX).toBe(33.5);
+    expect(hidden?.captionY).toBe(61.25);
+    // 旋转角归一化到 (-180, 180]：735° 记为 15°
+    expect(hidden?.captionRotation).toBe(15);
+    expect(hidden?.dateRotation).toBe(-90);
+
+    // 旧拍立得没有这些字段时不会凭空多写
+    const legacy = items.find((item) => item.id === 'caption-2');
+    expect(legacy?.showCaption).toBeUndefined();
+    expect(legacy?.captionX).toBeUndefined();
+    expect(legacy?.dateRotation).toBeUndefined();
+
+    const reread = await getWall();
+    const kept = reread.wall.items.find((entry: { id: string }) => entry.id === 'caption-1');
+    expect(kept).toMatchObject({
+      caption: '夏天的风',
+      showCaption: false,
+      captionX: 33.5,
+      captionY: 61.25,
+      captionRotation: 15,
+      dateRotation: -90,
+    });
+  });
+
+  it('文字位置越界会夹到 0～100', async () => {
+    const wall = await getWall();
+    const res = await saveWall(
+      [polaroid('caption-clamp', { caption: '边上', captionX: -20, captionY: 150 })],
+      wall.wall.currentWallId,
+    );
+    expect(res.statusCode).toBe(200);
+    const item = res.json().items[0];
+    expect(item.captionX).toBe(0);
+    expect(item.captionY).toBe(100);
+  });
+
   it('非法日期整批拒绝，现有墙保持原样', async () => {
     const before = await getWall();
     const wallId = before.wall.currentWallId;
