@@ -103,8 +103,6 @@ import {
   WALL_PAPER_OPACITY_DEFAULT,
   WALL_SHAPE_FILL,
   WALL_SHAPE_STROKE,
-  normalizeWallColor,
-  normalizeWallGradient,
 } from '../shared/wall.ts';
 
 export interface RouteContext {
