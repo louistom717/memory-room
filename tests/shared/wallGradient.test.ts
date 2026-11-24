@@ -3,6 +3,7 @@ import {
   WALL_GRADIENT_DIRECTIONS,
   WALL_GRADIENT_DIRECTION_LABELS,
   normalizeWallGradient,
+  wallGradientColorAt,
   wallGradientCss,
 } from '../../src/shared/wall.ts';
 
@@ -63,5 +64,56 @@ describe('随心贴文字渐变', () => {
       'radial-gradient(circle at center, #eeeeee, #111111)',
     );
     expect(wallGradientCss(undefined)).toBeUndefined();
+  });
+});
+
+describe('渐变取色（PDF 逐字近似的几何依据）', () => {
+  const bw = { from: '#000000', to: '#ffffff' };
+
+  it('四条直向在两端点取到起止色', () => {
+    expect(wallGradientColorAt({ ...bw, direction: 'to-right' }, 0, 0.5)).toBe('#000000');
+    expect(wallGradientColorAt({ ...bw, direction: 'to-right' }, 1, 0.5)).toBe('#ffffff');
+    expect(wallGradientColorAt({ ...bw, direction: 'to-left' }, 0, 0.5)).toBe('#ffffff');
+    expect(wallGradientColorAt({ ...bw, direction: 'to-left' }, 1, 0.5)).toBe('#000000');
+    expect(wallGradientColorAt({ ...bw, direction: 'to-top' }, 0.5, 0)).toBe('#ffffff');
+    expect(wallGradientColorAt({ ...bw, direction: 'to-top' }, 0.5, 1)).toBe('#000000');
+    expect(wallGradientColorAt({ ...bw, direction: 'to-bottom' }, 0.5, 0)).toBe('#000000');
+    expect(wallGradientColorAt({ ...bw, direction: 'to-bottom' }, 0.5, 1)).toBe('#ffffff');
+    expect(wallGradientColorAt({ ...bw, direction: 'to-right' }, 0.5, 0.5)).toBe('#808080');
+  });
+
+  it('四个角起方向在对应角点取到起止色', () => {
+    expect(wallGradientColorAt({ ...bw, direction: 'from-top-left' }, 0, 0)).toBe('#000000');
+    expect(wallGradientColorAt({ ...bw, direction: 'from-top-left' }, 1, 1)).toBe('#ffffff');
+    expect(wallGradientColorAt({ ...bw, direction: 'from-top-right' }, 1, 0)).toBe('#000000');
+    expect(wallGradientColorAt({ ...bw, direction: 'from-top-right' }, 0, 1)).toBe('#ffffff');
+    expect(wallGradientColorAt({ ...bw, direction: 'from-bottom-right' }, 1, 1)).toBe('#000000');
+    expect(wallGradientColorAt({ ...bw, direction: 'from-bottom-right' }, 0, 0)).toBe('#ffffff');
+    expect(wallGradientColorAt({ ...bw, direction: 'from-bottom-left' }, 0, 1)).toBe('#000000');
+    expect(wallGradientColorAt({ ...bw, direction: 'from-bottom-left' }, 1, 0)).toBe('#ffffff');
+  });
+
+  it('两种径向：中心与角点的颜色方向相反', () => {
+    expect(wallGradientColorAt({ ...bw, direction: 'from-center' }, 0.5, 0.5)).toBe('#000000');
+    expect(wallGradientColorAt({ ...bw, direction: 'from-center' }, 0, 0)).toBe('#ffffff');
+    expect(wallGradientColorAt({ ...bw, direction: 'to-center' }, 0.5, 0.5)).toBe('#ffffff');
+    expect(wallGradientColorAt({ ...bw, direction: 'to-center' }, 0, 0)).toBe('#000000');
+  });
+
+  it('aspect 参与径向距离换算，非方形文本框不会把边缘提前当成终点', () => {
+    const square = wallGradientColorAt({ ...bw, direction: 'from-center' }, 1, 0.5, 1);
+    const wide = wallGradientColorAt({ ...bw, direction: 'from-center' }, 1, 0.5, 2);
+    expect(square).not.toBe(wide);
+    // 宽框里横向半径更长，同一相对位置离中心更远的比例更大，颜色更接近终点色
+    expect(square).toBe('#b4b4b4');
+    expect(wide).toBe('#e4e4e4');
+  });
+
+  it('坐标夹到 0–1，非法渐变返回 null', () => {
+    expect(wallGradientColorAt({ ...bw, direction: 'to-right' }, -3, 0.5)).toBe('#000000');
+    expect(wallGradientColorAt({ ...bw, direction: 'to-right' }, 4, 0.5)).toBe('#ffffff');
+    expect(wallGradientColorAt({ from: '#000000', to: 'red', direction: 'to-right' }, 0.5, 0.5)).toBeNull();
+    expect(wallGradientColorAt({ ...bw, direction: 'sideways' as never }, 0.5, 0.5)).toBeNull();
+    expect(wallGradientColorAt(undefined, 0.5, 0.5)).toBeNull();
   });
 });

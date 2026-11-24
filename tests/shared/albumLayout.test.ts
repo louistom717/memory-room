@@ -12,6 +12,7 @@ import {
   clampTextBoxHeight,
   defaultLayoutFor,
   fitPhotoBox,
+  layoutTextBlocks,
   normalizeAlbumLayout,
   normalizeFontRuns,
   noteTextByPhoto,
@@ -262,6 +263,75 @@ describe('影集自由排版', () => {
   it('normalizeAlbumLayout 对非数组返回 null', () => {
     expect(normalizeAlbumLayout(null)).toBeNull();
     expect(normalizeAlbumLayout({ pages: [] })).toBeNull();
+  });
+
+  it('text 元素保留合法文字渐变并把颜色小写化', () => {
+    const layout = normalizeAlbumLayout([
+      {
+        id: 'page-1',
+        elements: [
+          {
+            id: 't1',
+            kind: 'text',
+            x: 0.1,
+            y: 0.1,
+            w: 0.6,
+            h: 0.2,
+            text: '你好',
+            colorGradient: { from: '#FFFFFF', to: '#123ABC', direction: 'to-bottom' },
+          },
+        ],
+      },
+    ]);
+    expect(layout?.[0].elements[0].colorGradient).toEqual({
+      from: '#ffffff',
+      to: '#123abc',
+      direction: 'to-bottom',
+    });
+    expect(layoutTextBlocks(layout![0].elements)[0].colorGradient).toEqual({
+      from: '#ffffff',
+      to: '#123abc',
+      direction: 'to-bottom',
+    });
+  });
+
+  it('非法渐变在读入时丢弃，旧文字元素不会凭空多出 colorGradient', () => {
+    const layout = normalizeAlbumLayout([
+      {
+        id: 'page-1',
+        elements: [
+          {
+            id: 'bad',
+            kind: 'text',
+            x: 0.1,
+            y: 0.1,
+            w: 0.6,
+            h: 0.2,
+            text: '坏渐变',
+            colorGradient: { from: '#ffffff', to: 'red', direction: 'to-right' },
+          },
+          {
+            id: 'odd',
+            kind: 'text',
+            x: 0.1,
+            y: 0.4,
+            w: 0.6,
+            h: 0.2,
+            text: '方向非法',
+            colorGradient: { from: '#ffffff', to: '#000000', direction: 'sideways' },
+          },
+          { id: 'old', kind: 'text', x: 0.1, y: 0.7, w: 0.6, h: 0.2, text: '旧数据' },
+        ],
+      },
+    ]);
+    const elements = layout![0].elements;
+    expect('colorGradient' in elements[0]).toBe(false);
+    expect('colorGradient' in elements[1]).toBe(false);
+    expect('colorGradient' in elements[2]).toBe(false);
+    // 转成渲染块时同样不产生该键，避免四处渲染凭空多出渐变
+    for (const block of layoutTextBlocks(elements)) {
+      expect('colorGradient' in block).toBe(false);
+    }
   });
 
   it('clampPosition 不让元素移出页面', () => {

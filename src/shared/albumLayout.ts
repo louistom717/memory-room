@@ -15,10 +15,12 @@ import type {
   TextDirection,
   TextOrientation,
   TextVerticalAlign,
+  WallTextGradient,
 } from './types.ts';
 import { defaultCoverBlocks } from './coverLayout.ts';
 import { normalizePageTemplate, templatePhotoBoxes } from './albumTemplates.ts';
 import { normalizeFontFamily } from './fonts.ts';
+import { normalizeWallGradient } from './wall.ts';
 
 export interface AlbumBlock {
   photoId: string;
@@ -44,6 +46,8 @@ export interface AlbumTextBlock {
   bold?: boolean;
   /** 块内分段字体覆盖 */
   fontRuns?: AlbumFontRun[];
+  /** 文字渐变；缺省时按 color 纯色渲染 */
+  colorGradient?: WallTextGradient;
 }
 
 const COLOR_PATTERN = /^#[0-9a-f]{6}$/i;
@@ -740,6 +744,8 @@ export function normalizeAlbumLayout(input: unknown): AlbumLayoutPage[] | null {
         if (el.bold === true) element.bold = true;
         const fontRuns = normalizeFontRuns(el.fontRuns, element.text.length);
         if (fontRuns) element.fontRuns = fontRuns;
+        const colorGradient = normalizeWallGradient(el.colorGradient);
+        if (colorGradient) element.colorGradient = colorGradient;
       }
       elements.push(element);
     });
@@ -807,6 +813,7 @@ export function layoutTextBlocks(elements: AlbumLayoutElement[]): AlbumTextBlock
   for (const el of elements) {
     if (el.kind !== 'text' || !el.text?.trim()) continue;
     const trimmed = trimTextWithRuns(el.text, el.fontRuns);
+    const colorGradient = normalizeWallGradient(el.colorGradient);
     textBlocks.push({
       id: el.id,
       x: el.x,
@@ -820,6 +827,7 @@ export function layoutTextBlocks(elements: AlbumLayoutElement[]): AlbumTextBlock
       fontFamily: normalizeTextFontFamily(el.fontFamily),
       bold: el.bold === true,
       fontRuns: trimmed.fontRuns,
+      ...(colorGradient ? { colorGradient } : {}),
     });
   }
   return textBlocks;

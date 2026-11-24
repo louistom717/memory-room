@@ -245,6 +245,77 @@ export function wallGradientCss(value: WallTextGradient | null | undefined): str
     : `radial-gradient(circle at center, ${gradient.to}, ${gradient.from})`;
 }
 
+/** 把 #rrggbb 拆成 0–255 的分量。 */
+function hexChannels(hex: string): [number, number, number] {
+  return [
+    Number.parseInt(hex.slice(1, 3), 16),
+    Number.parseInt(hex.slice(3, 5), 16),
+    Number.parseInt(hex.slice(5, 7), 16),
+  ];
+}
+
+/** 两个 #rrggbb 按 t（0–1）线性混合，输出小写 #rrggbb。 */
+function mixHex(from: string, to: string, t: number): string {
+  const a = hexChannels(from);
+  const b = hexChannels(to);
+  const channel = (index: number) => Math.round(a[index] + (b[index] - a[index]) * t);
+  return `#${[0, 1, 2].map((index) => channel(index).toString(16).padStart(2, '0')).join('')}`;
+}
+
+/**
+ * 按 0–1 相对位置（左上原点、y 向下）取渐变颜色，供无法直接渲染渐变的 PDF 逐字近似。
+ * aspect = 文本框宽 / 高，用于把 x 方向换算成像素比例（与 CSS 角点/径向一致的观感）。
+ * 非法渐变返回 null；坐标夹到 0–1；返回小写 #rrggbb。
+ */
+export function wallGradientColorAt(
+  value: WallTextGradient | null | undefined,
+  x: number,
+  y: number,
+  aspect = 1,
+): string | null {
+  const gradient = normalizeWallGradient(value);
+  if (!gradient) return null;
+  const px = Number.isFinite(x) ? Math.min(1, Math.max(0, x)) : 0.5;
+  const py = Number.isFinite(y) ? Math.min(1, Math.max(0, y)) : 0.5;
+  const ratio = Number.isFinite(aspect) && aspect > 0 ? aspect : 1;
+  let t: number;
+  switch (gradient.direction) {
+    case 'to-left':
+      t = 1 - px;
+      break;
+    case 'to-right':
+      t = px;
+      break;
+    case 'to-top':
+      t = 1 - py;
+      break;
+    case 'to-bottom':
+      t = py;
+      break;
+    case 'from-top-left':
+    case 'from-top-right':
+    case 'from-bottom-right':
+    case 'from-bottom-left': {
+      // 四角方向按 CSS 的做法投影到「起点 → 终点」的连线上，再用连线的半长归一化。
+      const dx = px - 0.5;
+      const dy = py - 0.5;
+      const sx = gradient.direction === 'from-top-left' || gradient.direction === 'from-bottom-left' ? 1 : -1;
+      const sy = gradient.direction === 'from-top-left' || gradient.direction === 'from-top-right' ? 1 : -1;
+      t = 0.5 + (dx * sx * ratio + dy * sy) / (ratio * ratio + 1);
+      break;
+    }
+    default: {
+      // 径向：中心到角点的距离归一化；from-center 中心是起点色，to-center 中心是终点色。
+      const dx = (px - 0.5) * ratio;
+      const dy = py - 0.5;
+      const distance = Math.sqrt(dx * dx + dy * dy) / (0.5 * Math.sqrt(ratio * ratio + 1));
+      t = gradient.direction === 'from-center' ? distance : 1 - distance;
+      break;
+    }
+  }
+  return mixHex(gradient.from, gradient.to, Math.min(1, Math.max(0, t)));
+}
+
 /** 图形线宽夹在 1～24（基准尺寸下的像素）。 */
 export function clampWallLineWidth(value: number, fallback = WALL_DEFAULT_LINE_WIDTH): number {
   const n = Number.isFinite(value) ? value : fallback;

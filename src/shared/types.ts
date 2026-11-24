@@ -117,6 +117,8 @@ export interface AlbumLayoutElement {
   bold?: boolean;
   /** 按字符区间覆盖字体，用于同一文本块内多段不同字体；区间基于原始 text 的 UTF-16 下标 */
   fontRuns?: AlbumFontRun[];
+  /** 文字渐变；缺省时按 color 纯色渲染 */
+  colorGradient?: WallTextGradient;
 }
 
 /** 文本块内一段文字的字体覆盖区间：[start, end) */
