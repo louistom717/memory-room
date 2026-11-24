@@ -137,6 +137,118 @@ describe('随心贴按墙面分别保存', () => {
   });
 });
 
+describe('墙面命名', () => {
+  let dataDir: string;
+  let server: TestServer;
+
+  beforeAll(async () => {
+    dataDir = await tempDir('memory-wall-name-');
+    server = await startServer(dataDir);
+  });
+
+  afterAll(async () => {
+    await server.close();
+    await cleanupDir(dataDir);
+  });
+
+  it('新建墙面时可以直接命名，名称去掉首尾空白', async () => {
+    const res = await server.app.inject({
+      method: 'POST',
+      url: '/api/walls',
+      payload: { name: '  工作台  ' },
+    });
+    expect(res.statusCode).toBe(200);
+    const data = res.json();
+    expect(data.wall.wallId).toBe(data.currentWallId);
+    expect(data.wall.name).toBe('工作台');
+  });
+
+  it('没给名字时沿用默认的「墙面 N」，空名字也回退默认', async () => {
+    const before = (await server.app.inject({ method: 'GET', url: '/api/wall' })).json();
+    const plain = await server.app.inject({ method: 'POST', url: '/api/walls' });
+    expect(plain.statusCode).toBe(200);
+    expect(plain.json().wall.name).toBe(`墙面 ${before.walls.length + 1}`);
+
+    const blank = await server.app.inject({
+      method: 'POST',
+      url: '/api/walls',
+      payload: { name: '   ' },
+    });
+    expect(blank.statusCode).toBe(200);
+    // 空白名等同于没填，回退成默认的「墙面 N」
+    expect(blank.json().wall.name).toBe(`墙面 ${before.walls.length + 2}`);
+  });
+
+  it('PATCH 改名只动名称，便签与墙纸保持不变；传 null 恢复默认名', async () => {
+    const created = await server.app.inject({
+      method: 'POST',
+      url: '/api/walls',
+      payload: { name: '旧名字' },
+    });
+    const wallId = created.json().currentWallId as string;
+    await server.app.inject({
+      method: 'PUT',
+      url: `/api/walls/${wallId}`,
+      payload: { wallpaper: 'dusk', items: [] },
+    });
+
+    const renamed = await server.app.inject({
+      method: 'PATCH',
+      url: `/api/walls/${wallId}`,
+      payload: { name: '旅行收集' },
+    });
+    expect(renamed.statusCode).toBe(200);
+    const target = renamed.json().walls.find((wall: { wallId: string }) => wall.wallId === wallId);
+    expect(target.name).toBe('旅行收集');
+    expect(target.wallpaper).toBe('dusk');
+
+    const cleared = await server.app.inject({
+      method: 'PATCH',
+      url: `/api/walls/${wallId}`,
+      payload: { name: null },
+    });
+    expect(cleared.statusCode).toBe(200);
+    const afterClear = cleared.json().walls.find((wall: { wallId: string }) => wall.wallId === wallId);
+    expect(afterClear.name).toBeUndefined();
+    expect(afterClear.wallpaper).toBe('dusk');
+  });
+
+  it('未知墙面或缺少名称字段时拒绝改名', async () => {
+    const ghost = await server.app.inject({
+      method: 'PATCH',
+      url: '/api/walls/wall-ghost',
+      payload: { name: '不存在' },
+    });
+    expect(ghost.statusCode).toBe(400);
+
+    const state = (await server.app.inject({ method: 'GET', url: '/api/wall' })).json();
+    const missing = await server.app.inject({
+      method: 'PATCH',
+      url: `/api/walls/${state.currentWallId}`,
+      payload: {},
+    });
+    expect(missing.statusCode).toBe(400);
+    expect(missing.json().error.message).toContain('名称');
+  });
+
+  it('改名后重启服务仍然保留自定义名称', async () => {
+    const created = await server.app.inject({
+      method: 'POST',
+      url: '/api/walls',
+      payload: { name: '重启也在' },
+    });
+    const wallId = created.json().currentWallId as string;
+
+    await server.close();
+    server = await startServer(dataDir);
+
+    const reloaded = (await server.app.inject({ method: 'GET', url: '/api/wall' })).json();
+    const target = reloaded.walls.find((wall: { wallId: string }) => wall.wallId === wallId);
+    expect(target.name).toBe('重启也在');
+    expect(reloaded.currentWallId).toBe(wallId);
+  });
+});
+
 describe('旧版单墙文件自动迁移', () => {
   let dataDir: string;
   let server: TestServer;

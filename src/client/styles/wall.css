@@ -1607,3 +1607,52 @@
 .wall-text.is-selected .wall-text-resize::before {
   opacity: 1;
 }
+
+/* ---------- 右键墙面页签弹出的菜单 ---------- */
+.wall-menu-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  background: transparent;
+}
+
+.wall-context-menu {
+  position: fixed;
+  z-index: 81;
+  min-width: 148px;
+  padding: 4px;
+  background: var(--paper, #fbf7ef);
+  border: 1px solid var(--line, #d8c9b2);
+  border-radius: 6px;
+  box-shadow: 0 16px 44px -18px rgba(0, 0, 0, 0.45);
+}
+
+.wall-context-item {
+  display: block;
+  width: 100%;
+  padding: 8px 10px;
+  border: none;
+  border-radius: 4px;
+  background: none;
+  color: var(--app-text-color, #3a322a);
+  font-size: calc(13px * var(--app-text-scale, 1));
+  text-align: left;
+  cursor: pointer;
+}
+
+.wall-context-item:hover:not(:disabled) {
+  background: rgba(120, 96, 68, 0.1);
+}
+
+.wall-context-item.is-danger {
+  color: #b03a2e;
+}
+
+.wall-context-item.is-danger:hover:not(:disabled) {
+  background: rgba(176, 58, 46, 0.08);
+}
+
+.wall-context-item:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}

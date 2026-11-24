@@ -76,6 +76,7 @@ import {
   normalizePaperColor,
   normalizePaperImage,
   normalizePolaroidDateSize,
+  normalizeWallName,
   normalizeShapePoints,
   normalizeShapeVertices,
   normalizeShapeRotation,
@@ -1189,11 +1190,28 @@ export async function registerRoutes(app: FastifyInstance, ctx: RouteContext): P
     return persistWall(wallId, body);
   });
 
-  app.post('/api/walls', async () => {
+  app.post('/api/walls', async (req) => {
+    const body = (req.body ?? {}) as Record<string, unknown>;
     const wallId = `wall-${randomUUID()}`;
+    // 新建墙面时可以直接命名；没给名字就沿用「墙面 N」
+    const named = normalizeWallName(body.name);
     await store.update(['wall'], (draft) => {
-      draft.wall.walls.push(createWall(wallId, nextWallName(draft.wall.walls)));
+      draft.wall.walls.push(createWall(wallId, named ?? nextWallName(draft.wall.walls)));
       draft.wall.currentWallId = wallId;
+    });
+    return wallCollection();
+  });
+
+  // 只改墙面名字：不动便签、墙纸与坐标，改名后页签立即显示新名称
+  app.patch('/api/walls/:wallId', async (req) => {
+    const { wallId } = req.params as { wallId: string };
+    findWall(wallId);
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    if (!('name' in body)) bad('缺少墙面名称');
+    const name = normalizeWallName(body.name);
+    await store.update(['wall'], (draft) => {
+      const wall = draft.wall.walls.find((entry) => entry.wallId === wallId);
+      if (wall) wall.name = name;
     });
     return wallCollection();
   });

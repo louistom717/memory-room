@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import {
   createWall,
   normalizeWall,
+  normalizeWallName,
   normalizeWallState,
+  WALL_NAME_MAX,
   wallDisplayName,
 } from '../../src/shared/wall.ts';
 import type { WallItem } from '../../src/shared/types.ts';
@@ -80,6 +82,24 @@ describe('随心贴多面墙数据', () => {
     expect(wall.backgroundImage ?? null).toBeNull();
     expect(wallDisplayName(wall, 0)).toBe('工作台');
     expect(wallDisplayName({}, 2)).toBe('墙面 3');
+  });
+
+  it('墙面名称去掉首尾空白、超长截断，空名视为未命名', () => {
+    expect(normalizeWallName('  旅行收集  ')).toBe('旅行收集');
+    expect(normalizeWallName('')).toBeUndefined();
+    expect(normalizeWallName('   ')).toBeUndefined();
+    expect(normalizeWallName(null)).toBeUndefined();
+    expect(normalizeWallName(42)).toBeUndefined();
+    expect(normalizeWallName('墙'.repeat(WALL_NAME_MAX + 6))).toBe('墙'.repeat(WALL_NAME_MAX));
+  });
+
+  it('新建与归一化墙面都保留合法名称，损坏名称回退默认', () => {
+    expect(createWall('named', '书房').name).toBe('书房');
+    expect(createWall('blank', '  ').name).toBeUndefined();
+    expect(normalizeWall({ wallId: 'w1', name: ' 日记 ' }).name).toBe('日记');
+    expect(normalizeWall({ wallId: 'w2', name: 123 as unknown as string }).name).toBeUndefined();
+    expect(wallDisplayName({ name: '日记' }, 0)).toBe('日记');
+    expect(wallDisplayName({ name: '  ' }, 1)).toBe('墙面 2');
   });
 
   it('归一化不夹取便签坐标，也不改动便签内容', () => {

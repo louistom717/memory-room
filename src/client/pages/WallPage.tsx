@@ -47,6 +47,7 @@ import {
   keepWallSelection,
   moveShapeVertex,
   moveTrapezoidBase,
+  nextWallName,
   nextWallPlacement,
   formatWallPolaroidDate,
   normalizeCustomPapers,
@@ -309,6 +310,8 @@ export default function WallPage() {
   const [editing, setEditing] = useState<{ noteId: string; seq: number } | null>(null);
   const [tool, setTool] = useState<WallShapeKind | null>(null);
   const [toolMenuOpen, setToolMenuOpen] = useState(false);
+  // 右键页签弹出的墙面菜单：坐标是视口坐标，菜单固定定位
+  const [wallMenu, setWallMenu] = useState<{ x: number; y: number; wallId: string } | null>(null);
   // 正在拖拽绘制的图形预览（坐标是相对墙面的 0～1 比例）
   const [shapeDraft, setShapeDraft] = useState<{
     shape: WallShapeKind;
@@ -1152,9 +1155,12 @@ export default function WallPage() {
   };
 
   const addWall = async () => {
+    // 新建墙面时可以直接起名；取消就不建，留空沿用默认的「墙面 N」
+    const named = window.prompt('给新墙面起个名字', nextWallName(wallsRef.current));
+    if (named === null) return;
     await flush();
     try {
-      const saved = await api.createWall();
+      const saved = await api.createWall(named.trim() || undefined);
       setWalls(saved.walls);
       wallsRef.current = saved.walls;
       setCurrentWallId(saved.currentWallId);
@@ -1167,7 +1173,29 @@ export default function WallPage() {
     }
   };
 
+  /** 重命名一面墙：只改名称，便签与墙纸原样保留；清空名字则回到「墙面 N」。 */
+  const renameWall = async (wallId: string) => {
+    setWallMenu(null);
+    const index = wallsRef.current.findIndex((entry) => entry.wallId === wallId);
+    const wall = wallsRef.current[index];
+    if (!wall) return;
+    const next = window.prompt('给这面墙起个名字', wall.name ?? wallDisplayName(wall, index));
+    if (next === null) return;
+    if (next.trim() === (wall.name ?? '')) return;
+    await flush();
+    try {
+      const saved = await api.renameWall(wallId, next.trim() || null);
+      setWalls(saved.walls);
+      wallsRef.current = saved.walls;
+      queryClient.setQueryData<WallPayload>(['wall'], saved);
+      toast(next.trim() ? '墙面名字改好了' : '已恢复默认墙面名');
+    } catch (err) {
+      toast((err as ApiError).message, 'error');
+    }
+  };
+
   const removeWall = async (wallId: string) => {
+    setWallMenu(null);
     if (wallsRef.current.length <= 1) {
       toast('最后一面墙不能删除', 'error');
       return;
@@ -1409,7 +1437,15 @@ export default function WallPage() {
           <aside className="wall-side">
             <div className="wall-tabs" role="tablist" aria-label="墙面">
               {walls.map((entry, index) => (
-                <div className={`wall-tab ${entry.wallId === currentWallId ? 'is-active' : ''}`} key={entry.wallId}>
+                <div
+                  className={`wall-tab ${entry.wallId === currentWallId ? 'is-active' : ''}`}
+                  key={entry.wallId}
+                  title="右键可以给这面墙改名"
+                  onContextMenu={(event) => {
+                    event.preventDefault();
+                    setWallMenu({ x: event.clientX, y: event.clientY, wallId: entry.wallId });
+                  }}
+                >
                   <button
                     className="wall-tab-name"
                     role="tab"
@@ -2268,6 +2304,34 @@ export default function WallPage() {
             </div>
           </div>
         </div>
+      ) : null}
+
+      {wallMenu ? (
+        <>
+          <div
+            className="wall-menu-backdrop"
+            onClick={() => setWallMenu(null)}
+            onContextMenu={(event) => {
+              event.preventDefault();
+              setWallMenu(null);
+            }}
+          />
+          <div className="wall-context-menu" style={{ left: wallMenu.x, top: wallMenu.y }}>
+            <button
+              className="wall-context-item"
+              onClick={() => void renameWall(wallMenu.wallId)}
+            >
+              重命名这面墙
+            </button>
+            <button
+              className="wall-context-item is-danger"
+              disabled={walls.length <= 1}
+              onClick={() => void removeWall(wallMenu.wallId)}
+            >
+              删除这面墙
+            </button>
+          </div>
+        </>
       ) : null}
 
       <StickerShelf open={shelfOpen} onClose={() => setShelfOpen(false)} onPick={addStickerToWall} />

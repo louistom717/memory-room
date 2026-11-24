@@ -536,11 +536,17 @@ export function nextWallName(walls: Pick<Wall, 'name'>[]): string {
   return `墙面 ${walls.length + 1}`;
 }
 
+/** 墙面名称：去掉首尾空白并截断到上限；空名视为未命名，页签回退成「墙面 N」。 */
+export function normalizeWallName(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  return value.trim().slice(0, WALL_NAME_MAX) || undefined;
+}
+
 /** 新墙面：默认墙纸、空白便签区，进入即可贴东西。 */
 export function createWall(wallId: string, name?: string): Wall {
   return {
     wallId,
-    name: (name ?? '').trim().slice(0, WALL_NAME_MAX) || undefined,
+    name: normalizeWallName(name),
     wallpaper: normalizeWallpaper(undefined),
     items: [],
     backgroundImage: null,
@@ -566,7 +572,7 @@ export function normalizeWall(input: Partial<Wall> | null | undefined, index = 0
   }
   return {
     wallId: typeof source.wallId === 'string' && source.wallId.trim() !== '' ? source.wallId : `wall-${index + 1}`,
-    name: (source.name ?? '').trim().slice(0, WALL_NAME_MAX) || undefined,
+    name: normalizeWallName(source.name),
     wallpaper: normalizeWallpaper(source.wallpaper),
     items: Array.isArray(source.items) ? source.items : [],
     backgroundImage,

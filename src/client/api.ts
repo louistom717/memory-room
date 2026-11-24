@@ -275,7 +275,10 @@ export const api = {
     customPapers?: string[];
     customWallpapers?: string[];
   }) => request<WallPayload>(`/api/walls/${wallId}`, jsonInit('PUT', input)),
-  createWall: () => request<WallPayload>('/api/walls', { method: 'POST' }),
+  createWall: (name?: string) =>
+    request<WallPayload>('/api/walls', jsonInit('POST', name ? { name } : {})),
+  renameWall: (wallId: string, name: string | null) =>
+    request<WallPayload>(`/api/walls/${wallId}`, jsonInit('PATCH', { name })),
   deleteWall: (wallId: string) =>
     request<WallPayload>(`/api/walls/${wallId}`, { method: 'DELETE' }),
   selectWall: (wallId: string) =>
