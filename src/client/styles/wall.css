@@ -732,6 +732,8 @@
   width: 100%;
   height: 100%;
   object-fit: contain;
+  /* 画面在留白框里居中：比例不一致时多出来的空间左右/上下均分，避免一边宽一边窄 */
+  object-position: center;
   display: block;
   filter: saturate(0.94) contrast(1.03);
 }

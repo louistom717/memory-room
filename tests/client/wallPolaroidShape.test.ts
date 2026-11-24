@@ -106,6 +106,9 @@ describe('拍立得八向缩放、文字拖动旋转与显示开关', () => {
     expect(wallPage).toMatch(/normalizePolaroidPhotoPad\(selected\[field\.key\], field\.fallback\)/);
     // 画面区改成绝对定位，由四边留白直接控制位置
     expect(rule(wallCss, '.wall-polaroid-photo')).toMatch(/position: absolute/);
+    // 画面在留白框里居中：比例不一致时多出来的空间左右均分，不会一边宽一边窄
+    expect(rule(wallCss, '.wall-polaroid-photo img')).toMatch(/object-fit:\s*contain/);
+    expect(rule(wallCss, '.wall-polaroid-photo img')).toMatch(/object-position:\s*center\b/);
     expect(rule(wallCss, '.wall-polaroid-photo img')).not.toMatch(/object-position:\s*center top/);
     expect(rule(wallCss, '.wall-polaroid')).toMatch(/padding: 0/);
   });
