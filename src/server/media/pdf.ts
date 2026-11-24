@@ -22,6 +22,7 @@ import { resolveAlbumPaper, resolveCoverTone } from '../../shared/albumModel.ts'
 import type { Album, AlbumFontRun, Note, Photo } from '../../shared/types.ts';
 import { containRect } from '../../shared/fit.ts';
 import { fontFallback, bundledFontFile } from '../../shared/fonts.ts';
+import { normalizeWallGradient, wallGradientColorAt } from '../../shared/wall.ts';
 import { createFontResolver } from './systemFonts.ts';
 import { StoreError } from '../store/store.ts';
 
@@ -468,11 +469,46 @@ export async function renderAlbumPdf(input: RenderInput): Promise<Uint8Array> {
       // 与阅读页一样以文本框下边缘为界，框外的文字不画出来。
       const boxBottom = H - (tb.y + tb.h) * H;
 
+      // PDF 没有渐变文字填充 API：按字取样近似（见下方 drawInk）。
+      // 限制：是逐字阶梯而非连续渐变，字号越大阶梯感越明显；四角方向用起终点投影近似 CSS 的
+      // magic-corner，非方形文本框的等色线角度可能与浏览器略有差异；径向按中心到角点归一化，
+      // 四边中点会比浏览器略早到达终点色。空格不绘制，但仍会推进字距。
+      const gradient = normalizeWallGradient(tb.colorGradient);
+      const gradientColors = new Map<string, ReturnType<typeof rgb>>();
+      const gradientInkAt = (x: number, y: number) => {
+        const relX = boxRight > boxLeft ? (x - boxLeft) / (boxRight - boxLeft) : 0.5;
+        // drawText 的 y 是基线，用字高 0.35 处近似字中心，再换算成框内自上而下的比例。
+        const relY = boxTop > boxBottom ? (boxTop - (y + size * 0.35)) / (boxTop - boxBottom) : 0.5;
+        const hex = wallGradientColorAt(gradient, relX, relY, boxRight > boxLeft && boxTop > boxBottom
+          ? (boxRight - boxLeft) / (boxTop - boxBottom)
+          : 1) ?? tb.color ?? '#000000';
+        const cached = gradientColors.get(hex);
+        if (cached) return cached;
+        const parsed = hexToRgb(hex);
+        const color = rgb(parsed.r, parsed.g, parsed.b);
+        gradientColors.set(hex, color);
+        return color;
+      };
+
       const drawInk = (content: string, x: number, y: number, drawFont: PDFFont, bold: boolean) => {
-        page.drawText(content, { x, y, size, font: drawFont, color: ink });
-        // 加粗：PDF 只有常规字重时用轻微重描模拟，保证导出后能看出加粗。
-        if (bold) {
-          page.drawText(content, { x: x + size * 0.035, y, size, font: drawFont, color: ink });
+        if (!gradient) {
+          page.drawText(content, { x, y, size, font: drawFont, color: ink });
+          // 加粗：PDF 只有常规字重时用轻微重描模拟，保证导出后能看出加粗。
+          if (bold) {
+            page.drawText(content, { x: x + size * 0.035, y, size, font: drawFont, color: ink });
+          }
+          return;
+        }
+        // 渐变文字逐字取色：每个字用字中心在文本框内的相对位置采样，加粗重描使用同一颜色。
+        let cursor = x;
+        for (const ch of Array.from(content)) {
+          const charWidth = drawFont.widthOfTextAtSize(ch, size);
+          const color = gradientInkAt(cursor + charWidth / 2, y);
+          page.drawText(ch, { x: cursor, y, size, font: drawFont, color });
+          if (bold) {
+            page.drawText(ch, { x: cursor + size * 0.035, y, size, font: drawFont, color });
+          }
+          cursor += charWidth;
         }
       };
 

@@ -5,6 +5,7 @@ const editor = readFileSync(new URL('../../src/client/pages/AlbumEditor.tsx', im
 const cover = readFileSync(new URL('../../src/client/components/AlbumCover.tsx', import.meta.url), 'utf8');
 const reader = readFileSync(new URL('../../src/client/pages/AlbumReader.tsx', import.meta.url), 'utf8');
 const css = readFileSync(new URL('../../src/client/styles/albums.css', import.meta.url), 'utf8');
+const pdf = readFileSync(new URL('../../src/server/media/pdf.ts', import.meta.url), 'utf8');
 
 describe('影集文字渐变：编辑器控件', () => {
   it('文字颜色可切纯色与 10 个渐变方向', () => {
@@ -54,6 +55,15 @@ describe('影集文字渐变：三处 HTML 渲染一致', () => {
     expect(editor).toContain('element.colorGradient');
     expect(cover).toContain('block.colorGradient');
     expect(reader).toContain('block.colorGradient');
+    expect(pdf).toContain('normalizeWallGradient(tb.colorGradient)');
+  });
+
+  it('PDF 逐字取色近似渐变，无渐变时保留原来的整段绘制', () => {
+    expect(pdf).toContain('wallGradientColorAt');
+    expect(pdf).toContain('for (const ch of Array.from(content))');
+    expect(pdf).toContain('const gradientColors = new Map');
+    // 无渐变分支与修复前一致：仍是整段 drawText + 加粗重描
+    expect(pdf).toContain('page.drawText(content, { x, y, size, font: drawFont, color: ink });');
   });
 });
 
