@@ -1222,13 +1222,12 @@
   text-wrap: balance;
 }
 
+/* 字重只由数据字段 bold 决定（与排版画布、阅读器、PDF 同一来源），这里不写 font-weight */
 .album-cover-art .cover-text.title {
-  font-weight: 700;
   letter-spacing: 0.01em;
 }
 
 .album-cover-art .cover-text.body {
-  font-weight: 400;
   letter-spacing: 0.06em;
 }
 

@@ -1173,7 +1173,7 @@ export default function AlbumEditor() {
                               style={{
                                 color: element.color,
                                 fontFamily: fontStack(element.fontFamily ?? typo.titleFont),
-                                fontWeight: element.bold ? 700 : undefined,
+                                fontWeight: element.bold ? 700 : 400,
                                 fontSize: `${textFontSize({
                                   role: element.role ?? 'body',
                                   fontSize: element.fontSize,

@@ -40,7 +40,7 @@ function PageSheet({
         width: `${block.w * 100}%`,
         height: `${block.h * 100}%`,
         fontFamily: fontStack(block.fontFamily ?? album.typography.titleFont),
-        fontWeight: block.bold ? 700 : undefined,
+        fontWeight: block.bold ? 700 : 400,
         // 与编辑器同一套字号换算，未显式设置时也用版式默认值。
         fontSize: `${textFontSize(block)}cqw`,
         color: block.color ?? paper.ink,

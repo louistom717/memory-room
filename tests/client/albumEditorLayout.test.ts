@@ -194,9 +194,9 @@ describe('字体：加粗开关', () => {
   });
 
   it('加粗在编辑器、阅读页、书架封面与 PDF 都参与渲染', () => {
-    expect(editor).toContain('fontWeight: element.bold ? 700 : undefined');
-    expect(reader).toContain('fontWeight: block.bold ? 700 : undefined');
-    expect(cover).toContain('fontWeight: block.bold ? 700 : undefined');
+    expect(editor).toContain('fontWeight: element.bold ? 700 : 400');
+    expect(reader).toContain('fontWeight: block.bold ? 700 : 400');
+    expect(cover).toContain('fontWeight: block.bold ? 700 : 400');
     // PDF 每段都携带字重，无真粗体时用轻微重描模拟
     expect(pdf).toContain('const bold = segment.bold ?? baseBold');
     expect(pdf).toContain('if (bold)');
