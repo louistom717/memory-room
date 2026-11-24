@@ -62,16 +62,22 @@ export const WALL_TEXT_BASE = 200;
 export const WALL_TEXT_DEFAULT_WIDTH = 1;
 export const WALL_TEXT_DEFAULT_HEIGHT = 0.5;
 export const WALL_TEXT_DEFAULT_FONT_SIZE = 18;
+/** 界面滑块的常规最小字号；数字输入框可以手填更小的正数。 */
 export const WALL_TEXT_MIN_FONT_SIZE = 10;
-export const WALL_TEXT_MAX_FONT_SIZE = 72;
+/** 滑块常规上限；需要更大时用输入框，服务端不设上限。 */
+export const WALL_TEXT_FONT_SIZE_SLIDER_MAX = 200;
 export const WALL_TEXT_MAX_LENGTH = 500;
 export const WALL_TEXT_DEFAULT_COLOR = '#3a322a';
 
-/** 容错解析文本框字号：缺省或损坏时回到 18，并夹紧在 10～72。 */
-export function clampWallTextFontSize(value: unknown): number {
+/**
+ * 文本框字号归一化：缺省、非数字、0 与负数回退到 18，
+ * 其余正数原样保留（四舍五入到整数），不夹上限。
+ */
+export function normalizeWallTextFontSize(value: unknown): number {
   const n = Number(value);
-  if (!Number.isFinite(n)) return WALL_TEXT_DEFAULT_FONT_SIZE;
-  return Math.min(WALL_TEXT_MAX_FONT_SIZE, Math.max(WALL_TEXT_MIN_FONT_SIZE, Math.round(n)));
+  if (!Number.isFinite(n) || n <= 0) return WALL_TEXT_DEFAULT_FONT_SIZE;
+  const rounded = Math.round(n);
+  return rounded > 0 ? rounded : WALL_TEXT_DEFAULT_FONT_SIZE;
 }
 export const WALL_POLAROID_BASE = 158;
 /** 墙上贴纸的基准边长（px），实际宽高 = 基准 × scale × width/height */

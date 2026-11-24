@@ -30,4 +30,15 @@ describe('随心贴：独立文本框界面', () => {
     expect(css).toMatch(/\.wall-text-body \{[^}]*overflow-wrap: anywhere;/s);
     expect(css).toMatch(/\.wall-text-body \{[^}]*overflow: hidden;/s);
   });
+
+  it('字号滑块放宽上限并保留数字输入框，可以继续手填放大', () => {
+    expect(page).toContain('function WallTextSizeField');
+    expect(page).toContain('WALL_TEXT_FONT_SIZE_SLIDER_MAX');
+    expect(page).toMatch(/max=\{sliderMax\}/);
+    expect(page).toContain('aria-label="文字字号"');
+    expect(page).toMatch(/normalizeWallTextFontSize\(event\.target\.value\)/);
+    // 旧的硬上限已经取消，字号不再被夹到 72
+    expect(page).not.toContain('WALL_TEXT_MAX_FONT_SIZE');
+    expect(page).not.toContain('clampWallTextFontSize');
+  });
 });

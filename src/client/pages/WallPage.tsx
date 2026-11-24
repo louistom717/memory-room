@@ -36,9 +36,9 @@ import {
   WALL_TEXT_DEFAULT_FONT_SIZE,
   WALL_TEXT_DEFAULT_HEIGHT,
   WALL_TEXT_DEFAULT_WIDTH,
-  WALL_TEXT_MAX_FONT_SIZE,
   WALL_TEXT_MAX_LENGTH,
   WALL_TEXT_MIN_FONT_SIZE,
+  WALL_TEXT_FONT_SIZE_SLIDER_MAX,
   WALL_SHAPE_FILL,
   WALL_SHAPE_STROKE,
   WALL_STICKER_BASE,
@@ -49,7 +49,6 @@ import {
   clampPolaroidDatePosition,
   clampWallLineWidth,
   clampWallShape,
-  clampWallTextFontSize,
   defaultShapeVertices,
   inkForPaper,
   isWallPolygonKind,
@@ -66,6 +65,7 @@ import {
   normalizePolaroidTexture,
   normalizeWallPoint,
   normalizeWallPolaroidDate,
+  normalizeWallTextFontSize,
   normalizeWallpaper,
   panWallView,
   patchWallNote,
@@ -285,6 +285,57 @@ function PolaroidSizeField({
           step={0.1}
           value={draft}
           aria-label={`${label}倍率`}
+          onChange={(event) => setDraft(event.target.value)}
+          onBlur={(event) => commit(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter') event.currentTarget.blur();
+          }}
+        />
+      </div>
+    </div>
+  );
+}
+
+/** 文本框字号：滑块覆盖常用范围，输入框可以继续放大，字号不设上限。 */
+function WallTextSizeField({
+  value,
+  onChange,
+}: {
+  value?: number;
+  onChange: (size: number) => void;
+}) {
+  const size = normalizeWallTextFontSize(value);
+  const [draft, setDraft] = useState(String(size));
+  useEffect(() => {
+    setDraft(String(size));
+  }, [size]);
+  const sliderMax = Math.max(WALL_TEXT_FONT_SIZE_SLIDER_MAX, size);
+  const commit = (raw: string) => {
+    const next = normalizeWallTextFontSize(raw);
+    setDraft(String(next));
+    if (next !== size) onChange(next);
+  };
+  return (
+    <div className="wall-field">
+      <span>
+        字号 <em>{size}</em>
+      </span>
+      <div className="wall-date-size">
+        <input
+          type="range"
+          min={WALL_TEXT_MIN_FONT_SIZE}
+          max={sliderMax}
+          step={1}
+          value={Math.min(Math.max(size, WALL_TEXT_MIN_FONT_SIZE), sliderMax)}
+          aria-label="拖动调整字号"
+          onChange={(event) => onChange(normalizeWallTextFontSize(event.target.value))}
+        />
+        <input
+          type="number"
+          min={1}
+          step={1}
+          value={draft}
+          aria-label="文字字号"
           onChange={(event) => setDraft(event.target.value)}
           onBlur={(event) => commit(event.target.value)}
           onKeyDown={(event) => {
@@ -2353,23 +2404,10 @@ export default function WallPage() {
                         加粗
                       </label>
                     </div>
-                    <div className="wall-field">
-                      <span>
-                        字号 <em>{selected.fontSize}</em>
-                      </span>
-                      <input
-                        type="range"
-                        min={WALL_TEXT_MIN_FONT_SIZE}
-                        max={WALL_TEXT_MAX_FONT_SIZE}
-                        step={1}
-                        value={selected.fontSize}
-                        onChange={(event) =>
-                          updateSelected({
-                            fontSize: clampWallTextFontSize(event.target.value),
-                          } as Partial<WallItem>)
-                        }
-                      />
-                    </div>
+                    <WallTextSizeField
+                      value={selected.fontSize}
+                      onChange={(fontSize) => updateSelected({ fontSize } as Partial<WallItem>)}
+                    />
                     <div className="wall-field">
                       <span>文字颜色</span>
                       <ColorPicker

@@ -64,7 +64,7 @@ describe('随心贴：独立文本框服务端校验', () => {
     });
   });
 
-  it('超长文字截到 500 字，字号越界夹紧，缺省字体回退衬线', async () => {
+  it('超长文字截到 500 字，字号保存时不夹上限，缺省字体回退衬线', async () => {
     const wall = await getWall();
     const res = await saveWall(
       [
@@ -81,9 +81,26 @@ describe('随心贴：独立文本框服务端校验', () => {
     expect(res.statusCode).toBe(200);
     const saved = res.json().items[0];
     expect(saved.text).toHaveLength(500);
-    expect(saved.fontSize).toBe(72);
+    expect(saved.fontSize).toBe(200);
     expect(saved.fontFamily).toBe('serif');
     expect(saved.color).toBe('#3a322a');
+  });
+
+  it('字号 0 或负数回退 18，正数字号即使很大也原样保存', async () => {
+    const wall = await getWall();
+    const res = await saveWall(
+      [textItem('text-zero', { fontSize: 0 }), textItem('text-negative', { fontSize: -8 })],
+      wall.wall.currentWallId,
+    );
+    expect(res.statusCode).toBe(200);
+    expect(res.json().items.map((item: { fontSize: number }) => item.fontSize)).toEqual([18, 18]);
+
+    const huge = await saveWall([textItem('text-huge', { fontSize: 480 })], wall.wall.currentWallId);
+    expect(huge.statusCode).toBe(200);
+    expect(huge.json().items[0].fontSize).toBe(480);
+
+    const reread = await getWall();
+    expect(reread.wall.items[0].fontSize).toBe(480);
   });
 
   it('非法颜色或字体整批拒绝，原有墙面保持不变', async () => {
