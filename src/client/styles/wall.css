@@ -11,7 +11,7 @@
 .wall-inner {
   max-width: 1760px;
   margin: 0 auto;
-  padding: 26px 24px 56px;
+  padding: 26px 24px 72px;
 }
 
 .wall-head {
@@ -293,7 +293,8 @@
 
 .wall-canvas {
   position: relative;
-  min-height: 78vh;
+  /* 留出底部呼吸空间：画布底边不贴浏览器窗口 */
+  min-height: 75vh;
   border-radius: 2px;
   overflow: hidden;
   box-shadow:

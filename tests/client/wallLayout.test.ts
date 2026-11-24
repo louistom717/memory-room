@@ -49,12 +49,13 @@ describe('随心贴改版：选择栏移到左栏，墙面放大', () => {
     expect(rule('.wall-inner')).toMatch(/max-width:\s*1760px/);
   });
 
-  it('左栏竖排，墙面高度接近整屏', () => {
+  it('左栏竖排，墙面高度接近整屏但底部留白', () => {
     expect(rule('.wall-side')).toMatch(/flex-direction:\s*column/);
     expect(rule('.wall-side .wall-tabs')).toMatch(/flex-direction:\s*column/);
     expect(rule('.wall-side .wall-wallpapers')).toMatch(/flex-direction:\s*column/);
     expect(rule('.wall-side .wall-tab')).toMatch(/width:\s*100%/);
-    expect(rule('.wall-canvas')).toMatch(/min-height:\s*78vh/);
+    expect(rule('.wall-canvas')).toMatch(/min-height:\s*75vh/);
+    expect(rule('.wall-inner')).toMatch(/padding:\s*26px 24px 72px/);
   });
 
   it('窄屏回到单列，选择栏横向排列在画布上方', () => {
