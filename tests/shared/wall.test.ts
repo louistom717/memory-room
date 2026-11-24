@@ -37,6 +37,7 @@ import {
   shapeVertexCount,
   upsertWallNote,
   wallBackdropVars,
+  wallViewportCenter,
   zoomWallView,
   zBottom,
   zTop,
@@ -131,21 +132,36 @@ describe('随心贴墙面数学与纸色', () => {
     });
   });
 
-  it('新贴物品落在空格子里，12 次内不重叠且都在墙内', () => {
-    const placed: { x: number; y: number }[] = [];
-    for (let i = 0; i < 12; i += 1) {
-      const spot = nextWallPlacement(placed);
-      expect(spot.x).toBeGreaterThanOrEqual(0);
-      expect(spot.x).toBeLessThanOrEqual(1);
-      expect(spot.y).toBeGreaterThanOrEqual(0);
-      expect(spot.y).toBeLessThanOrEqual(1);
-      expect(Math.abs(spot.rotation)).toBeLessThanOrEqual(15);
-      expect(placed.some((p) => Math.abs(p.x - spot.x) < 0.05 && Math.abs(p.y - spot.y) < 0.05)).toBe(false);
-      placed.push({ x: spot.x, y: spot.y });
-    }
-    const overflow = nextWallPlacement(placed);
-    expect(overflow.x).toBeGreaterThanOrEqual(0);
-    expect(overflow.x).toBeLessThanOrEqual(1);
+  it('视口中心换算成世界坐标：拖到远处时仍返回眼前的位置，不做夹取', () => {
+    expect(wallViewportCenter({ zoom: 1, panX: 0, panY: 0 }, 800, 600)).toEqual({ x: 0.5, y: 0.5 });
+    // 向右平移 200px：视口中心对应世界内更靠左的位置
+    expect(wallViewportCenter({ zoom: 1, panX: 200, panY: 0 }, 800, 600).x).toBeCloseTo(0.25, 4);
+    // 缩放 2 倍时，画面中心落在世界坐标的一半处
+    expect(wallViewportCenter({ zoom: 2, panX: 0, panY: 0 }, 800, 600)).toEqual({ x: 0.25, y: 0.25 });
+    // 向左上远距离拖动后，中心已在首屏之外；不夹取，保证新贴的东西仍在眼前
+    const far = wallViewportCenter({ zoom: 1, panX: -2400, panY: -600 }, 800, 600);
+    expect(far.x).toBeCloseTo(3.5, 4);
+    expect(far.y).toBeCloseTo(1.5, 4);
+    // 画布还没量出尺寸时退回首屏中心，避免落点变成 0 或 NaN
+    expect(wallViewportCenter({ zoom: 1, panX: 120, panY: 0 }, 0, 0)).toEqual({ x: 0.5, y: 0.5 });
+  });
+
+  it('新贴物品落在视口中心，连续贴时轻微错开、不夹回墙上首屏', () => {
+    // 用户已把内容布置到远处：新贴的东西按这个落点出现，不会回到原点附近
+    const origin = { x: 2.4, y: -1.7 };
+    const first = nextWallPlacement([], undefined, origin);
+    expect(first.x).toBe(2.4);
+    expect(first.y).toBe(-1.7);
+    expect(Math.abs(first.rotation)).toBeLessThanOrEqual(15);
+
+    const placed = [{ x: first.x, y: first.y }];
+    const second = nextWallPlacement(placed, undefined, origin);
+    // 同一个视口中心再贴一张：轻微错开，不会完全叠住看不见
+    expect(second.x).toBeGreaterThan(origin.x);
+    expect(second.y).toBeGreaterThan(origin.y);
+    expect(second.x - origin.x).toBeLessThan(0.2);
+    expect(second.y - origin.y).toBeLessThan(0.2);
+    expect(placed).not.toContainEqual({ x: second.x, y: second.y });
   });
 
   it('层级取最大与最小值', () => {

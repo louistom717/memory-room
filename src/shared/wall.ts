@@ -599,6 +599,24 @@ export function zoomWallView(view: WallView, nextZoom: number, focusX: number, f
   };
 }
 
+/**
+ * 当前视口中心对应的墙面世界坐标（0～1，可超出范围）。
+ * 新贴的便签、拍立得、贴纸、文本框都落在这里：
+ * 用户把内容布置到离原点很远的地方后，新贴的东西仍然出现在眼前。
+ */
+export function wallViewportCenter(
+  view: Pick<WallView, 'zoom' | 'panX' | 'panY'>,
+  width: number,
+  height: number,
+): { x: number; y: number } {
+  if (!(width > 0) || !(height > 0)) return { x: 0.5, y: 0.5 };
+  const zoom = clampWallZoom(view.zoom);
+  return {
+    x: normalizeWallPoint((width / 2 - view.panX) / (width * zoom)),
+    y: normalizeWallPoint((height / 2 - view.panY) / (height * zoom)),
+  };
+}
+
 /** 拖动背景墙：按指针位移更新平移量，缩放保持不变。 */
 export function panWallView(view: WallView, dx: number, dy: number): WallView {
   const moveX = Number.isFinite(dx) ? dx : 0;
@@ -634,40 +652,33 @@ export function tiltForIndex(index: number): number {
   return table[index % table.length];
 }
 
-const WALL_SLOTS: { x: number; y: number }[] = [
-  { x: 0.24, y: 0.3 },
-  { x: 0.42, y: 0.24 },
-  { x: 0.6, y: 0.32 },
-  { x: 0.76, y: 0.26 },
-  { x: 0.3, y: 0.58 },
-  { x: 0.48, y: 0.52 },
-  { x: 0.66, y: 0.6 },
-  { x: 0.8, y: 0.52 },
-  { x: 0.22, y: 0.8 },
-  { x: 0.44, y: 0.78 },
-  { x: 0.62, y: 0.82 },
-  { x: 0.78, y: 0.76 },
-];
+/** 落点已被占用时沿对角线轻微错开：仍留在视野里，又不会完全叠住看不见。 */
+const WALL_PLACEMENT_GAP = 0.02;
+const WALL_PLACEMENT_STEP = 0.02;
+const WALL_PLACEMENT_TRIES = 12;
 
-/** 新贴的东西落在还没被占的格位；格子满了就按索引轻微错位。 */
+/**
+ * 新贴内容的落点：默认放在 origin（调用方传入当前视口中心对应的世界坐标）；
+ * 这个位置已经有东西时按固定步长错开，避免连续贴多张时完全重叠。
+ * 坐标不夹取到 0～1：墙面向四周无限延伸，视口中心可能落在首屏范围之外。
+ */
 export function nextWallPlacement(
   existing: Pick<WallItem, 'x' | 'y'>[],
   scale = WALL_DEFAULT_SCALE,
+  origin: { x: number; y: number } = { x: 0.5, y: 0.5 },
 ): { x: number; y: number; scale: number; rotation: number } {
-  for (const slot of WALL_SLOTS) {
-    const taken = existing.some((item) => Math.abs(item.x - slot.x) < 0.05 && Math.abs(item.y - slot.y) < 0.05);
-    if (!taken) {
-      return { x: slot.x, y: slot.y, scale, rotation: tiltForIndex(existing.length) };
-    }
+  let x = normalizeWallPoint(origin.x);
+  let y = normalizeWallPoint(origin.y);
+  for (let attempt = 0; attempt < WALL_PLACEMENT_TRIES; attempt += 1) {
+    const taken = existing.some(
+      (item) =>
+        Math.abs(item.x - x) < WALL_PLACEMENT_GAP && Math.abs(item.y - y) < WALL_PLACEMENT_GAP,
+    );
+    if (!taken) break;
+    x = normalizeWallPoint(x + WALL_PLACEMENT_STEP);
+    y = normalizeWallPoint(y + WALL_PLACEMENT_STEP);
   }
-  const index = existing.length % WALL_SLOTS.length;
-  const slot = WALL_SLOTS[index];
-  return {
-    x: normalizeWallPoint(slot.x + 0.015),
-    y: normalizeWallPoint(slot.y + 0.015),
-    scale,
-    rotation: tiltForIndex(existing.length),
-  };
+  return { x, y, scale, rotation: tiltForIndex(existing.length) };
 }
 
 export function zTop(items: Pick<WallItem, 'zIndex'>[]): number {

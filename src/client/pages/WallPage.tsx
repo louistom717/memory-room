@@ -43,6 +43,7 @@ import {
   WALL_SHAPE_STROKE,
   WALL_STICKER_BASE,
   WALL_DEFAULT_LINE_WIDTH,
+  WALL_DEFAULT_SCALE,
   WALL_RESIZE_HANDLES,
   clampPaperOpacity,
   clampPolaroidDatePosition,
@@ -79,6 +80,7 @@ import {
   wallDisplayName,
   wallPolaroidDateText,
   wallResizeCursor,
+  wallViewportCenter,
   zBottom,
   zTop,
   zoomWallView,
@@ -600,7 +602,10 @@ export default function WallPage() {
             height: number;
           },
     ) => {
-      const spot = nextWallPlacement(itemsRef.current);
+      // 新贴的东西落在当前视口中心：无论用户把墙面拖到多远，贴上去就在眼前
+      const rect = wallRef.current?.getBoundingClientRect();
+      const center = wallViewportCenter(viewRef.current, rect?.width ?? 0, rect?.height ?? 0);
+      const spot = nextWallPlacement(itemsRef.current, WALL_DEFAULT_SCALE, center);
       const item = {
         ...draft,
         id: crypto.randomUUID(),
