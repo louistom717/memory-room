@@ -858,6 +858,31 @@
   cursor: pointer;
 }
 
+/* 文字渐变控件：下拉与两个色块都要能在窄右栏里收缩，不把面板撑出横向滚动 */
+.layout-gradient-direction {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.layout-gradient-colors {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.layout-gradient-swatch {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.layout-gradient-swatch input {
+  width: 100%;
+  min-width: 0;
+}
+
 .layout-text {
   display: block;
   width: 100%;

@@ -66,11 +66,11 @@ describe('封面版式：五套杂志预设', () => {
 
   it('封面文字框独立渲染，内容、字体、字号与位置都来自影集数据', () => {
     expect(component).toContain('textBlocks?: AlbumTextBlock[]');
-    expect(component).toContain('textBlocks!.map((block) => (');
+    expect(component).toContain('textBlocks!.map((block) => {');
     expect(component).toContain('className={`cover-text ${block.role ?? \'body\'}`}');
     expect(component).toContain('left: `${block.x * 100}%`');
     expect(component).toContain('fontSize: `${textFontSize(block)}cqw`');
-    expect(component).toContain('color: block.color');
+    expect(component).toContain("color: gradient ? 'transparent' : block.color");
     expect(css).toMatch(/\.album-cover-art \.cover-text \{[^}]*position: absolute/s);
   });
 

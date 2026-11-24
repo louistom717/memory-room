@@ -1,6 +1,7 @@
 import { COVER_PRESETS, coverTexts, coverTintRegions } from '../../shared/coverPresets.ts';
 import { pageRatioCss, textFlow, textFlowStyle, textFontSize, type AlbumTextBlock } from '../../shared/albumLayout.ts';
 import { fontStack } from '../../shared/fonts.ts';
+import { wallGradientCss } from '../../shared/wall.ts';
 import CoverWash from './CoverWash.tsx';
 import RichText from './RichText.tsx';
 import type { CSSProperties } from 'react';
@@ -72,25 +73,35 @@ export default function AlbumCover({
       )}
       <CoverWash />
       {hasBlocks ? (
-        textBlocks!.map((block) => (
-          <span
-            key={block.id}
-            className={`cover-text ${block.role ?? 'body'}`}
-            style={{
-              left: `${block.x * 100}%`,
-              top: `${block.y * 100}%`,
-              width: `${block.w * 100}%`,
-              height: `${block.h * 100}%`,
-              color: block.color,
-              fontFamily: fontStack(block.fontFamily ?? 'serif'),
-              fontWeight: block.bold ? 700 : 400,
-              fontSize: `${textFontSize(block)}cqw`,
-              ...flow,
-            }}
-          >
-            {block.text ? <RichText text={block.text} fontRuns={block.fontRuns} /> : null}
-          </span>
-        ))
+        textBlocks!.map((block) => {
+          const gradient = wallGradientCss(block.colorGradient);
+          return (
+            <span
+              key={block.id}
+              className={`cover-text ${block.role ?? 'body'}`}
+              style={{
+                left: `${block.x * 100}%`,
+                top: `${block.y * 100}%`,
+                width: `${block.w * 100}%`,
+                height: `${block.h * 100}%`,
+                color: gradient ? 'transparent' : block.color,
+                ...(gradient
+                  ? {
+                      backgroundImage: gradient,
+                      WebkitBackgroundClip: 'text',
+                      backgroundClip: 'text',
+                    }
+                  : {}),
+                fontFamily: fontStack(block.fontFamily ?? 'serif'),
+                fontWeight: block.bold ? 700 : 400,
+                fontSize: `${textFontSize(block)}cqw`,
+                ...flow,
+              }}
+            >
+              {block.text ? <RichText text={block.text} fontRuns={block.fontRuns} /> : null}
+            </span>
+          );
+        })
       ) : (
         <>
           <span className="cover-monogram" aria-hidden="true">

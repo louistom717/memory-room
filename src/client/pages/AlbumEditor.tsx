@@ -51,6 +51,14 @@ import {
   resolveCoverRegionColors,
 } from '../../shared/albumModel.ts';
 import { insertAt, moveItem, parsePosition } from '../../shared/order.ts';
+import {
+  WALL_GRADIENT_DEFAULT_TO,
+  WALL_GRADIENT_DIRECTIONS,
+  WALL_GRADIENT_DIRECTION_LABELS,
+  normalizeWallColor,
+  normalizeWallGradient,
+  wallGradientCss,
+} from '../../shared/wall.ts';
 import type {
   AlbumLayoutElement,
   AlbumLayoutPage,
@@ -62,6 +70,8 @@ import type {
   AlbumTypography,
   CoverPreset,
   Photo,
+  WallGradientDirection,
+  WallTextGradient,
 } from '../../shared/types.ts';
 import '../styles/albums.css';
 
@@ -71,6 +81,99 @@ const DEFAULT_TYPO: AlbumTypography = DEFAULT_ALBUM_TYPOGRAPHY;
 
 
 const TEXT_COLORS = ['#22201d', '#8c5a3c', '#b03a2e', '#3f6b5f', '#3d4f8c', '#7a3d6b'];
+
+/**
+ * 影集文字颜色：纯色沿用原有色块与选色盘；切到渐变时给出方向下拉与起止两个色块。
+ * 方向与颜色规格完全复用 shared/wall.ts，与随心贴文本框一致。
+ */
+function AlbumTextColorField({
+  color,
+  fallbackColor,
+  gradient,
+  onChange,
+}: {
+  color: string;
+  fallbackColor: string;
+  gradient?: WallTextGradient;
+  onChange: (patch: { color?: string; colorGradient?: WallTextGradient }) => void;
+}) {
+  const current = normalizeWallGradient(gradient);
+  return (
+    <div className="field layout-inspect-color">
+      <span>文字颜色</span>
+      <select
+        className="input layout-gradient-direction"
+        aria-label="文字颜色方向"
+        value={current?.direction ?? 'solid'}
+        onChange={(event) => {
+          const next = event.target.value;
+          if (next === 'solid') {
+            onChange({ colorGradient: undefined });
+            return;
+          }
+          onChange({
+            colorGradient: {
+              from: normalizeWallColor(color) ?? fallbackColor,
+              to: WALL_GRADIENT_DEFAULT_TO,
+              direction: next as WallGradientDirection,
+            },
+          });
+        }}
+      >
+        <option value="solid">纯色</option>
+        {WALL_GRADIENT_DIRECTIONS.map((direction) => (
+          <option key={direction} value={direction}>
+            {WALL_GRADIENT_DIRECTION_LABELS[direction]}
+          </option>
+        ))}
+      </select>
+      {current ? (
+        <div className="layout-gradient-colors">
+          <label className="layout-gradient-swatch">
+            <span>起点色</span>
+            <input
+              type="color"
+              aria-label="渐变起点色"
+              value={current.from}
+              onChange={(event) => onChange({ colorGradient: { ...current, from: event.target.value } })}
+            />
+          </label>
+          <label className="layout-gradient-swatch">
+            <span>终点色</span>
+            <input
+              type="color"
+              aria-label="渐变终点色"
+              value={current.to}
+              onChange={(event) => onChange({ colorGradient: { ...current, to: event.target.value } })}
+            />
+          </label>
+        </div>
+      ) : (
+        <>
+          <div className="layout-colors">
+            {TEXT_COLORS.map((swatch) => (
+              <button
+                key={swatch}
+                className={`layout-color ${color === swatch ? 'active' : ''}`}
+                style={{ background: swatch }}
+                aria-label={`文字颜色 ${swatch}`}
+                onClick={() => onChange({ color: swatch })}
+              />
+            ))}
+            <input
+              type="color"
+              className="layout-color-input"
+              aria-label="自定义文字颜色"
+              value={color}
+              onChange={(event) => onChange({ color: event.target.value })}
+            />
+          </div>
+          <ColorPicker label="文字颜色" value={color} onChange={(next) => onChange({ color: next })} />
+        </>
+      )}
+    </div>
+  );
+}
 
 /** 取节点所属的元素节点，用于判断 DOM 选区落在哪个文本块里。 */
 function elementOfNode(node: Node | null): HTMLElement | null {
@@ -1142,6 +1245,7 @@ export default function AlbumEditor() {
                       {layoutPageIndex === 0 && <CoverWash />}
                       {currentPage.elements.map((element) => {
                         const box = boxOf(element);
+                        const gradient = wallGradientCss(element.colorGradient);
                         return (
                         <div
                           key={element.id}
@@ -1171,7 +1275,14 @@ export default function AlbumEditor() {
                             <span
                               className={`layout-text ${element.role === 'title' ? 'title' : 'body'}`}
                               style={{
-                                color: element.color,
+                                color: gradient ? 'transparent' : element.color,
+                                ...(gradient
+                                  ? {
+                                      backgroundImage: gradient,
+                                      WebkitBackgroundClip: 'text',
+                                      backgroundClip: 'text',
+                                    }
+                                  : {}),
                                 fontFamily: fontStack(element.fontFamily ?? typo.titleFont),
                                 fontWeight: element.bold ? 700 : 400,
                                 fontSize: `${textFontSize({
@@ -1379,30 +1490,13 @@ export default function AlbumEditor() {
                                   updateElement(selectedElement.id, { fontSize: Number(event.target.value) })
                                 }
                               />
-                              <div className="layout-colors">
-                                {TEXT_COLORS.map((color) => (
-                                  <button
-                                    key={color}
-                                    className={`layout-color ${selectedElement.color === color ? 'active' : ''}`}
-                                    style={{ background: color }}
-                                    aria-label={`文字颜色 ${color}`}
-                                    onClick={() => updateElement(selectedElement.id, { color })}
-                                  />
-                                ))}
-                                <input
-                                  type="color"
-                                  className="layout-color-input"
-                                  aria-label="自定义文字颜色"
-                                  value={selectedElement.color ?? resolvedPaper.ink}
-                                  onChange={(event) => updateElement(selectedElement.id, { color: event.target.value })}
-                                />
-                              </div>
-                              <ColorPicker
-                                label="文字颜色"
-                                value={selectedElement.color ?? resolvedPaper.ink}
-                                onChange={(color) => updateElement(selectedElement.id, { color })}
-                              />
                             </div>
+                            <AlbumTextColorField
+                              color={selectedElement.color ?? resolvedPaper.ink}
+                              fallbackColor={resolvedPaper.ink}
+                              gradient={selectedElement.colorGradient}
+                              onChange={(patch) => updateElement(selectedElement.id, patch)}
+                            />
                             </div>
                           </>
                         ) : (

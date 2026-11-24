@@ -7,6 +7,7 @@ import { normalizePageRatio, pageRatioCss, textFlow, textFlowStyle, textFontSize
 import { normalizeCoverPreset } from '../../shared/coverPresets.ts';
 import { fontStack } from '../../shared/fonts.ts';
 import { resolveAlbumPaper, resolveCoverRegionColors, resolveCoverTone } from '../../shared/albumModel.ts';
+import { wallGradientCss } from '../../shared/wall.ts';
 import AlbumCover from '../components/AlbumCover.tsx';
 import RichText from '../components/RichText.tsx';
 import type { AlbumPage } from '../../shared/albumLayout.ts';
@@ -30,26 +31,36 @@ function PageSheet({
 
   const paper = resolveAlbumPaper(album);
   const flow = textFlowStyle(textFlow(album.typography));
-  const textLayers = (page.textBlocks ?? []).map((block) => (
-    <div
-      key={block.id}
-      className={`reader-text ${block.role}`}
-      style={{
-        left: `${block.x * 100}%`,
-        top: `${block.y * 100}%`,
-        width: `${block.w * 100}%`,
-        height: `${block.h * 100}%`,
-        fontFamily: fontStack(block.fontFamily ?? album.typography.titleFont),
-        fontWeight: block.bold ? 700 : 400,
-        // 与编辑器同一套字号换算，未显式设置时也用版式默认值。
-        fontSize: `${textFontSize(block)}cqw`,
-        color: block.color ?? paper.ink,
-        ...flow,
-      }}
-    >
-      {block.text ? <RichText text={block.text} fontRuns={block.fontRuns} /> : null}
-    </div>
-  ));
+  const textLayers = (page.textBlocks ?? []).map((block) => {
+    const gradient = wallGradientCss(block.colorGradient);
+    return (
+      <div
+        key={block.id}
+        className={`reader-text ${block.role}`}
+        style={{
+          left: `${block.x * 100}%`,
+          top: `${block.y * 100}%`,
+          width: `${block.w * 100}%`,
+          height: `${block.h * 100}%`,
+          fontFamily: fontStack(block.fontFamily ?? album.typography.titleFont),
+          fontWeight: block.bold ? 700 : 400,
+          // 与编辑器同一套字号换算，未显式设置时也用版式默认值。
+          fontSize: `${textFontSize(block)}cqw`,
+          color: gradient ? 'transparent' : block.color ?? paper.ink,
+          ...(gradient
+            ? {
+                backgroundImage: gradient,
+                WebkitBackgroundClip: 'text',
+                backgroundClip: 'text',
+              }
+            : {}),
+          ...flow,
+        }}
+      >
+        {block.text ? <RichText text={block.text} fontRuns={block.fontRuns} /> : null}
+      </div>
+    );
+  });
 
   return (
     <div

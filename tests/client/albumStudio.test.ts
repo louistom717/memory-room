@@ -95,17 +95,17 @@ describe('影集排版：文字颜色可调', () => {
     expect(editor).toContain('TEXT_COLORS');
     expect(editor).toContain('className="layout-colors"');
     expect(editor).toContain('type="color"');
-    expect(editor).toContain('updateElement(selectedElement.id, { color: event.target.value })');
+    expect(editor).toContain('onChange({ color: event.target.value })');
   });
 
   it('画布上的文字按元素颜色与字号渲染', () => {
-    expect(editor).toContain('color: element.color,');
+    expect(editor).toContain("color: gradient ? 'transparent' : element.color,");
     expect(editor).toContain('fontSize: `${textFontSize({');
   });
 
   it('阅读页与导出的 PDF 都使用文字颜色', () => {
     const reader = readFileSync(new URL('../../src/client/pages/AlbumReader.tsx', import.meta.url), 'utf8');
-    expect(reader).toContain('color: block.color ?? paper.ink');
+    expect(reader).toContain("color: gradient ? 'transparent' : block.color ?? paper.ink");
     const pdf = readFileSync(new URL('../../src/server/media/pdf.ts', import.meta.url), 'utf8');
     expect(pdf).toContain('const textInk = tb.color ? hexToRgb(tb.color) : faceInk;');
   });
