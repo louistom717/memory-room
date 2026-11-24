@@ -17,10 +17,19 @@ describe('随心贴「自定义」：导入图片做背景板与便签纸', () =
     expect(wallPage).toMatch(/title="从照片库选一张图片做整面背景板，也可以先导入"/);
     expect(wallPage).toMatch(/chooseBackground/);
     expect(wallPage).toMatch(/has-custom-bg/);
-    expect(wallPage).toMatch(/--wall-bg-image': `url\("\$\{photoThumbUrlById\(backgroundImage, '1600'\)\}"\)`/);
+    expect(wallPage).toMatch(/wallpaperTile \?\? photoThumbUrlById\(backgroundImage, '1600'\)/);
     expect(wallPage).toMatch(/setBackgroundImage\(null\);\s*queueSave\(\{ backgroundImage: null \}\)/);
     expect(rule('.wall-canvas.has-custom-bg::before')).toMatch(/var\(--wall-bg-image\)/);
     expect(rule('.wall-canvas.has-custom-bg::before')).toMatch(/var\(--wall-zoom\)/);
+  });
+
+  it('自定义墙纸先合成镜像瓦片再平铺，接缝没有硬边且随缩放同步变化', () => {
+    expect(wallPage).toMatch(/buildMirrorWallpaperTile\(photoThumbUrlById\(backgroundImage, '1600'\)\)/);
+    expect(wallPage).toMatch(/if \(!cancelled\) setWallpaperTile\(tile\)/);
+    const bg = rule('.wall-canvas.has-custom-bg::before');
+    // 镜像瓦片是 2×2，因此按 200% 平铺，每张原图仍是一屏宽
+    expect(bg).toMatch(/background-size:\s*calc\(200% \* var\(--wall-zoom\)\)/);
+    expect(bg).toMatch(/background-repeat:\s*repeat/);
   });
 
   it('便签纸自定义与内置纸色并列：图片色块 + 导入按钮，选中即换纸', () => {

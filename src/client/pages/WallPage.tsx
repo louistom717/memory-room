@@ -3,6 +3,7 @@ import type { CSSProperties, PointerEvent as ReactPointerEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError, photoThumbUrlById, thumbUrl } from '../api.ts';
+import { buildMirrorWallpaperTile } from '../lib/wallTexture.ts';
 import type { WallPayload } from '../api.ts';
 import { useApp } from '../state.ts';
 import ColorPicker from '../components/ColorPicker.tsx';
@@ -304,6 +305,8 @@ export default function WallPage() {
   const [notes, setNotes] = useState<Note[]>([]);
   const [wallpaper, setWallpaper] = useState<string>('cork');
   const [backgroundImage, setBackgroundImage] = useState<string | null>(null);
+  // 自定义墙纸的镜像瓦片（data URL）：拼好后平铺没有硬接缝
+  const [wallpaperTile, setWallpaperTile] = useState<string | null>(null);
   const [customPapers, setCustomPapers] = useState<string[]>([]);
   const [customWallpapers, setCustomWallpapers] = useState<string[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -403,6 +406,24 @@ export default function WallPage() {
     currentWallIdRef.current = wallQuery.data.currentWallId;
     loadWall(wallQuery.data.wall);
   }, [wallQuery.data, loadWall]);
+
+  // 自定义墙纸先合成成 2×2 镜像瓦片再平铺，硬接缝消失；失败时回退原图
+  useEffect(() => {
+    // 换图时先撤掉上一张瓦片，避免短暂显示旧墙纸
+    setWallpaperTile(null);
+    if (!backgroundImage) return;
+    let cancelled = false;
+    buildMirrorWallpaperTile(photoThumbUrlById(backgroundImage, '1600'))
+      .then((tile) => {
+        if (!cancelled) setWallpaperTile(tile);
+      })
+      .catch(() => {
+        if (!cancelled) setWallpaperTile(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [backgroundImage]);
 
   // 随笔只在首次进入时从服务端回填；之后由新建/编辑直接维护，
   // 避免拖动保存刷新 wall 数据时把刚写好的便签冲成“随笔被删掉了”。
@@ -1584,7 +1605,11 @@ export default function WallPage() {
             style={{
               ...wallBackdropVars(view),
               ...(backgroundImage
-                ? { '--wall-bg-image': `url("${photoThumbUrlById(backgroundImage, '1600')}")` }
+                ? {
+                    '--wall-bg-image': `url("${
+                      wallpaperTile ?? photoThumbUrlById(backgroundImage, '1600')
+                    }")`,
+                  }
                 : {}),
             } as CSSProperties}
             onPointerDown={beginCanvasPan}

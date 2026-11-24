@@ -373,10 +373,11 @@
   cursor: copy;
 }
 
-/* 导入的图片做背景板：盖住内置墙纸纹理，同样随缩放平移 */
+/* 导入的图片做背景板：镜像瓦片（2×2）平铺，接缝无硬边，且随缩放同步变化 */
 .wall-canvas.has-custom-bg::before {
   background-image: var(--wall-bg-image);
-  background-size: calc(100% * var(--wall-zoom)) auto;
+  /* 瓦片本身是两倍原图宽高，乘回 200% 后每张原图仍是一屏宽；乘 zoom 让整片纹理随墙面一起缩放 */
+  background-size: calc(200% * var(--wall-zoom)) auto;
   background-position: var(--wall-pan-x) var(--wall-pan-y);
   background-repeat: repeat;
 }
