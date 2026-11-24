@@ -270,6 +270,8 @@ export interface WallPolaroidItem {
   height?: number;
   /** 底部文字的字体（内置字体 id 或 serif / sans）；缺省时沿用默认衬线 */
   captionFont?: string;
+  /** 底部文字字号倍率；缺省 1，非法值回退 1，不设上限 */
+  captionSize?: number;
   /** 是否显示底部文字；缺省视为显示，未勾选时连占位字样都不渲染 */
   showCaption?: boolean;
   /** 底部文字在相纸内的相对位置（0～100）与旋转角度 */

@@ -43,21 +43,18 @@ describe('拍立得八向缩放、文字拖动旋转与显示开关', () => {
     expect(wallPage).toMatch(/beginResize\(event, item, handle\)/);
     // 右下角沿用原来的把手，默认按 'se' 处理
     expect(wallPage).toMatch(/beginResize = \(\s*event: ReactPointerEvent<HTMLElement>,\s*item: WallItem,\s*handle: WallResizeHandle = 'se',?\s*\)/);
-    expect(wallPage).toMatch(/resizeWallByHandle\(originWidth, originHeight, localX, localY, handle\)/);
+    expect(wallPage).toMatch(/resizeWallPolaroidFromDrag\(item, screenX, screenY/);
     expect(rule(wallCss, '.wall-polaroid-handle\\.is-n')).toMatch(/cursor: ns-resize/);
     expect(rule(wallCss, '.wall-polaroid-handle\\.is-e')).toMatch(/cursor: ew-resize/);
     expect(rule(wallCss, '.wall-polaroid-handle\\.is-nw')).toMatch(/cursor: nwse-resize/);
   });
 
   it('旋转后按相纸本地坐标计算拖动，而不是仍按 0° 的屏幕方向', () => {
-    expect(wallPage).toMatch(/const rad = \(\(item\.rotation \|\| 0\) \* Math\.PI\) \/ 180;/);
-    expect(wallPage).toMatch(/const localX = \(screenX \* cos \+ screenY \* sin\) \/ unit;/);
-    expect(wallPage).toMatch(/const localY = \(-screenX \* sin \+ screenY \* cos\) \/ unit;/);
-    // 中心位移再旋回屏幕方向，才能锁住对边
-    expect(wallPage).toMatch(/const screenShiftX = shiftPxX \* cos - shiftPxY \* sin;/);
-    expect(wallPage).toMatch(/const screenShiftY = shiftPxX \* sin \+ shiftPxY \* cos;/);
-    expect(wallPage).toMatch(/x: normalizeWallPoint\(item\.x \+ dx\)/);
-    expect(wallPage).toMatch(/y: normalizeWallPoint\(item\.y \+ dy\)/);
+    expect(wallPage).toMatch(/resizeWallPolaroidFromDrag\(item, screenX, screenY, \{/);
+    expect(wallPage).toMatch(/unit,/);
+    expect(wallPage).toMatch(/wallWidth: wallWidth \* zoom,/);
+    expect(wallPage).toMatch(/wallHeight: wallHeight \* zoom,/);
+    expect(wallPage).toMatch(/x: shaped\.x, y: shaped\.y, width: shaped\.width, height: shaped\.height/);
   });
 
   it('日期与底部文字都能从画布上直接拖动，拖动方向跟随相纸旋转', () => {
@@ -84,5 +81,18 @@ describe('拍立得八向缩放、文字拖动旋转与显示开关', () => {
     expect(wallPage).not.toContain('写一行字…');
     expect(wallPage).not.toContain('照片不在了');
     expect(rule(wallCss, '.wall-polaroid figcaption')).toMatch(/cursor: move/);
+  });
+
+  it('文字字号像日期一样用滑块加输入框调节，倍率写回墙面数据', () => {
+    expect(wallPage).toContain('label="文字字号"');
+    expect(wallPage).toMatch(/value=\{selected\.captionSize\}/);
+    expect(wallPage).toMatch(/normalizePolaroidCaptionSize/);
+    expect(wallPage).toMatch(/updateSelected\(\{ captionSize \}/);
+    expect(wallPage).toContain('polaroidCaptionFontSize(item.scale, item.captionSize)');
+    expect(wallPage).toMatch(/type="number"/);
+  });
+
+  it('照片贴住相纸上方，竖向留白只落在下方，拖上下边不会被均分', () => {
+    expect(rule(wallCss, '.wall-polaroid-photo img')).toMatch(/object-position: center top/);
   });
 });

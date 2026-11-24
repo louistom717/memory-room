@@ -100,6 +100,28 @@ describe('随心贴：拍立得日期持久化', () => {
     expect(items.find((item) => item.id === 'size-5')?.dateSize).toBeUndefined();
   });
 
+  it('文字字号倍率默认 1、放大不设上限，非法值回退 1', async () => {
+    const wall = await getWall();
+    const res = await saveWall(
+      [
+        polaroid('cap-size-1', { caption: '大一点', captionSize: 8 }),
+        polaroid('cap-size-2', { caption: '不设上限', captionSize: 120 }),
+        polaroid('cap-size-3', { caption: '零', captionSize: 0 }),
+        polaroid('cap-size-4', { caption: '负数', captionSize: -2 }),
+        polaroid('cap-size-5', { caption: '旧数据' }),
+      ],
+      wall.wall.currentWallId,
+    );
+    expect(res.statusCode).toBe(200);
+    const items = res.json().items as { id: string; captionSize?: number }[];
+    expect(items.find((item) => item.id === 'cap-size-1')?.captionSize).toBe(8);
+    expect(items.find((item) => item.id === 'cap-size-2')?.captionSize).toBe(120);
+    expect(items.find((item) => item.id === 'cap-size-3')?.captionSize).toBe(1);
+    expect(items.find((item) => item.id === 'cap-size-4')?.captionSize).toBe(1);
+    // 旧数据没有 captionSize，保存后也不应凭空多出字段
+    expect(items.find((item) => item.id === 'cap-size-5')?.captionSize).toBeUndefined();
+  });
+
   it('日期位置越界会夹到 0～100，未勾选时不写入日期字段', async () => {
     const wall = await getWall();
     const res = await saveWall(

@@ -350,6 +350,25 @@ export function polaroidDateFontSize(scale: number, size?: number): number {
   return Math.round(base * normalizePolaroidDateSize(size) * 100) / 100;
 }
 
+/** 底部文字字号倍率：默认 1，非法值回退 1，服务端不设上限。 */
+export const WALL_POLAROID_CAPTION_SIZE_DEFAULT = 1;
+
+export function normalizePolaroidCaptionSize(value: unknown): number {
+  const n = Number(value);
+  if (!Number.isFinite(n) || n <= 0) return WALL_POLAROID_CAPTION_SIZE_DEFAULT;
+  const rounded = Math.round(n * 1000) / 1000;
+  return rounded > 0 ? rounded : WALL_POLAROID_CAPTION_SIZE_DEFAULT;
+}
+
+/**
+ * 相纸底部文字字号（px）：基准 12px 随相纸缩放，再乘字号倍率。
+ * 默认倍率下与旧版固定 12px（再乘全局文字倍率前的值）一致。
+ */
+export function polaroidCaptionFontSize(scale: number, size?: number): number {
+  const base = Math.max(9, 12 * (Number.isFinite(scale) ? scale : 1));
+  return Math.round(base * normalizePolaroidCaptionSize(size) * 100) / 100;
+}
+
 /** 把 EXIF 的 2026-11-22 日期转成相纸上的 2026.11.22。 */
 export function formatWallPolaroidDate(value: string | null | undefined): string | null {
   if (typeof value !== 'string') return null;
@@ -427,6 +446,41 @@ export function wallResizeCursor(handle: WallResizeHandle, rotation = 0): string
   if (angle < 67.5) return 'nwse-resize';
   if (angle < 112.5) return 'ns-resize';
   return 'nesw-resize';
+}
+
+/**
+ * 把一次屏幕拖动换算成拍立得的新位置与宽高。
+ * 先把屏幕位移逆旋转成相纸本地坐标：拖边只改那一条边（对边锁死），
+ * 拖角同时改宽高；中心位移再旋回屏幕方向。
+ * unit 是 1 倍宽高对应的像素（含墙面缩放），wallWidth / wallHeight 也是含缩放的墙面像素。
+ */
+export function resizeWallPolaroidFromDrag(
+  item: { x: number; y: number; width?: number; height?: number; rotation?: number },
+  screenDx: number,
+  screenDy: number,
+  options: { unit: number; wallWidth: number; wallHeight: number; handle: WallResizeHandle },
+): { x: number; y: number; width: number; height: number } | null {
+  const { unit, wallWidth, wallHeight, handle } = options;
+  if (!(unit > 0) || !(wallWidth > 0) || !(wallHeight > 0)) return null;
+  const rotation = Number.isFinite(item.rotation) ? (item.rotation as number) : 0;
+  const rad = (rotation * Math.PI) / 180;
+  const cos = Math.cos(rad);
+  const sin = Math.sin(rad);
+  const dxScreen = Number.isFinite(screenDx) ? screenDx : 0;
+  const dyScreen = Number.isFinite(screenDy) ? screenDy : 0;
+  const localX = (dxScreen * cos + dyScreen * sin) / unit;
+  const localY = (-dxScreen * sin + dyScreen * cos) / unit;
+  const shaped = resizeWallByHandle(item.width ?? 1, item.height ?? 1, localX, localY, handle);
+  const shiftPxX = shaped.shiftX * unit;
+  const shiftPxY = shaped.shiftY * unit;
+  const screenShiftX = shiftPxX * cos - shiftPxY * sin;
+  const screenShiftY = shiftPxX * sin + shiftPxY * cos;
+  return {
+    x: normalizeWallPoint(item.x + screenShiftX / wallWidth),
+    y: normalizeWallPoint(item.y + screenShiftY / wallHeight),
+    width: shaped.width,
+    height: shaped.height,
+  };
 }
 
 /**

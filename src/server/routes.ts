@@ -75,6 +75,7 @@ import {
   normalizeCustomPapers,
   normalizePaperColor,
   normalizePaperImage,
+  normalizePolaroidCaptionSize,
   normalizePolaroidDateSize,
   normalizeWallName,
   normalizeShapePoints,
@@ -1707,6 +1708,10 @@ function normalizeWallItem(item: Record<string, unknown>): WallItem {
       width: clampWallShape(Number(item.width ?? 1)),
       height: clampWallShape(Number(item.height ?? 1)),
       ...(captionFont ? { captionFont } : {}),
+      // 底部文字字号倍率：默认 1，非法值回退 1，放大不设上限
+      ...(item.captionSize === undefined
+        ? {}
+        : { captionSize: normalizePolaroidCaptionSize(item.captionSize) }),
       // 未勾选“显示文字”时显式存 false；旧数据没有该字段时继续按显示处理
       ...(item.showCaption === false ? { showCaption: false } : {}),
       // 底部文字可自由拖动、旋转，位置缺省时由前端回落到默认点

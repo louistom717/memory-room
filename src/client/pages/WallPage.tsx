@@ -54,16 +54,18 @@ import {
   nextWallPlacement,
   formatWallPolaroidDate,
   normalizeCustomPapers,
+  normalizePolaroidCaptionSize,
   normalizePolaroidDateSize,
   normalizeWallPoint,
   normalizeWallPolaroidDate,
   normalizeWallpaper,
   panWallView,
   patchWallNote,
+  polaroidCaptionFontSize,
   polaroidDateFontSize,
   polaroidShapeFor,
   resizeWallShape,
-  resizeWallByHandle,
+  resizeWallPolaroidFromDrag,
   upsertWallNote,
   wallBackdropVars,
   wallDisplayName,
@@ -220,29 +222,33 @@ function todayMonthDay(): { month: number; day: number } {
   return { month: now.getMonth() + 1, day: now.getDate() };
 }
 
-/** 日期字号倍率：滑块覆盖常用范围，输入框可以直接放大到任意倍数。 */
-function PolaroidDateSizeField({
+/** 拍立得文字字号倍率：滑块覆盖常用范围，输入框可以直接放大到任意倍数。 */
+function PolaroidSizeField({
+  label,
   value,
+  normalize,
   onChange,
 }: {
+  label: string;
   value?: number;
+  normalize: (value: unknown) => number;
   onChange: (size: number) => void;
 }) {
-  const size = normalizePolaroidDateSize(value);
+  const size = normalize(value);
   const [draft, setDraft] = useState(String(size));
   useEffect(() => {
     setDraft(String(size));
   }, [size]);
   const sliderMax = Math.max(WALL_POLAROID_DATE_SIZE_SLIDER_MAX, size);
   const commit = (raw: string) => {
-    const next = normalizePolaroidDateSize(raw);
+    const next = normalize(raw);
     setDraft(String(next));
     if (next !== size) onChange(next);
   };
   return (
     <div className="wall-field">
       <span>
-        日期字号
+        {label}
         <em>{Math.round(size * 100)}%</em>
       </span>
       <div className="wall-date-size">
@@ -252,15 +258,15 @@ function PolaroidDateSizeField({
           max={sliderMax}
           step={0.05}
           value={Math.min(size, sliderMax)}
-          aria-label="拖动调整日期字号"
-          onChange={(event) => onChange(normalizePolaroidDateSize(event.target.value))}
+          aria-label={`拖动调整${label}`}
+          onChange={(event) => onChange(normalize(event.target.value))}
         />
         <input
           type="number"
           min={WALL_POLAROID_DATE_SIZE_MIN}
           step={0.1}
           value={draft}
-          aria-label="日期字号倍率"
+          aria-label={`${label}倍率`}
           onChange={(event) => setDraft(event.target.value)}
           onBlur={(event) => commit(event.target.value)}
           onKeyDown={(event) => {
@@ -818,9 +824,6 @@ export default function WallPage() {
     if (isPolaroid && (!wallRect || wallRect.width <= 0 || wallRect.height <= 0)) return;
     const wallWidth = wallRect?.width ?? 0;
     const wallHeight = wallRect?.height ?? 0;
-    const rad = ((item.rotation || 0) * Math.PI) / 180;
-    const cos = Math.cos(rad);
-    const sin = Math.sin(rad);
     const startX = event.clientX;
     const startY = event.clientY;
     const originWidth = item.width ?? 1;
@@ -834,27 +837,18 @@ export default function WallPage() {
       if (!moved && Math.hypot(screenX, screenY) < 3) return;
       moved = true;
       if (isPolaroid) {
-        // 屏幕位移先逆旋转成相纸本地坐标，再按把手方向改宽高
-        const localX = (screenX * cos + screenY * sin) / unit;
-        const localY = (-screenX * sin + screenY * cos) / unit;
-        const shaped = resizeWallByHandle(originWidth, originHeight, localX, localY, handle);
-        // 中心跟着被拖动的那条边移动，对边保持不动；本地位移再旋回屏幕方向
-        const shiftPxX = shaped.shiftX * unit;
-        const shiftPxY = shaped.shiftY * unit;
-        const screenShiftX = shiftPxX * cos - shiftPxY * sin;
-        const screenShiftY = shiftPxX * sin + shiftPxY * cos;
-        const dx = screenShiftX / (wallWidth * zoom);
-        const dy = screenShiftY / (wallHeight * zoom);
+        // 拖边只改被拖的那一条边，拖角同时改宽高；旋转后按相纸本地坐标换算
+        const shaped = resizeWallPolaroidFromDrag(item, screenX, screenY, {
+          unit,
+          wallWidth: wallWidth * zoom,
+          wallHeight: wallHeight * zoom,
+          handle,
+        });
+        if (!shaped) return;
         setItems((prev) => {
           const next = prev.map((entry) =>
             entry.id === item.id && entry.type === 'polaroid' && item.type === 'polaroid'
-              ? {
-                  ...entry,
-                  x: normalizeWallPoint(item.x + dx),
-                  y: normalizeWallPoint(item.y + dy),
-                  width: shaped.width,
-                  height: shaped.height,
-                }
+              ? { ...entry, x: shaped.x, y: shaped.y, width: shaped.width, height: shaped.height }
               : entry,
           );
           itemsRef.current = next;
@@ -1834,6 +1828,7 @@ export default function WallPage() {
                                 WALL_POLAROID_CAPTION_DEFAULT_Y,
                               )}%`,
                               fontFamily: fontStack(item.captionFont ?? 'serif'),
+                              fontSize: `${polaroidCaptionFontSize(item.scale, item.captionSize)}px`,
                               transform: `translate(-50%, -50%) rotate(${item.captionRotation ?? 0}deg)`,
                             }}
                             onPointerDown={(event) => beginPolaroidTextDrag(event, item, 'caption')}
@@ -2076,6 +2071,14 @@ export default function WallPage() {
                         onChange={(captionFont) => updateSelected({ captionFont } as Partial<WallItem>)}
                       />
                     </div>
+                    <PolaroidSizeField
+                      label="文字字号"
+                      value={selected.captionSize}
+                      normalize={normalizePolaroidCaptionSize}
+                      onChange={(captionSize) =>
+                        updateSelected({ captionSize } as Partial<WallItem>)
+                      }
+                    />
                     <div className="wall-field">
                       <span>
                         文字角度 <em>{Math.round(selected.captionRotation ?? 0)}°</em>
@@ -2149,8 +2152,10 @@ export default function WallPage() {
                             ))}
                           </div>
                         </div>
-                        <PolaroidDateSizeField
+                        <PolaroidSizeField
+                          label="日期字号"
                           value={selected.dateSize}
+                          normalize={normalizePolaroidDateSize}
                           onChange={(dateSize) =>
                             updateSelected({ dateSize } as Partial<WallItem>)
                           }

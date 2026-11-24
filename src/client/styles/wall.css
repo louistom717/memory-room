@@ -733,6 +733,8 @@
   width: 100%;
   height: 100%;
   object-fit: contain;
+  /* 照片贴住相纸上方：竖向多出来的留白只落在下方，拖上下边时不会被均分 */
+  object-position: center top;
   display: block;
   filter: saturate(0.94) contrast(1.03);
 }
