@@ -38,11 +38,11 @@ describe('随心贴改版：选择栏移到左栏，墙面放大', () => {
 
   it('三栏布局：左栏固定，墙面弹性放大，右侧说明面板跟在最后', () => {
     const stage = rule('.wall-stage');
-    expect(stage).toMatch(/grid-template-columns:\s*148px\s+minmax\(0,\s*1fr\)\s+200px/);
-    // 中间是唯一弹性列，左右两栏都收窄，保证画布是页面主体
+    expect(stage).toMatch(/grid-template-columns:\s*148px\s+minmax\(0,\s*1fr\)\s+256px/);
+    // 中间是唯一弹性列，左右两栏固定；右栏加宽后画布让出对应宽度
     expect(stage.match(/1fr/g)).toHaveLength(1);
     expect(stage).toMatch(/148px/);
-    expect(stage).toMatch(/200px/);
+    expect(stage).toMatch(/256px/);
     expect(wallPage.indexOf('className="wall-inspector"')).toBeGreaterThan(
       wallPage.indexOf('wall-canvas wallpaper-'),
     );
@@ -70,6 +70,19 @@ describe('右侧检查栏不向下延伸整条', () => {
     const inspector = rule('.wall-inspector');
     expect(inspector).toMatch(/max-height:\s*75vh/);
     expect(inspector).toMatch(/overflow-y:\s*auto/);
+  });
+
+  it('只保留竖向滚动，横向不出现滚动条且控件可收缩、不被裁切', () => {
+    const inspector = rule('.wall-inspector');
+    expect(inspector).toMatch(/overflow-x:\s*hidden/);
+    // 竖向滚动条始终预留位置，内容宽度不会因滚动条出现而变化
+    expect(inspector).toMatch(/scrollbar-gutter:\s*stable/);
+    // 网格子项与输入控件都允许收缩，长字体名不会把面板撑宽
+    expect(css).toMatch(
+      /\.wall-inspector > \*,\s*\.wall-field,\s*\.wall-field > \*\s*\{[^}]*min-width:\s*0/,
+    );
+    expect(css).toMatch(/\.wall-field textarea,\s*\.wall-field input\s*\{[^}]*min-width:\s*0/);
+    expect(css).toMatch(/\.wall-field textarea,\s*\.wall-field input\s*\{[^}]*max-width:\s*100%/);
   });
 
   it('窄屏检查栏在画布下方，取消高度限制与内部滚动', () => {

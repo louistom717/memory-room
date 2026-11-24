@@ -285,8 +285,8 @@
 
 .wall-stage {
   display: grid;
-  /* 左栏与右栏尽量窄，把宽度让给中间的墙面画布 */
-  grid-template-columns: 148px minmax(0, 1fr) 200px;
+  /* 左栏与右栏尽量窄，把宽度让给中间的墙面画布；右栏保留足够宽度让控件完整显示 */
+  grid-template-columns: 148px minmax(0, 1fr) 256px;
   gap: 16px;
   align-items: start;
 }
@@ -833,7 +833,7 @@
   background: rgba(44, 34, 22, 0.9);
 }
 
-/* 右侧面板：高度限制在墙面画布范围内，内容超长时内部竖向滚动 */
+/* 右侧面板：高度限制在墙面画布范围内，只做竖向滚动，横向内容完整显示 */
 .wall-inspector {
   background: rgba(255, 252, 245, 0.78);
   border: 1px solid rgba(90, 72, 50, 0.16);
@@ -844,7 +844,23 @@
   gap: 14px;
   max-height: 75vh;
   overflow-y: auto;
+  /* 横向不出现滚动条；配合下面的 min-width: 0，控件会收缩到栏内而不是被截断 */
+  overflow-x: hidden;
+  scrollbar-gutter: stable;
   overscroll-behavior: contain;
+}
+
+/* 网格子项允许收缩：长字体名、输入框和滑块不会把面板撑宽 */
+.wall-inspector > *,
+.wall-field,
+.wall-field > * {
+  min-width: 0;
+}
+
+.wall-field textarea,
+.wall-field input {
+  min-width: 0;
+  max-width: 100%;
 }
 
 .wall-inspector-head {
