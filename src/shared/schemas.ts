@@ -254,6 +254,25 @@ export const wallItemSchema = z.discriminatedUnion('type', [
       dateY: z.number().optional(),
       // 日期颜色是后加字段，缺省时沿用相纸上的默认墨色
       dateColor: z.string().optional(),
+      // 日期渐变：方向必须在固定列表内，颜色在路由里再校验 #rrggbb
+      dateColorGradient: z
+        .object({
+          from: z.string(),
+          to: z.string(),
+          direction: z.enum([
+            'to-left',
+            'to-right',
+            'to-top',
+            'to-bottom',
+            'from-top-left',
+            'from-top-right',
+            'from-bottom-right',
+            'from-bottom-left',
+            'from-center',
+            'to-center',
+          ]),
+        })
+        .optional(),
     })
     .passthrough(),
   z

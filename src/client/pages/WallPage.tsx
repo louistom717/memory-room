@@ -356,23 +356,27 @@ function WallTextSizeField({
   );
 }
 
-/** 文本框颜色：纯色沿用选色盘；渐变把方向和两个色块收在同一块里，避免撑长面板。 */
-function WallTextColorField({
+/** 颜色控件：纯色沿用选色盘；渐变把方向和两个色块收在同一块里，避免撑长面板。 */
+function WallGradientColorField({
+  label,
   color,
   gradient,
+  fallbackColor = WALL_TEXT_DEFAULT_COLOR,
   onChange,
 }: {
+  label: string;
   color: string;
   gradient?: WallTextGradient;
+  fallbackColor?: string;
   onChange: (patch: { color?: string; colorGradient?: WallTextGradient }) => void;
 }) {
   const current = normalizeWallGradient(gradient);
   return (
     <div className="wall-field">
-      <span>文字颜色</span>
+      <span>{label}</span>
       <select
         className="input wall-gradient-direction"
-        aria-label="文字颜色方向"
+        aria-label={`${label}方向`}
         value={current?.direction ?? 'solid'}
         onChange={(event) => {
           const next = event.target.value;
@@ -380,7 +384,7 @@ function WallTextColorField({
             onChange({ colorGradient: undefined });
             return;
           }
-          const from = normalizeWallColor(color) ?? WALL_TEXT_DEFAULT_COLOR;
+          const from = normalizeWallColor(color) ?? fallbackColor;
           onChange({
             colorGradient: {
               from,
@@ -424,7 +428,7 @@ function WallTextColorField({
         </div>
       ) : (
         <ColorPicker
-          label="文字颜色"
+          label={label}
           value={color}
           onChange={(next) => onChange({ color: next })}
         />
@@ -1985,6 +1989,7 @@ export default function WallPage() {
                   const insets = polaroidPhotoInsets(item);
                   // 相纸质感只影响纸面，缺省按哑光渲染
                   const paperTexture = normalizePolaroidTexture(item.paperTexture);
+                  const dateGradient = wallGradientCss(item.dateColorGradient);
                   return (
                     <figure
                       key={item.id}
@@ -2056,7 +2061,13 @@ export default function WallPage() {
                               )}%`,
                               fontFamily: fontStack(item.dateFont ?? 'serif'),
                               fontSize: `${polaroidDateFontSize(item.scale, item.dateSize)}px`,
-                              color: normalizeWallColor(item.dateColor) ?? undefined,
+                              // 渐变时把颜色铺到文字上，纯色与未设置时保持原有墨色
+                              color: dateGradient
+                                ? 'transparent'
+                                : normalizeWallColor(item.dateColor) ?? undefined,
+                              backgroundImage: dateGradient,
+                              WebkitBackgroundClip: dateGradient ? 'text' : undefined,
+                              backgroundClip: dateGradient ? 'text' : undefined,
                               transform: `translate(-50%, -50%) rotate(${item.dateRotation ?? 0}deg)`,
                             }}
                             onPointerDown={(event) => beginPolaroidTextDrag(event, item, 'date')}
@@ -2415,16 +2426,18 @@ export default function WallPage() {
                             ))}
                           </div>
                         </div>
-                        <div className="wall-field">
-                          <span>日期颜色</span>
-                          <ColorPicker
-                            label="日期颜色"
-                            value={selected.dateColor ?? WALL_POLAROID_DATE_COLOR_DEFAULT}
-                            onChange={(dateColor) =>
-                              updateSelected({ dateColor } as Partial<WallItem>)
-                            }
-                          />
-                        </div>
+                        <WallGradientColorField
+                          label="日期颜色"
+                          color={selected.dateColor ?? WALL_POLAROID_DATE_COLOR_DEFAULT}
+                          gradient={selected.dateColorGradient}
+                          fallbackColor={WALL_POLAROID_DATE_COLOR_DEFAULT}
+                          onChange={(patch) =>
+                            updateSelected({
+                              ...(patch.color === undefined ? {} : { dateColor: patch.color }),
+                              dateColorGradient: patch.colorGradient,
+                            } as Partial<WallItem>)
+                          }
+                        />
                         <PolaroidSizeField
                           label="日期字号"
                           value={selected.dateSize}
@@ -2510,7 +2523,8 @@ export default function WallPage() {
                       value={selected.fontSize}
                       onChange={(fontSize) => updateSelected({ fontSize } as Partial<WallItem>)}
                     />
-                    <WallTextColorField
+                    <WallGradientColorField
+                      label="文字颜色"
                       color={selected.color}
                       gradient={selected.colorGradient}
                       onChange={(patch) => updateSelected(patch as Partial<WallItem>)}

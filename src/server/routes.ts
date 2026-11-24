@@ -1716,6 +1716,14 @@ function normalizeWallItem(item: Record<string, unknown>): WallItem {
     if (item.dateColor !== undefined && !dateColor) {
       bad('拍立得日期颜色需为 #rrggbb');
     }
+    // 日期渐变与文本框同规格：方向与两个颜色都必须合法，非法时整批拒绝
+    const dateColorGradient =
+      item.dateColorGradient === undefined
+        ? undefined
+        : normalizeWallGradient(item.dateColorGradient);
+    if (item.dateColorGradient !== undefined && !dateColorGradient) {
+      bad('拍立得日期渐变需包含合法的两个颜色与方向');
+    }
     return {
       ...base,
       type: 'polaroid',
@@ -1745,6 +1753,7 @@ function normalizeWallItem(item: Record<string, unknown>): WallItem {
       ...(dateText ? { dateText } : {}),
       ...(dateFont ? { dateFont } : {}),
       ...(dateColor ? { dateColor } : {}),
+      ...(dateColorGradient ? { dateColorGradient } : {}),
       // 字号倍率保留在拍立得上，关掉日期再打开也不用重调；旧数据没有就不写
       ...(item.dateSize === undefined
         ? {}

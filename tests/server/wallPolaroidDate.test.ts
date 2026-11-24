@@ -314,6 +314,72 @@ describe('随心贴：拍立得日期持久化', () => {
     expect(unchanged?.dateColor).toBe('#3366aa');
   });
 
+  it('日期渐变随墙面保存，非法方向或颜色整批拒绝且不落盘', async () => {
+    const wall = await getWall();
+    const wallId = wall.wall.currentWallId;
+    const res = await saveWall(
+      [
+        polaroid('date-gradient-1', {
+          showDate: true,
+          dateText: '2026.11.22',
+          dateColorGradient: { from: '#112233', to: '#AABBCC', direction: 'to-bottom' },
+        }),
+        polaroid('date-gradient-2', { showDate: true, dateText: '2026.11.22' }),
+      ],
+      wallId,
+    );
+    expect(res.statusCode).toBe(200);
+    const items = res.json().items as {
+      id: string;
+      dateColorGradient?: { from: string; to: string; direction: string };
+    }[];
+    expect(items.find((item) => item.id === 'date-gradient-1')?.dateColorGradient).toEqual({
+      from: '#112233',
+      to: '#aabbcc',
+      direction: 'to-bottom',
+    });
+    // 未设置渐变的日期不写多余字段
+    expect(items.find((item) => item.id === 'date-gradient-2')?.dateColorGradient).toBeUndefined();
+
+    const reread = await getWall();
+    expect(
+      reread.wall.items.find((entry: { id: string }) => entry.id === 'date-gradient-1')
+        ?.dateColorGradient,
+    ).toEqual({ from: '#112233', to: '#aabbcc', direction: 'to-bottom' });
+
+    // 方向不在列表内：schema 拒绝，整批 400
+    const badDirection = await saveWall(
+      [
+        polaroid('date-gradient-1', {
+          dateColorGradient: { from: '#112233', to: '#aabbcc', direction: 'diagonal' },
+        }),
+      ],
+      wallId,
+    );
+    expect(badDirection.statusCode).toBe(400);
+
+    // 渐变颜色不是 #rrggbb：整批 400
+    const badColor = await saveWall(
+      [
+        polaroid('date-gradient-1', {
+          dateColorGradient: { from: '#112233', to: 'red', direction: 'to-left' },
+        }),
+      ],
+      wallId,
+    );
+    expect(badColor.statusCode).toBe(400);
+
+    const after = await getWall();
+    const unchanged = after.wall.items.find(
+      (entry: { id: string }) => entry.id === 'date-gradient-1',
+    );
+    expect(unchanged?.dateColorGradient).toEqual({
+      from: '#112233',
+      to: '#aabbcc',
+      direction: 'to-bottom',
+    });
+  });
+
   it('非法日期整批拒绝，现有墙保持原样', async () => {
     const before = await getWall();
     const wallId = before.wall.currentWallId;

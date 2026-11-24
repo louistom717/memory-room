@@ -303,6 +303,8 @@ export interface WallPolaroidItem {
   paperTexture?: WallPolaroidTexture;
   /** 日期文字颜色（#rrggbb）；缺省沿用相纸上的默认墨色 */
   dateColor?: string;
+  /** 日期文字渐变；缺省或纯色模式时按 dateColor / 相纸默认墨色渲染 */
+  dateColorGradient?: WallTextGradient;
 }
 
 /** 工具栏绘制的图形：矩形、圆形（椭圆）、箭头、直线、画笔、三角形、四边形、梯形 */
