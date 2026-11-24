@@ -78,6 +78,7 @@ import {
   normalizePolaroidCaptionSize,
   normalizePolaroidDateSize,
   normalizePolaroidPhotoPad,
+  normalizePolaroidTexture,
   normalizeWallName,
   normalizeShapePoints,
   normalizeShapeVertices,
@@ -1749,6 +1750,10 @@ function normalizeWallItem(item: Record<string, unknown>): WallItem {
       ...(item.photoPadLeft === undefined
         ? {}
         : { photoPadLeft: normalizePolaroidPhotoPad(item.photoPadLeft, WALL_POLAROID_PAD_DEFAULT.left) }),
+      // 相纸质感：缺省不写，旧拍立得继续按哑光渲染
+      ...(item.paperTexture === undefined
+        ? {}
+        : { paperTexture: normalizePolaroidTexture(item.paperTexture) }),
       ...(item.showDate === true
         ? {
             dateX: clampPolaroidDatePosition(item.dateX, WALL_POLAROID_DATE_DEFAULT_X),

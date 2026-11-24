@@ -195,6 +195,31 @@ describe('随心贴：拍立得日期持久化', () => {
     });
   });
 
+  it('相纸质感随墙面保存，未知值回退哑光，旧数据不多写', async () => {
+    const wall = await getWall();
+    const res = await saveWall(
+      [
+        polaroid('tex-1', { paperTexture: 'velvet' }),
+        polaroid('tex-2', { paperTexture: 'satin' }),
+        polaroid('tex-3', { paperTexture: 'glossy' }),
+        polaroid('tex-4'),
+      ],
+      wall.wall.currentWallId,
+    );
+    expect(res.statusCode).toBe(200);
+    const items = res.json().items as { id: string; paperTexture?: string }[];
+    expect(items.find((item) => item.id === 'tex-1')?.paperTexture).toBe('velvet');
+    expect(items.find((item) => item.id === 'tex-2')?.paperTexture).toBe('satin');
+    // 不认识的质感回退哑光
+    expect(items.find((item) => item.id === 'tex-3')?.paperTexture).toBe('matte');
+    // 旧拍立得没有质感字段时不会凭空多写
+    expect(items.find((item) => item.id === 'tex-4')?.paperTexture).toBeUndefined();
+
+    const reread = await getWall();
+    const kept = reread.wall.items.find((entry: { id: string }) => entry.id === 'tex-1');
+    expect(kept?.paperTexture).toBe('velvet');
+  });
+
   it('文字位置越界会夹到 0～100', async () => {
     const wall = await getWall();
     const res = await saveWall(

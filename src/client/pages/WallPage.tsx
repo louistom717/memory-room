@@ -28,6 +28,8 @@ import {
   WALL_POLAROID_DATE_SIZE_SLIDER_MAX,
   WALL_POLAROID_PAD_DEFAULT,
   WALL_POLAROID_PAD_MAX,
+  WALL_POLAROID_TEXTURES,
+  WALL_POLAROID_TEXTURE_LABELS,
   WALL_SHAPE_BASE,
   WALL_TEXT_BASE,
   WALL_TEXT_DEFAULT_COLOR,
@@ -60,6 +62,7 @@ import {
   normalizePolaroidCaptionSize,
   normalizePolaroidDateSize,
   normalizePolaroidPhotoPad,
+  normalizePolaroidTexture,
   normalizeWallPoint,
   normalizeWallPolaroidDate,
   normalizeWallpaper,
@@ -1833,10 +1836,14 @@ export default function WallPage() {
                   const photo = photoMap.get(item.photoId);
                   // 四边留白各自独立，且随相纸缩放与宽高倍数一起缩放
                   const insets = polaroidPhotoInsets(item);
+                  // 相纸质感只影响纸面，缺省按哑光渲染
+                  const paperTexture = normalizePolaroidTexture(item.paperTexture);
                   return (
                     <figure
                       key={item.id}
-                      className={`wall-polaroid ${selectedId === item.id ? 'is-selected' : ''}`}
+                      className={`wall-polaroid paper-${paperTexture}${
+                        selectedId === item.id ? ' is-selected' : ''
+                      }`}
                       style={{
                         left: `${item.x * 100}%`,
                         top: `${item.y * 100}%`,
@@ -2122,6 +2129,35 @@ export default function WallPage() {
                             </label>
                           );
                         })}
+                      </div>
+                    </div>
+                    <div className="wall-field">
+                      <span>
+                        相纸质感{' '}
+                        <em>
+                          {WALL_POLAROID_TEXTURE_LABELS[normalizePolaroidTexture(selected.paperTexture)]}
+                        </em>
+                      </span>
+                      <div className="wall-paper-textures">
+                        {WALL_POLAROID_TEXTURES.map((texture) => (
+                          <button
+                            key={texture}
+                            type="button"
+                            className={`wall-texture is-${texture}${
+                              normalizePolaroidTexture(selected.paperTexture) === texture
+                                ? ' is-active'
+                                : ''
+                            }`}
+                            aria-pressed={
+                              normalizePolaroidTexture(selected.paperTexture) === texture
+                            }
+                            onClick={() =>
+                              updateSelected({ paperTexture: texture } as Partial<WallItem>)
+                            }
+                          >
+                            {WALL_POLAROID_TEXTURE_LABELS[texture]}
+                          </button>
+                        ))}
                       </div>
                     </div>
                     <label className="wall-check">

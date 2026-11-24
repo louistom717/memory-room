@@ -1,4 +1,13 @@
-import type { Note, Photo, Wall, WallItem, WallShapeKind, WallShapePoint, WallState } from './types.ts';
+import type {
+  Note,
+  Photo,
+  Wall,
+  WallItem,
+  WallPolaroidTexture,
+  WallShapeKind,
+  WallShapePoint,
+  WallState,
+} from './types.ts';
 
 /** 三套墙纸（PRD 5.4：墙纸与材质可更换，换后已贴物品位置不变） */
 export const WALLPAPERS = {
@@ -335,6 +344,25 @@ export function polaroidPhotoInsets(item: {
     bottom: px(item.photoPadBottom, WALL_POLAROID_PAD_DEFAULT.bottom, unitY),
     left: px(item.photoPadLeft, WALL_POLAROID_PAD_DEFAULT.left, unitX),
   };
+}
+
+/** 拍立得相纸质感：哑光（默认）、绒面、微光泽、艺术纸 */
+export const WALL_POLAROID_TEXTURES = ['matte', 'velvet', 'satin', 'art'] as const;
+
+export const WALL_POLAROID_TEXTURE_LABELS: Record<WallPolaroidTexture, string> = {
+  matte: '哑光',
+  velvet: '绒面',
+  satin: '微光泽',
+  art: '艺术纸',
+};
+
+export const WALL_POLAROID_TEXTURE_DEFAULT: WallPolaroidTexture = 'matte';
+
+/** 质感归一化：未知值回退哑光，保证旧数据与非法输入保持现有外观 */
+export function normalizePolaroidTexture(value: unknown): WallPolaroidTexture {
+  return WALL_POLAROID_TEXTURES.includes(value as WallPolaroidTexture)
+    ? (value as WallPolaroidTexture)
+    : WALL_POLAROID_TEXTURE_DEFAULT;
 }
 
 /**

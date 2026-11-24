@@ -254,6 +254,9 @@ export interface WallNoteItem {
   paperOpacity?: number;
 }
 
+/** 拍立得相纸质感；哑光为默认，保持原有外观 */
+export type WallPolaroidTexture = 'matte' | 'velvet' | 'satin' | 'art';
+
 export interface WallPolaroidItem {
   id: string;
   type: 'polaroid';
@@ -296,6 +299,8 @@ export interface WallPolaroidItem {
   photoPadRight?: number;
   photoPadBottom?: number;
   photoPadLeft?: number;
+  /** 相纸质感；缺省为哑光，保持原有外观 */
+  paperTexture?: WallPolaroidTexture;
 }
 
 /** 工具栏绘制的图形：矩形、圆形（椭圆）、箭头、直线、画笔、三角形、四边形、梯形 */
