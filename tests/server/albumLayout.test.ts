@@ -133,3 +133,136 @@ describe('影集自由排版接口', () => {
     expect(body.pages).toHaveLength(4); // 封面 + 3 张单页
   });
 });
+
+describe('影集文字渐变接口', () => {
+  let dataDir: string;
+  let server: TestServer;
+  let albumId: string;
+  let photoId: string;
+
+  const gradientLayout = (colorGradient?: Record<string, unknown>, color?: string) => [
+    {
+      id: 'p1',
+      elements: [
+        {
+          id: 'title',
+          kind: 'text',
+          text: '渐变标题',
+          role: 'title',
+          x: 0.1,
+          y: 0.1,
+          w: 0.8,
+          h: 0.2,
+          ...(color ? { color } : {}),
+          ...(colorGradient ? { colorGradient } : {}),
+        },
+      ],
+    },
+  ];
+
+  beforeAll(async () => {
+    dataDir = await tempDir('memory-album-gradient-');
+    server = await startServer(dataDir);
+    const photo = await importOne(server.app, 'gradient.jpg', '#665544');
+    photoId = photo.id;
+    const res = await server.app.inject({
+      method: 'POST',
+      url: '/api/albums',
+      payload: {
+        title: '渐变影集',
+        photoIds: [photoId],
+        layout: gradientLayout({ from: '#FFFFFF', to: '#123ABC', direction: 'to-right' }),
+      },
+    });
+    expect(res.statusCode).toBe(201);
+    albumId = res.json().id;
+  });
+
+  afterAll(async () => {
+    await server.close();
+    await cleanupDir(dataDir);
+  });
+
+  it('创建时保存渐变并把颜色小写化，旧文字元素不会多出该字段', async () => {
+    const detail = await server.app.inject({ method: 'GET', url: `/api/albums/${albumId}` });
+    const layout = detail.json().album.layout;
+    expect(layout[0].elements[0].colorGradient).toEqual({
+      from: '#ffffff',
+      to: '#123abc',
+      direction: 'to-right',
+    });
+
+    const plain = await server.app.inject({
+      method: 'POST',
+      url: '/api/albums',
+      payload: { title: '纯色影集', photoIds: [photoId], layout: gradientLayout(undefined, '#445566') },
+    });
+    expect(plain.statusCode).toBe(201);
+    expect('colorGradient' in plain.json().layout[0].elements[0]).toBe(false);
+  });
+
+  it('PATCH 合法渐变可持久化，重启服务后仍一致', async () => {
+    const patch = await server.app.inject({
+      method: 'PATCH',
+      url: `/api/albums/${albumId}`,
+      payload: { layout: gradientLayout({ from: '#101010', to: '#f0f0f0', direction: 'from-center' }) },
+    });
+    expect(patch.statusCode).toBe(200);
+
+    await server.close();
+    server = await startServer(dataDir);
+    const detail = await server.app.inject({ method: 'GET', url: `/api/albums/${albumId}` });
+    expect(detail.json().album.layout[0].elements[0].colorGradient).toEqual({
+      from: '#101010',
+      to: '#f0f0f0',
+      direction: 'from-center',
+    });
+  });
+
+  it('非法渐变方向或颜色整批 400，原排版不被改动', async () => {
+    const before = await server.app.inject({ method: 'GET', url: `/api/albums/${albumId}` });
+    const original = before.json().album.layout;
+
+    const badDirection = await server.app.inject({
+      method: 'PATCH',
+      url: `/api/albums/${albumId}`,
+      payload: { layout: gradientLayout({ from: '#ffffff', to: '#000000', direction: 'sideways' }) },
+    });
+    expect(badDirection.statusCode).toBe(400);
+
+    const badColor = await server.app.inject({
+      method: 'PATCH',
+      url: `/api/albums/${albumId}`,
+      payload: { layout: gradientLayout({ from: '#ffffff', to: 'red', direction: 'to-right' }) },
+    });
+    expect(badColor.statusCode).toBe(400);
+
+    // 纯色 color 与渐变两个颜色同一约定：非法也整批 400
+    const badSolid = await server.app.inject({
+      method: 'PATCH',
+      url: `/api/albums/${albumId}`,
+      payload: { layout: gradientLayout(undefined, 'blue') },
+    });
+    expect(badSolid.statusCode).toBe(400);
+
+    const after = await server.app.inject({ method: 'GET', url: `/api/albums/${albumId}` });
+    expect(after.json().album.layout).toEqual(original);
+  });
+
+  it('创建时非法渐变同样整批拒绝，不会留下半套影集', async () => {
+    const listBefore = await server.app.inject({ method: 'GET', url: '/api/albums' });
+    const countBefore = listBefore.json().length;
+    const res = await server.app.inject({
+      method: 'POST',
+      url: '/api/albums',
+      payload: {
+        title: '非法渐变',
+        photoIds: [photoId],
+        layout: gradientLayout({ from: '#ffffff', to: '#000000', direction: 'to-middle' }),
+      },
+    });
+    expect(res.statusCode).toBe(400);
+    const listAfter = await server.app.inject({ method: 'GET', url: '/api/albums' });
+    expect(listAfter.json()).toHaveLength(countBefore);
+  });
+});

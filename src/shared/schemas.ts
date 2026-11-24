@@ -100,6 +100,25 @@ const albumLayoutElementSchema = z
     fontSize: z.number().optional(),
     fontFamily: z.string().max(64).optional(),
     bold: z.boolean().optional(),
+    // 文字渐变：方向 10 选一，两个颜色由路由统一校验为 #rrggbb；旧数据缺省仍可通过。
+    colorGradient: z
+      .object({
+        from: z.string(),
+        to: z.string(),
+        direction: z.enum([
+          'to-left',
+          'to-right',
+          'to-top',
+          'to-bottom',
+          'from-top-left',
+          'from-top-right',
+          'from-bottom-right',
+          'from-bottom-left',
+          'from-center',
+          'to-center',
+        ]),
+      })
+      .optional(),
     fontRuns: z
       .array(
         z

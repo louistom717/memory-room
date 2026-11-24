@@ -103,6 +103,8 @@ import {
   WALL_PAPER_OPACITY_DEFAULT,
   WALL_SHAPE_FILL,
   WALL_SHAPE_STROKE,
+  normalizeWallColor,
+  normalizeWallGradient,
 } from '../shared/wall.ts';
 
 export interface RouteContext {
@@ -119,6 +121,30 @@ const STICKER_MAX_BYTES = 12 * 1024 * 1024;
 
 function bad(message: string, code = 'BAD_REQUEST'): never {
   throw new StoreError(code, message, 400);
+}
+
+/**
+ * 影集排版文字的颜色与渐变：只要显式带了 color 或 colorGradient，
+ * 纯色必须是 #rrggbb、渐变必须有合法方向与两个合法颜色；任一非法整批拒绝（400），不落盘。
+ */
+function assertAlbumLayoutGradients(input: unknown): void {
+  if (!Array.isArray(input)) return;
+  for (const rawPage of input) {
+    if (!rawPage || typeof rawPage !== 'object') continue;
+    const elements = (rawPage as { elements?: unknown }).elements;
+    if (!Array.isArray(elements)) continue;
+    for (const rawEl of elements) {
+      if (!rawEl || typeof rawEl !== 'object') continue;
+      const el = rawEl as { kind?: unknown; color?: unknown; colorGradient?: unknown };
+      if (el.kind !== 'text') continue;
+      if (el.color !== undefined && el.color !== null && !normalizeWallColor(el.color)) {
+        bad('文字颜色必须是 #rrggbb');
+      }
+      if (el.colorGradient !== undefined && !normalizeWallGradient(el.colorGradient)) {
+        bad('文字渐变需包含合法的两个颜色与方向');
+      }
+    }
+  }
 }
 
 function asString(value: unknown, field: string): string {
@@ -675,6 +701,7 @@ export async function registerRoutes(app: FastifyInstance, ctx: RouteContext): P
       ? (body.stylePreset as AlbumStyle)
       : 'editorial';
     const typography = normalizeAlbumTypography(body.typography);
+    assertAlbumLayoutGradients(body.layout);
     const now = nowIso();
     const album = normalizeAlbumRecord({
       id: randomUUID(),
@@ -707,6 +734,8 @@ export async function registerRoutes(app: FastifyInstance, ctx: RouteContext): P
     if (!store.state.albums.some((a) => a.id === id)) {
       throw new StoreError('ALBUM_NOT_FOUND', '影集不存在', 404);
     }
+    // 整批拒绝：校验放在任何写入之前，非法颜色/渐变不会产生半套数据。
+    if ('layout' in body) assertAlbumLayoutGradients(body.layout);
     await store.update(['albums'], (draft) => {
       const album = draft.albums.find((a) => a.id === id)!;
       if (typeof body.title === 'string' && body.title.trim()) album.title = body.title.trim();
