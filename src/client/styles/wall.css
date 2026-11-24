@@ -9,9 +9,9 @@
 }
 
 .wall-inner {
-  max-width: 1480px;
+  max-width: 1760px;
   margin: 0 auto;
-  padding: 30px 28px 70px;
+  padding: 26px 24px 56px;
 }
 
 .wall-head {
@@ -233,10 +233,10 @@
 .wall-side {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 14px;
   align-self: stretch;
   position: sticky;
-  top: calc(var(--topbar-h) + 18px);
+  top: calc(var(--topbar-h) + 16px);
 }
 
 .wall-side .wall-tabs {
@@ -285,14 +285,15 @@
 
 .wall-stage {
   display: grid;
-  grid-template-columns: 168px minmax(0, 1fr) 258px;
-  gap: 20px;
+  /* 左栏与右栏尽量窄，把宽度让给中间的墙面画布 */
+  grid-template-columns: 148px minmax(0, 1fr) 200px;
+  gap: 16px;
   align-items: start;
 }
 
 .wall-canvas {
   position: relative;
-  min-height: 72vh;
+  min-height: 78vh;
   border-radius: 2px;
   overflow: hidden;
   box-shadow:

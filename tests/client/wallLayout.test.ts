@@ -37,19 +37,24 @@ describe('随心贴改版：选择栏移到左栏，墙面放大', () => {
   });
 
   it('三栏布局：左栏固定，墙面弹性放大，右侧说明面板跟在最后', () => {
-    expect(rule('.wall-stage')).toMatch(/grid-template-columns:\s*168px\s+minmax\(0,\s*1fr\)\s+258px/);
+    const stage = rule('.wall-stage');
+    expect(stage).toMatch(/grid-template-columns:\s*148px\s+minmax\(0,\s*1fr\)\s+200px/);
+    // 中间是唯一弹性列，左右两栏都收窄，保证画布是页面主体
+    expect(stage.match(/1fr/g)).toHaveLength(1);
+    expect(stage).toMatch(/148px/);
+    expect(stage).toMatch(/200px/);
     expect(wallPage.indexOf('className="wall-inspector"')).toBeGreaterThan(
       wallPage.indexOf('wall-canvas wallpaper-'),
     );
-    expect(rule('.wall-inner')).toMatch(/max-width:\s*1480px/);
+    expect(rule('.wall-inner')).toMatch(/max-width:\s*1760px/);
   });
 
-  it('左栏竖排，墙面高度略微加高', () => {
+  it('左栏竖排，墙面高度接近整屏', () => {
     expect(rule('.wall-side')).toMatch(/flex-direction:\s*column/);
     expect(rule('.wall-side .wall-tabs')).toMatch(/flex-direction:\s*column/);
     expect(rule('.wall-side .wall-wallpapers')).toMatch(/flex-direction:\s*column/);
     expect(rule('.wall-side .wall-tab')).toMatch(/width:\s*100%/);
-    expect(rule('.wall-canvas')).toMatch(/min-height:\s*72vh/);
+    expect(rule('.wall-canvas')).toMatch(/min-height:\s*78vh/);
   });
 
   it('窄屏回到单列，选择栏横向排列在画布上方', () => {
