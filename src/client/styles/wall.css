@@ -706,9 +706,9 @@
 .wall-polaroid {
   position: absolute;
   margin: 0;
-  padding: 9px 9px 32px;
-  display: flex;
-  flex-direction: column;
+  /* 照片位置由四边留白的绝对定位给出，相纸本身不再固定 padding */
+  padding: 0;
+  display: block;
   background: #fdfcf6;
   cursor: grab;
   box-shadow:
@@ -721,12 +721,10 @@
   cursor: grabbing;
 }
 
-/* 画面区随相纸一起拉伸，照片按原始比例完整显示，不裁切、不变形 */
+/* 画面区按四边留白定位，照片按原始比例完整显示，不裁切、不变形 */
 .wall-polaroid-photo {
-  flex: 1;
-  min-height: 0;
-  width: 100%;
-  background: #e8e2d4;
+  position: absolute;
+  background: transparent;
   overflow: hidden;
 }
 
@@ -734,8 +732,6 @@
   width: 100%;
   height: 100%;
   object-fit: contain;
-  /* 照片贴住相纸上方：竖向多出来的留白只落在下方，拖上下边时不会被均分 */
-  object-position: center top;
   display: block;
   filter: saturate(0.94) contrast(1.03);
 }
@@ -801,7 +797,7 @@
   background: rgba(44, 34, 22, 0.9);
 }
 
-/* 右侧面板 */
+/* 右侧面板：高度限制在墙面画布范围内，内容超长时内部竖向滚动 */
 .wall-inspector {
   background: rgba(255, 252, 245, 0.78);
   border: 1px solid rgba(90, 72, 50, 0.16);
@@ -810,6 +806,9 @@
   top: calc(var(--topbar-h) + 18px);
   display: grid;
   gap: 14px;
+  max-height: 75vh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .wall-inspector-head {
@@ -866,6 +865,29 @@
 .wall-field input[type='range'] {
   width: 100%;
   accent-color: #a9743f;
+}
+
+/* 照片四周留白：四行滑块，分别控制上、右、下、左，互不影响 */
+.wall-photo-pads {
+  display: grid;
+  gap: 6px;
+}
+
+.wall-photo-pad {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr) 30px;
+  align-items: center;
+  gap: 8px;
+  font-size: calc(11px * var(--app-text-scale, 1));
+  letter-spacing: 0.1em;
+  color: var(--app-text-color, rgba(58, 50, 42, 0.6));
+}
+
+.wall-photo-pad em {
+  font-style: normal;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--app-text-color, rgba(58, 50, 42, 0.75));
 }
 
 /* 日期字体预设：每个按钮先用数字示例展示字形，差异一眼可见 */
@@ -1165,6 +1187,9 @@
 
   .wall-inspector {
     position: static;
+    /* 窄屏检查栏在画布下方，取消高度限制与内部滚动 */
+    max-height: none;
+    overflow: visible;
   }
 
   .wall-head {

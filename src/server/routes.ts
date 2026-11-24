@@ -77,6 +77,7 @@ import {
   normalizePaperImage,
   normalizePolaroidCaptionSize,
   normalizePolaroidDateSize,
+  normalizePolaroidPhotoPad,
   normalizeWallName,
   normalizeShapePoints,
   normalizeShapeVertices,
@@ -92,6 +93,7 @@ import {
   WALL_POLAROID_CAPTION_DEFAULT_Y,
   WALL_POLAROID_DATE_DEFAULT_X,
   WALL_POLAROID_DATE_DEFAULT_Y,
+  WALL_POLAROID_PAD_DEFAULT,
   WALL_TEXT_DEFAULT_COLOR,
   WALL_TEXT_DEFAULT_HEIGHT,
   WALL_TEXT_DEFAULT_WIDTH,
@@ -1734,6 +1736,19 @@ function normalizeWallItem(item: Record<string, unknown>): WallItem {
       ...(item.dateRotation === undefined
         ? {}
         : { dateRotation: normalizeShapeRotation(Number(item.dateRotation)) }),
+      // 照片四周留白各自独立；缺省不写，旧拍立得继续沿用默认留白
+      ...(item.photoPadTop === undefined
+        ? {}
+        : { photoPadTop: normalizePolaroidPhotoPad(item.photoPadTop, WALL_POLAROID_PAD_DEFAULT.top) }),
+      ...(item.photoPadRight === undefined
+        ? {}
+        : { photoPadRight: normalizePolaroidPhotoPad(item.photoPadRight, WALL_POLAROID_PAD_DEFAULT.right) }),
+      ...(item.photoPadBottom === undefined
+        ? {}
+        : { photoPadBottom: normalizePolaroidPhotoPad(item.photoPadBottom, WALL_POLAROID_PAD_DEFAULT.bottom) }),
+      ...(item.photoPadLeft === undefined
+        ? {}
+        : { photoPadLeft: normalizePolaroidPhotoPad(item.photoPadLeft, WALL_POLAROID_PAD_DEFAULT.left) }),
       ...(item.showDate === true
         ? {
             dateX: clampPolaroidDatePosition(item.dateX, WALL_POLAROID_DATE_DEFAULT_X),

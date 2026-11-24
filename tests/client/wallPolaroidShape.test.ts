@@ -92,7 +92,21 @@ describe('拍立得八向缩放、文字拖动旋转与显示开关', () => {
     expect(wallPage).toMatch(/type="number"/);
   });
 
-  it('照片贴住相纸上方，竖向留白只落在下方，拖上下边不会被均分', () => {
-    expect(rule(wallCss, '.wall-polaroid-photo img')).toMatch(/object-position: center top/);
+  it('照片四周留白由四边各自的留白决定，不再固定贴住上边', () => {
+    expect(wallPage).toMatch(/const insets = polaroidPhotoInsets\(item\)/);
+    expect(wallPage).toMatch(/top: `\$\{insets\.top\}px`/);
+    expect(wallPage).toMatch(/right: `\$\{insets\.right\}px`/);
+    expect(wallPage).toMatch(/bottom: `\$\{insets\.bottom\}px`/);
+    expect(wallPage).toMatch(/left: `\$\{insets\.left\}px`/);
+    // 检查栏里上、右、下、左各有一条留白滑块，分别写回各自的字段
+    for (const key of ['photoPadTop', 'photoPadRight', 'photoPadBottom', 'photoPadLeft']) {
+      expect(wallPage).toContain(key);
+    }
+    expect(wallPage).toContain('照片留白');
+    expect(wallPage).toMatch(/normalizePolaroidPhotoPad\(selected\[field\.key\], field\.fallback\)/);
+    // 画面区改成绝对定位，由四边留白直接控制位置
+    expect(rule(wallCss, '.wall-polaroid-photo')).toMatch(/position: absolute/);
+    expect(rule(wallCss, '.wall-polaroid-photo img')).not.toMatch(/object-position:\s*center top/);
+    expect(rule(wallCss, '.wall-polaroid')).toMatch(/padding: 0/);
   });
 });

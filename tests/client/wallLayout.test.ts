@@ -65,6 +65,20 @@ describe('随心贴改版：选择栏移到左栏，墙面放大', () => {
   });
 });
 
+describe('右侧检查栏不向下延伸整条', () => {
+  it('高度限制在墙面画布范围内，超长内容内部竖向滚动', () => {
+    const inspector = rule('.wall-inspector');
+    expect(inspector).toMatch(/max-height:\s*75vh/);
+    expect(inspector).toMatch(/overflow-y:\s*auto/);
+  });
+
+  it('窄屏检查栏在画布下方，取消高度限制与内部滚动', () => {
+    const narrow = css.slice(css.indexOf('@media (max-width: 900px)'));
+    expect(narrow).toMatch(/\.wall-inspector\s*\{[^}]*max-height:\s*none/);
+    expect(narrow).toMatch(/\.wall-inspector\s*\{[^}]*overflow:\s*visible/);
+  });
+});
+
 describe('随心贴背景板没有隐形边界', () => {
   it('拖动便签时坐标不夹取，拖多远都按位移原样更新', () => {
     expect(wallPage).toMatch(/x:\s*normalizeWallPoint\(originX \+ dx\)/);

@@ -291,6 +291,11 @@ export interface WallPolaroidItem {
   dateY?: number;
   /** 日期旋转角度，和底部文字一样可以自由旋转 */
   dateRotation?: number;
+  /** 照片四周留白（相对相纸基准尺寸的 px）：上、右、下、左各自独立 */
+  photoPadTop?: number;
+  photoPadRight?: number;
+  photoPadBottom?: number;
+  photoPadLeft?: number;
 }
 
 /** 工具栏绘制的图形：矩形、圆形（椭圆）、箭头、直线、画笔、三角形、四边形、梯形 */

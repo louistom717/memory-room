@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { WALL_POLAROID_PAD_MAX } from '../../src/shared/wall.ts';
 import { cleanupDir, importOne, startServer, tempDir, type TestServer } from './helpers.ts';
 
 let photoId = '';
@@ -204,6 +205,54 @@ describe('随心贴：拍立得日期持久化', () => {
     const item = res.json().items[0];
     expect(item.captionX).toBe(0);
     expect(item.captionY).toBe(100);
+  });
+
+  it('照片四边留白分别保存，负数归零、超大夹住，旧数据不多写字段', async () => {
+    const wall = await getWall();
+    const res = await saveWall(
+      [
+        polaroid('pad-1', {
+          photoPadTop: 0,
+          photoPadRight: 12.5,
+          photoPadBottom: 40,
+          photoPadLeft: 3,
+        }),
+        polaroid('pad-2', { photoPadTop: -5, photoPadBottom: 999 }),
+        polaroid('pad-3'),
+      ],
+      wall.wall.currentWallId,
+    );
+    expect(res.statusCode).toBe(200);
+    const items = res.json().items as {
+      id: string;
+      photoPadTop?: number;
+      photoPadRight?: number;
+      photoPadBottom?: number;
+      photoPadLeft?: number;
+    }[];
+    const custom = items.find((item) => item.id === 'pad-1');
+    expect(custom?.photoPadTop).toBe(0);
+    expect(custom?.photoPadRight).toBe(12.5);
+    expect(custom?.photoPadBottom).toBe(40);
+    expect(custom?.photoPadLeft).toBe(3);
+
+    const clamped = items.find((item) => item.id === 'pad-2');
+    expect(clamped?.photoPadTop).toBe(0);
+    expect(clamped?.photoPadBottom).toBe(WALL_POLAROID_PAD_MAX);
+
+    // 旧拍立得没有留白字段时，保存后也不会凭空多写
+    const legacy = items.find((item) => item.id === 'pad-3');
+    expect(legacy?.photoPadTop).toBeUndefined();
+    expect(legacy?.photoPadRight).toBeUndefined();
+
+    const reread = await getWall();
+    const kept = reread.wall.items.find((entry: { id: string }) => entry.id === 'pad-1');
+    expect(kept).toMatchObject({
+      photoPadTop: 0,
+      photoPadRight: 12.5,
+      photoPadBottom: 40,
+      photoPadLeft: 3,
+    });
   });
 
   it('非法日期整批拒绝，现有墙保持原样', async () => {

@@ -284,9 +284,58 @@ export function resizeWallShape(
   return { width: clampWallShape(width + dx), height: clampWallShape(height + dy) };
 }
 
-/** 拍立得相纸内边距与底部留白（px），与 wall.css 的 padding 保持一致 */
+/** 拍立得照片四周留白的默认值（相对相纸基准尺寸的 px） */
 export const WALL_POLAROID_PAD = 9;
 export const WALL_POLAROID_CAPTION = 32;
+
+/** 上、右、下、左的默认留白：左右沿用同一宽度，下方多留一条写字的位置 */
+export const WALL_POLAROID_PAD_DEFAULT = {
+  top: WALL_POLAROID_PAD,
+  right: WALL_POLAROID_PAD,
+  bottom: WALL_POLAROID_CAPTION,
+  left: WALL_POLAROID_PAD,
+} as const;
+
+/** 单边留白上限：最多占满相纸基准宽度，避免把照片挤到看不见 */
+export const WALL_POLAROID_PAD_MAX = WALL_POLAROID_BASE;
+
+export type WallPolaroidPhotoSide = 'top' | 'right' | 'bottom' | 'left';
+
+/** 单边留白归一化：非法回退默认值，负数归零，超大夹到上限，保留一位小数 */
+export function normalizePolaroidPhotoPad(value: unknown, fallback: number): number {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.round(Math.min(WALL_POLAROID_PAD_MAX, Math.max(0, n)) * 10) / 10;
+}
+
+/**
+ * 照片四边留白的渲染像素：横向跟随相纸宽度倍数，纵向跟随高度倍数，
+ * 都再乘相纸缩放，保证缩放相纸时留白一起缩放，四边仍可各自不同。
+ */
+export function polaroidPhotoInsets(item: {
+  scale?: number;
+  width?: number;
+  height?: number;
+  photoPadTop?: number;
+  photoPadRight?: number;
+  photoPadBottom?: number;
+  photoPadLeft?: number;
+}): { top: number; right: number; bottom: number; left: number } {
+  const scale =
+    Number.isFinite(item.scale) && (item.scale as number) > 0 ? (item.scale as number) : 1;
+  const unitX =
+    scale * (Number.isFinite(item.width) && (item.width as number) > 0 ? (item.width as number) : 1);
+  const unitY =
+    scale * (Number.isFinite(item.height) && (item.height as number) > 0 ? (item.height as number) : 1);
+  const px = (value: unknown, fallback: number, unit: number) =>
+    Math.round(normalizePolaroidPhotoPad(value, fallback) * unit * 100) / 100;
+  return {
+    top: px(item.photoPadTop, WALL_POLAROID_PAD_DEFAULT.top, unitY),
+    right: px(item.photoPadRight, WALL_POLAROID_PAD_DEFAULT.right, unitX),
+    bottom: px(item.photoPadBottom, WALL_POLAROID_PAD_DEFAULT.bottom, unitY),
+    left: px(item.photoPadLeft, WALL_POLAROID_PAD_DEFAULT.left, unitX),
+  };
+}
 
 /**
  * 新贴拍立得的相纸形状：让画面区刚好等于照片原始比例，

@@ -26,6 +26,8 @@ import {
   WALL_POLAROID_DATE_FONTS,
   WALL_POLAROID_DATE_SIZE_MIN,
   WALL_POLAROID_DATE_SIZE_SLIDER_MAX,
+  WALL_POLAROID_PAD_DEFAULT,
+  WALL_POLAROID_PAD_MAX,
   WALL_SHAPE_BASE,
   WALL_TEXT_BASE,
   WALL_TEXT_DEFAULT_COLOR,
@@ -57,6 +59,7 @@ import {
   normalizeCustomPapers,
   normalizePolaroidCaptionSize,
   normalizePolaroidDateSize,
+  normalizePolaroidPhotoPad,
   normalizeWallPoint,
   normalizeWallPolaroidDate,
   normalizeWallpaper,
@@ -64,6 +67,7 @@ import {
   patchWallNote,
   polaroidCaptionFontSize,
   polaroidDateFontSize,
+  polaroidPhotoInsets,
   polaroidShapeFor,
   resizeWallShape,
   resizeWallPolaroidFromDrag,
@@ -99,6 +103,14 @@ const SHAPE_LABELS: Record<WallShapeKind, string> = {
   quad: '四边形',
   trapezoid: '梯形',
 };
+
+/** 照片四周留白：四个方向各自独立，滑块直接改对应的那一条边 */
+const POLAROID_PAD_FIELDS = [
+  { key: 'photoPadTop', label: '上', fallback: WALL_POLAROID_PAD_DEFAULT.top },
+  { key: 'photoPadRight', label: '右', fallback: WALL_POLAROID_PAD_DEFAULT.right },
+  { key: 'photoPadBottom', label: '下', fallback: WALL_POLAROID_PAD_DEFAULT.bottom },
+  { key: 'photoPadLeft', label: '左', fallback: WALL_POLAROID_PAD_DEFAULT.left },
+] as const;
 
 /** 图形用 SVG 绘制，缩放/旋转后仍是矢量，不会发虚或出现位图锯齿。 */
 function ShapeGraphic({
@@ -1819,6 +1831,8 @@ export default function WallPage() {
                     );
                   }
                   const photo = photoMap.get(item.photoId);
+                  // 四边留白各自独立，且随相纸缩放与宽高倍数一起缩放
+                  const insets = polaroidPhotoInsets(item);
                   return (
                     <figure
                       key={item.id}
@@ -1833,7 +1847,15 @@ export default function WallPage() {
                       }}
                       onPointerDown={(event) => beginDrag(event, item)}
                     >
-                      <div className="wall-polaroid-photo">
+                      <div
+                        className="wall-polaroid-photo"
+                        style={{
+                          top: `${insets.top}px`,
+                          right: `${insets.right}px`,
+                          bottom: `${insets.bottom}px`,
+                          left: `${insets.left}px`,
+                        }}
+                      >
                         {photo ? <img src={thumbUrl(photo, '640')} alt={photo.originalName} draggable={false} /> : null}
                       </div>
                       {(() => {
@@ -2070,6 +2092,38 @@ export default function WallPage() {
 
                 {selected.type === 'polaroid' ? (
                   <>
+                    <div className="wall-field">
+                      <span>
+                        照片留白 <em>四边独立</em>
+                      </span>
+                      <div className="wall-photo-pads">
+                        {POLAROID_PAD_FIELDS.map((field) => {
+                          const value = normalizePolaroidPhotoPad(selected[field.key], field.fallback);
+                          return (
+                            <label className="wall-photo-pad" key={field.key}>
+                              <span>{field.label}</span>
+                              <input
+                                type="range"
+                                min={0}
+                                max={WALL_POLAROID_PAD_MAX}
+                                step={1}
+                                value={value}
+                                aria-label={`照片${field.label}留白`}
+                                onChange={(event) =>
+                                  updateSelected({
+                                    [field.key]: normalizePolaroidPhotoPad(
+                                      event.target.value,
+                                      field.fallback,
+                                    ),
+                                  } as Partial<WallItem>)
+                                }
+                              />
+                              <em>{value}</em>
+                            </label>
+                          );
+                        })}
+                      </div>
+                    </div>
                     <label className="wall-check">
                       <input
                         type="checkbox"
