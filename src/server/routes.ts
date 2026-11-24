@@ -85,6 +85,7 @@ import {
   normalizeWall,
   normalizeWallColor,
   normalizeWallpaper,
+  normalizeWallGradient,
   normalizeWallPolaroidDate,
   normalizeWallPoint,
   normalizeWallTextFontSize,
@@ -1617,6 +1618,12 @@ function normalizeWallItem(item: Record<string, unknown>): WallItem {
     const color =
       item.color === undefined ? WALL_TEXT_DEFAULT_COLOR : normalizeWallColor(item.color);
     if (!color) bad('文本框颜色需为 #rrggbb');
+    // 渐变文字：方向与两个颜色都必须合法；非法时整批拒绝，不静默退回纯色
+    const colorGradient =
+      item.colorGradient === undefined ? undefined : normalizeWallGradient(item.colorGradient);
+    if (item.colorGradient !== undefined && !colorGradient) {
+      bad('文本框渐变需包含合法的两个颜色与方向');
+    }
     return {
       ...base,
       type: 'text',
@@ -1624,6 +1631,7 @@ function normalizeWallItem(item: Record<string, unknown>): WallItem {
       fontFamily: fontFamily ?? 'serif',
       fontSize: normalizeWallTextFontSize(item.fontSize),
       color,
+      ...(colorGradient ? { colorGradient } : {}),
       bold: Boolean(item.bold),
       width: clampWallShape(Number(item.width ?? WALL_TEXT_DEFAULT_WIDTH)),
       height: clampWallShape(Number(item.height ?? WALL_TEXT_DEFAULT_HEIGHT)),
@@ -1702,6 +1710,12 @@ function normalizeWallItem(item: Record<string, unknown>): WallItem {
     if (item.dateText !== undefined && item.dateText !== '' && !dateText) {
       bad('拍立得日期格式需为 YYYY.MM.DD');
     }
+    // 日期颜色：给了就必须是 #rrggbb，非法值整批拒绝；缺省沿用相纸默认墨色
+    const dateColor =
+      item.dateColor === undefined ? undefined : normalizeWallColor(item.dateColor);
+    if (item.dateColor !== undefined && !dateColor) {
+      bad('拍立得日期颜色需为 #rrggbb');
+    }
     return {
       ...base,
       type: 'polaroid',
@@ -1730,6 +1744,7 @@ function normalizeWallItem(item: Record<string, unknown>): WallItem {
       ...(item.showDate === true ? { showDate: true } : {}),
       ...(dateText ? { dateText } : {}),
       ...(dateFont ? { dateFont } : {}),
+      ...(dateColor ? { dateColor } : {}),
       // 字号倍率保留在拍立得上，关掉日期再打开也不用重调；旧数据没有就不写
       ...(item.dateSize === undefined
         ? {}

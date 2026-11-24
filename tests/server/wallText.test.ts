@@ -124,4 +124,55 @@ describe('随心贴：独立文本框服务端校验', () => {
     expect(after.wall.items).toHaveLength(1);
     expect(after.wall.items[0].id).toBe('keep-text');
   });
+
+  it('文字渐变随墙面保存，非法方向或颜色整批拒绝', async () => {
+    const wall = await getWall();
+    const wallId = wall.wall.currentWallId;
+    const res = await saveWall(
+      [
+        textItem('grad-1', {
+          colorGradient: { from: '#112233', to: '#AABBCC', direction: 'from-center' },
+        }),
+      ],
+      wallId,
+    );
+    expect(res.statusCode).toBe(200);
+    expect(res.json().items[0].colorGradient).toEqual({
+      from: '#112233',
+      to: '#aabbcc',
+      direction: 'from-center',
+    });
+    const reread = await getWall();
+    expect(reread.wall.items[0].colorGradient).toEqual({
+      from: '#112233',
+      to: '#aabbcc',
+      direction: 'from-center',
+    });
+
+    // 方向不在列表内：整批拒绝
+    const badDirection = await saveWall(
+      [
+        textItem('grad-2', {
+          colorGradient: { from: '#112233', to: '#aabbcc', direction: 'diagonal' },
+        }),
+      ],
+      wallId,
+    );
+    expect(badDirection.statusCode).toBe(400);
+
+    // 渐变里的颜色不是 #rrggbb：整批拒绝
+    const badColor = await saveWall(
+      [
+        textItem('grad-3', {
+          colorGradient: { from: '#112233', to: 'red', direction: 'to-left' },
+        }),
+      ],
+      wallId,
+    );
+    expect(badColor.statusCode).toBe(400);
+
+    const after = await getWall();
+    expect(after.wall.items).toHaveLength(1);
+    expect(after.wall.items[0].id).toBe('grad-1');
+  });
 });

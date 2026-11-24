@@ -44,6 +44,10 @@ import {
   WALL_STICKER_BASE,
   WALL_DEFAULT_LINE_WIDTH,
   WALL_DEFAULT_SCALE,
+  WALL_GRADIENT_DIRECTIONS,
+  WALL_GRADIENT_DIRECTION_LABELS,
+  WALL_GRADIENT_DEFAULT_TO,
+  WALL_POLAROID_DATE_COLOR_DEFAULT,
   WALL_RESIZE_HANDLES,
   clampPaperOpacity,
   clampPolaroidDatePosition,
@@ -64,6 +68,8 @@ import {
   normalizePolaroidPhotoPad,
   normalizePolaroidTexture,
   normalizeWallPoint,
+  normalizeWallColor,
+  normalizeWallGradient,
   normalizeWallPolaroidDate,
   normalizeWallTextFontSize,
   normalizeWallpaper,
@@ -78,6 +84,7 @@ import {
   upsertWallNote,
   wallBackdropVars,
   wallDisplayName,
+  wallGradientCss,
   wallPolaroidDateText,
   wallResizeCursor,
   wallViewportCenter,
@@ -91,10 +98,12 @@ import type {
   Photo,
   Sticker,
   Wall,
+  WallGradientDirection,
   WallItem,
   WallPolaroidItem,
   WallShapeItem,
   WallShapeKind,
+  WallTextGradient,
 } from '../../shared/types.ts';
 import '../styles/wall.css';
 
@@ -343,6 +352,83 @@ function WallTextSizeField({
           }}
         />
       </div>
+    </div>
+  );
+}
+
+/** 文本框颜色：纯色沿用选色盘；渐变把方向和两个色块收在同一块里，避免撑长面板。 */
+function WallTextColorField({
+  color,
+  gradient,
+  onChange,
+}: {
+  color: string;
+  gradient?: WallTextGradient;
+  onChange: (patch: { color?: string; colorGradient?: WallTextGradient }) => void;
+}) {
+  const current = normalizeWallGradient(gradient);
+  return (
+    <div className="wall-field">
+      <span>文字颜色</span>
+      <select
+        className="input wall-gradient-direction"
+        aria-label="文字颜色方向"
+        value={current?.direction ?? 'solid'}
+        onChange={(event) => {
+          const next = event.target.value;
+          if (next === 'solid') {
+            onChange({ colorGradient: undefined });
+            return;
+          }
+          const from = normalizeWallColor(color) ?? WALL_TEXT_DEFAULT_COLOR;
+          onChange({
+            colorGradient: {
+              from,
+              to: WALL_GRADIENT_DEFAULT_TO,
+              direction: next as WallGradientDirection,
+            },
+          });
+        }}
+      >
+        <option value="solid">纯色</option>
+        {WALL_GRADIENT_DIRECTIONS.map((direction) => (
+          <option key={direction} value={direction}>
+            {WALL_GRADIENT_DIRECTION_LABELS[direction]}
+          </option>
+        ))}
+      </select>
+      {current ? (
+        <div className="wall-gradient-colors">
+          <label className="wall-gradient-swatch">
+            <span>起点色</span>
+            <input
+              type="color"
+              aria-label="渐变起点色"
+              value={current.from}
+              onChange={(event) =>
+                onChange({ colorGradient: { ...current, from: event.target.value } })
+              }
+            />
+          </label>
+          <label className="wall-gradient-swatch">
+            <span>终点色</span>
+            <input
+              type="color"
+              aria-label="渐变终点色"
+              value={current.to}
+              onChange={(event) =>
+                onChange({ colorGradient: { ...current, to: event.target.value } })
+              }
+            />
+          </label>
+        </div>
+      ) : (
+        <ColorPicker
+          label="文字颜色"
+          value={color}
+          onChange={(next) => onChange({ color: next })}
+        />
+      )}
     </div>
   );
 }
@@ -1786,6 +1872,7 @@ export default function WallPage() {
                     );
                   }
                   if (item.type === 'text') {
+                    const gradient = wallGradientCss(item.colorGradient);
                     return (
                       <figure
                         key={item.id}
@@ -1807,7 +1894,11 @@ export default function WallPage() {
                           style={{
                             fontFamily: fontStack(item.fontFamily ?? 'serif'),
                             fontSize: `${item.fontSize * item.scale}px`,
-                            color: item.color,
+                            // 渐变时把颜色铺到文字上：背景裁切到字形，文字本身透明
+                            color: gradient ? 'transparent' : item.color,
+                            backgroundImage: gradient,
+                            WebkitBackgroundClip: gradient ? 'text' : undefined,
+                            backgroundClip: gradient ? 'text' : undefined,
                             fontWeight: item.bold ? 700 : undefined,
                           }}
                         >
@@ -1965,6 +2056,7 @@ export default function WallPage() {
                               )}%`,
                               fontFamily: fontStack(item.dateFont ?? 'serif'),
                               fontSize: `${polaroidDateFontSize(item.scale, item.dateSize)}px`,
+                              color: normalizeWallColor(item.dateColor) ?? undefined,
                               transform: `translate(-50%, -50%) rotate(${item.dateRotation ?? 0}deg)`,
                             }}
                             onPointerDown={(event) => beginPolaroidTextDrag(event, item, 'date')}
@@ -2323,6 +2415,16 @@ export default function WallPage() {
                             ))}
                           </div>
                         </div>
+                        <div className="wall-field">
+                          <span>日期颜色</span>
+                          <ColorPicker
+                            label="日期颜色"
+                            value={selected.dateColor ?? WALL_POLAROID_DATE_COLOR_DEFAULT}
+                            onChange={(dateColor) =>
+                              updateSelected({ dateColor } as Partial<WallItem>)
+                            }
+                          />
+                        </div>
                         <PolaroidSizeField
                           label="日期字号"
                           value={selected.dateSize}
@@ -2408,14 +2510,11 @@ export default function WallPage() {
                       value={selected.fontSize}
                       onChange={(fontSize) => updateSelected({ fontSize } as Partial<WallItem>)}
                     />
-                    <div className="wall-field">
-                      <span>文字颜色</span>
-                      <ColorPicker
-                        label="文字颜色"
-                        value={selected.color}
-                        onChange={(color) => updateSelected({ color } as Partial<WallItem>)}
-                      />
-                    </div>
+                    <WallTextColorField
+                      color={selected.color}
+                      gradient={selected.colorGradient}
+                      onChange={(patch) => updateSelected(patch as Partial<WallItem>)}
+                    />
                     <p className="wall-hint">
                       拖动右下角把手可以改文本框大小，文字会按框宽自动换行。
                     </p>

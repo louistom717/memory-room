@@ -280,6 +280,40 @@ describe('随心贴：拍立得日期持久化', () => {
     });
   });
 
+  it('日期颜色随墙面保存，旧数据不多写，非法颜色整批拒绝', async () => {
+    const wall = await getWall();
+    const wallId = wall.wall.currentWallId;
+    const res = await saveWall(
+      [
+        polaroid('date-color-1', {
+          showDate: true,
+          dateText: '2026.11.22',
+          dateColor: '#3366AA',
+        }),
+        polaroid('date-color-2', { showDate: true, dateText: '2026.11.22' }),
+      ],
+      wallId,
+    );
+    expect(res.statusCode).toBe(200);
+    const items = res.json().items as { id: string; dateColor?: string }[];
+    expect(items.find((item) => item.id === 'date-color-1')?.dateColor).toBe('#3366aa');
+    // 没选色的旧拍立得不会凭空多写字段
+    expect(items.find((item) => item.id === 'date-color-2')?.dateColor).toBeUndefined();
+
+    const reread = await getWall();
+    const kept = reread.wall.items.find((entry: { id: string }) => entry.id === 'date-color-1');
+    expect(kept?.dateColor).toBe('#3366aa');
+
+    const bad = await saveWall(
+      [polaroid('date-color-1', { showDate: true, dateColor: 'navy' })],
+      wallId,
+    );
+    expect(bad.statusCode).toBe(400);
+    const after = await getWall();
+    const unchanged = after.wall.items.find((entry: { id: string }) => entry.id === 'date-color-1');
+    expect(unchanged?.dateColor).toBe('#3366aa');
+  });
+
   it('非法日期整批拒绝，现有墙保持原样', async () => {
     const before = await getWall();
     const wallId = before.wall.currentWallId;

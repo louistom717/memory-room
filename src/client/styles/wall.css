@@ -1052,6 +1052,48 @@
   text-align: right;
 }
 
+/* 文字渐变：方向下拉与两个色块收在同一块里，宽度跟随检查栏不额外变长 */
+.wall-gradient-direction {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid rgba(90, 72, 50, 0.24);
+  background: #fffdf7;
+  padding: 7px 9px;
+  font-size: calc(12px * var(--app-text-scale, 1));
+  font-family: var(--app-font, var(--serif));
+  color: #3a322a;
+}
+
+.wall-gradient-colors {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.wall-gradient-swatch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 0;
+  padding: 5px 8px;
+  border: 1px solid rgba(90, 72, 50, 0.24);
+  background: #fffdf7;
+  font-size: calc(11.5px * var(--app-text-scale, 1));
+  color: var(--app-text-color, #5a4832);
+  cursor: pointer;
+}
+
+.wall-gradient-swatch input[type='color'] {
+  flex: 0 0 auto;
+  width: 30px;
+  height: 20px;
+  padding: 0;
+  border: 1px solid rgba(90, 72, 50, 0.24);
+  background: none;
+  cursor: pointer;
+}
+
 .wall-line-styles {
   display: grid;
   grid-template-columns: 1fr 1fr;

@@ -2,11 +2,13 @@ import type {
   Note,
   Photo,
   Wall,
+  WallGradientDirection,
   WallItem,
   WallPolaroidTexture,
   WallShapeKind,
   WallShapePoint,
   WallState,
+  WallTextGradient,
 } from './types.ts';
 
 /** 三套墙纸（PRD 5.4：墙纸与材质可更换，换后已贴物品位置不变） */
@@ -174,6 +176,73 @@ export function normalizeWallColor(value: unknown): string | null {
   if (typeof value !== 'string') return null;
   const text = value.trim();
   return WALL_COLOR_PATTERN.test(text) ? text.toLowerCase() : null;
+}
+
+/** 文字渐变方向：与右侧检查栏下拉顺序一致（四向、四角起、中心向外、四周向中心） */
+export const WALL_GRADIENT_DIRECTIONS: readonly WallGradientDirection[] = [
+  'to-left',
+  'to-right',
+  'to-top',
+  'to-bottom',
+  'from-top-left',
+  'from-top-right',
+  'from-bottom-right',
+  'from-bottom-left',
+  'from-center',
+  'to-center',
+];
+
+export const WALL_GRADIENT_DIRECTION_LABELS: Record<WallGradientDirection, string> = {
+  'to-left': '从右往左',
+  'to-right': '从左往右',
+  'to-top': '从下往上',
+  'to-bottom': '从上往下',
+  'from-top-left': '从左上角起',
+  'from-top-right': '从右上角起',
+  'from-bottom-right': '从右下角起',
+  'from-bottom-left': '从左下角起',
+  'from-center': '从中心向四周',
+  'to-center': '从四周向中心',
+};
+
+/** 切到渐变时的默认终点色，靠近应用强调色，立刻能看到方向变化 */
+export const WALL_GRADIENT_DEFAULT_TO = '#c9a986';
+/** 拍立得日期的默认墨色，仅用于选色盘回显；未选色时仍走相纸上的 CSS 默认色 */
+export const WALL_POLAROID_DATE_COLOR_DEFAULT = '#342a1e';
+
+/** 线性渐变的 CSS 角度写法；中心两种方向单独用径向渐变处理 */
+const WALL_GRADIENT_LINEAR: Partial<Record<WallGradientDirection, string>> = {
+  'to-left': 'to left',
+  'to-right': 'to right',
+  'to-top': 'to top',
+  'to-bottom': 'to bottom',
+  'from-top-left': 'to bottom right',
+  'from-top-right': 'to bottom left',
+  'from-bottom-right': 'to top left',
+  'from-bottom-left': 'to top right',
+};
+
+/** 校验文字渐变：方向必须在列表内，两个颜色都必须是 #rrggbb；否则返回 null。 */
+export function normalizeWallGradient(value: unknown): WallTextGradient | null {
+  if (!value || typeof value !== 'object') return null;
+  const record = value as { from?: unknown; to?: unknown; direction?: unknown };
+  if (!WALL_GRADIENT_DIRECTIONS.includes(record.direction as WallGradientDirection)) return null;
+  const from = normalizeWallColor(record.from);
+  const to = normalizeWallColor(record.to);
+  if (!from || !to) return null;
+  return { from, to, direction: record.direction as WallGradientDirection };
+}
+
+/** 把文字渐变换成可直接用于 background-image 的 CSS 字符串；非法或缺省返回 undefined。 */
+export function wallGradientCss(value: WallTextGradient | null | undefined): string | undefined {
+  const gradient = normalizeWallGradient(value);
+  if (!gradient) return undefined;
+  const angle = WALL_GRADIENT_LINEAR[gradient.direction];
+  if (angle) return `linear-gradient(${angle}, ${gradient.from}, ${gradient.to})`;
+  // 从中心向四周：中心是起点色；从四周向中心：中心是终点色
+  return gradient.direction === 'from-center'
+    ? `radial-gradient(circle at center, ${gradient.from}, ${gradient.to})`
+    : `radial-gradient(circle at center, ${gradient.to}, ${gradient.from})`;
 }
 
 /** 图形线宽夹在 1～24（基准尺寸下的像素）。 */

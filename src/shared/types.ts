@@ -301,6 +301,8 @@ export interface WallPolaroidItem {
   photoPadLeft?: number;
   /** 相纸质感；缺省为哑光，保持原有外观 */
   paperTexture?: WallPolaroidTexture;
+  /** 日期文字颜色（#rrggbb）；缺省沿用相纸上的默认墨色 */
+  dateColor?: string;
 }
 
 /** 工具栏绘制的图形：矩形、圆形（椭圆）、箭头、直线、画笔、三角形、四边形、梯形 */
@@ -348,6 +350,26 @@ export interface WallShapeItem {
   vertices?: WallShapePoint[];
 }
 
+/** 文字渐变方向：四向、四角起、中心向外与四周向中心 */
+export type WallGradientDirection =
+  | 'to-left'
+  | 'to-right'
+  | 'to-top'
+  | 'to-bottom'
+  | 'from-top-left'
+  | 'from-top-right'
+  | 'from-bottom-right'
+  | 'from-bottom-left'
+  | 'from-center'
+  | 'to-center';
+
+/** 文本框文字渐变：起点色、终点色与方向 */
+export interface WallTextGradient {
+  from: string;
+  to: string;
+  direction: WallGradientDirection;
+}
+
 /** 墙面上的独立文本框：能力与影集内页文字框一致（换行、字号、字体、颜色、加粗、自由改宽高）。 */
 export interface WallTextItem {
   id: string;
@@ -364,6 +386,8 @@ export interface WallTextItem {
   fontFamily?: string;
   fontSize: number;
   color: string;
+  /** 渐变文字；缺省时按上面的纯色 color 渲染 */
+  colorGradient?: WallTextGradient;
   bold: boolean;
 }
 
