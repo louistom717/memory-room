@@ -81,7 +81,6 @@ git ls-files | grep -E '^(data/|node_modules/|Version2|release/)|\.zip$'
 2. 下载 `memory-room-mac-arm64`（浏览器会得到一个 zip）。
 3. 这个 zip 里还包着一层交付 zip，解开后得到：
    - `我的影像室-mac-arm64.zip` ← 真正发给对方的文件
-   - 以及 CI 的其它日志文件（可忽略）
 4. 把 `我的影像室-mac-arm64.zip` 通过网盘 / 微信 / AirDrop 传给对方。
 
 压缩包内部结构：

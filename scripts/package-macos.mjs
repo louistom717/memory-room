@@ -63,7 +63,7 @@ export async function sharpDarwinPackage(root, arch) {
   } catch {
     throw new Error(`找不到 sharp：${sharpPkg}（先在 macOS 上执行 npm ci）`);
   }
-  const name = Object.keys(optional).find((key) => key.includes(variant));
+  const name = Object.keys(optional).find((key) => /^@img\/sharp-darwin-(arm64|x64)$/.test(key));
   if (!name) throw new Error(`sharp 的 package.json 里没有 ${variant} 的平台包`);
   return name;
 }
