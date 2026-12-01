@@ -189,7 +189,7 @@ describe('macOS CI：工作流结构', () => {
 
   it('arm64 任务在 macOS runner 上构建、测试并上传交付包', () => {
     const job = workflow.jobs['macos-arm64'];
-    expect(job['runs-on']).toBe('macos-14');
+    expect(job['runs-on']).toBe('macos-15');
     const runs = job.steps.map((step) => step.run ?? '').join('\n');
     expect(runs).toContain('npm ci');
     expect(runs).toContain('npm run typecheck');

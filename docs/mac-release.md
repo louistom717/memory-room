@@ -157,7 +157,7 @@ git ls-files | grep -E '^(data/|node_modules/|Version2|release/)|\.zip$'
 | 类型检查 / 单元测试失败 | 本地先跑 `npm run typecheck && npm test`，修好再推 |
 | 「缺少 dist 离线资源」 | `public/fonts`、`public/models`、`public/geo`、`public/cities` 没提交全，补进仓库 |
 | 「macOS 运行时依赖缺失」 | 不要跨平台搬运 `node_modules`；必须由 macOS runner 自己 `npm ci` |
-| 「当前 Node 是 x64，与目标 arm64 不一致」 | runner 选错（arm64 用 `macos-14`）或参数写错 |
+| 「当前 Node 是 x64，与目标 arm64 不一致」 | runner 选错（arm64 用 `macos-15`）或参数写错 |
 | 冒烟测试失败 | 展开该步骤日志：会打印 `server.log`；大多是原生模块或端口问题 |
 
 ### Mac 上启动失败
