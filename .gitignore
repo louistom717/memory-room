@@ -14,3 +14,8 @@ release/
 # 本地辅助目录
 .trae/
 .trae-html-share-packages/
+
+# 交付目录与压缩包（Windows / macOS 本地产物，绝不入库）
+Version2*/
+Version2.0*/
+/*.zip

@@ -1,0 +1,164 @@
+name: 构建 macOS 交付包
+
+# 手动触发：Actions → 构建 macOS 交付包 → Run workflow。
+# 也可以推一个 mac-v* 标签自动构建（例如 mac-v2.8.0）。
+on:
+  workflow_dispatch:
+    inputs:
+      include_intel:
+        description: 同时构建 Intel x64 包（使用 Intel runner，耗时更长）
+        type: boolean
+        default: false
+  push:
+    tags:
+      - 'mac-v*'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mac-release-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  macos-arm64:
+    name: macOS arm64（Apple 芯片）
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: 安装依赖
+        run: npm ci
+
+      - name: 类型检查
+        run: npm run typecheck
+
+      - name: 单元测试
+        run: npm test
+
+      - name: 构建前端与服务端
+        run: npm run build && npm run build:server
+
+      - name: 去掉开发依赖，只保留运行时依赖
+        run: npm prune --omit=dev
+
+      - name: 生成 macOS 交付包
+        run: node scripts/package-macos.mjs --arch arm64 --no-build
+
+      - name: 解压并启动冒烟测试
+        shell: bash
+        run: |
+          set -euo pipefail
+          ZIP="release/我的影像室-mac-arm64.zip"
+          WORK="$(mktemp -d)"
+          ditto -x -k "$ZIP" "$WORK"
+          APP="$WORK/我的影像室-mac-arm64"
+          test -x "$APP/启动.command"
+          test -x "$APP/runtime/node"
+          test -f "$APP/dist/index.html"
+          test -f "$APP/dist/fonts/NotoSansSC-Regular.otf"
+          test -f "$APP/dist/models/u2netp.onnx"
+          if unzip -l "$ZIP" | grep -E '/(data|photos|originals|thumbs)/'; then
+            echo "交付包里出现了个人数据目录"
+            exit 1
+          fi
+          cd "$APP"
+          bash -n "启动.command"
+          ./runtime/node -e "const sharp=require('sharp'); if(!sharp.versions.sharp) process.exit(1); console.log('sharp', sharp.versions.sharp);"
+          ./runtime/node -e "const ort=require('onnxruntime-node'); if(!ort.InferenceSession) process.exit(1); console.log('onnxruntime', ort.env.versions.node);"
+          # 用和用户双击完全相同的入口启动，验证 .command 本身可用
+          NO_OPEN=1 MEMORY_DATA_DIR="$WORK/data" PORT=5199 bash "启动.command" > "$WORK/server.log" 2>&1 &
+          PID=$!
+          cleanup() {
+            kill "$PID" 2>/dev/null || true
+            NODE_PIDS="$(lsof -ti:5199 2>/dev/null || true)"
+            if [ -n "$NODE_PIDS" ]; then kill $NODE_PIDS 2>/dev/null || true; fi
+          }
+          trap cleanup EXIT
+          OK=0
+          for _ in $(seq 1 60); do
+            if curl -fsS "http://127.0.0.1:5199/" -o "$WORK/index.html"; then OK=1; break; fi
+            sleep 0.5
+          done
+          if [ "$OK" -ne 1 ]; then
+            echo "首页请求失败"
+            cat "$WORK/server.log"
+            exit 1
+          fi
+          grep -q '<div id="root"></div>' "$WORK/index.html"
+          curl -fsS "http://127.0.0.1:5199/api/photos" | grep -q '"items"'
+          echo "冒烟测试通过"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: memory-room-mac-arm64
+          path: release/我的影像室-mac-arm64.zip
+          if-no-files-found: error
+          retention-days: 14
+
+  macos-x64:
+    name: macOS x64（Intel，可选）
+    if: github.event_name == 'workflow_dispatch' && inputs.include_intel
+    runs-on: macos-15-intel
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: 安装依赖
+        run: npm ci
+
+      - name: 构建前端与服务端
+        run: npm run build && npm run build:server
+
+      - name: 去掉开发依赖，只保留运行时依赖
+        run: npm prune --omit=dev
+
+      - name: 生成 macOS 交付包
+        run: node scripts/package-macos.mjs --arch x64 --no-build
+
+      - name: 解压并启动冒烟测试
+        shell: bash
+        run: |
+          set -euo pipefail
+          ZIP="release/我的影像室-mac-x64.zip"
+          WORK="$(mktemp -d)"
+          ditto -x -k "$ZIP" "$WORK"
+          APP="$WORK/我的影像室-mac-x64"
+          test -x "$APP/启动.command"
+          test -x "$APP/runtime/node"
+          test -f "$APP/dist/index.html"
+          cd "$APP"
+          ./runtime/node -e "const sharp=require('sharp'); if(!sharp.versions.sharp) process.exit(1); console.log('sharp', sharp.versions.sharp);"
+          ./runtime/node -e "const ort=require('onnxruntime-node'); if(!ort.InferenceSession) process.exit(1); console.log('onnxruntime', ort.env.versions.node);"
+          MEMORY_DATA_DIR="$WORK/data" NO_OPEN=1 PORT=5199 ./runtime/node dist-server/server/index.js > "$WORK/server.log" 2>&1 &
+          PID=$!
+          trap 'kill "$PID" 2>/dev/null || true' EXIT
+          OK=0
+          for _ in $(seq 1 60); do
+            if curl -fsS "http://127.0.0.1:5199/" -o "$WORK/index.html"; then OK=1; break; fi
+            sleep 0.5
+          done
+          if [ "$OK" -ne 1 ]; then
+            echo "首页请求失败"
+            cat "$WORK/server.log"
+            exit 1
+          fi
+          grep -q '<div id="root"></div>' "$WORK/index.html"
+          echo "冒烟测试通过"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: memory-room-mac-x64
+          path: release/我的影像室-mac-x64.zip
+          if-no-files-found: error
+          retention-days: 14
