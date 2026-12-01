@@ -1,9 +1,9 @@
-import { exec } from 'node:child_process';
 import { appendFile, mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import { buildServer } from './app.ts';
 import { listenWithFallback } from './ports.ts';
 import { resolveDataDir } from './store/paths.ts';
+import { openBrowser } from './openBrowser.ts';
 import { DEFAULT_APP_NAME } from '../shared/appDefaults.ts';
 
 const START_PORT = Number(process.env.PORT || 5178);
@@ -36,7 +36,8 @@ async function main(): Promise<void> {
   }
 
   if (process.env.NO_OPEN !== '1') {
-    exec(`start "" "http://${HOST}:${actualPort}"`);
+    // Windows 用 cmd start、macOS 用 open，Linux 用 xdg-open；失败不影响服务本身。
+    openBrowser(`http://${HOST}:${actualPort}`);
   }
 
   const shutdown = async () => {
