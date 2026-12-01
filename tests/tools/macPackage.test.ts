@@ -150,6 +150,24 @@ describe('macOS 交付：启动文件与说明', () => {
       expect(doc).toContain(keyword);
     }
   });
+
+  it('GitHub 逐步操作清单覆盖分支差异、额度与 Gatekeeper', async () => {
+    const doc = await readFile(path.join(ROOT, 'docs', 'github-mac-build-checklist.md'), 'utf8');
+    for (const keyword of [
+      'Private',
+      'git push -u origin main',
+      'master',
+      'Run workflow',
+      'include_intel',
+      '2,000',
+      'Artifacts',
+      'xattr -dr com.apple.quarantine',
+      'chmod +x',
+      'data/',
+    ]) {
+      expect(doc).toContain(keyword);
+    }
+  });
 });
 
 describe('macOS CI：工作流结构', () => {

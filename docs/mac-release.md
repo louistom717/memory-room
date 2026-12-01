@@ -3,6 +3,9 @@
 这份文档面向要发 Mac 包的人：把仓库推到 GitHub，用 macOS runner 自动构建出
 「我的影像室-mac-arm64.zip」，再下载、解压、双击启动。整个过程不需要在 Mac 上装 Node。
 
+> 想照着一步步做，用逐步清单：[github-mac-build-checklist.md](./github-mac-build-checklist.md)。
+> 本文保留原理、包内结构与排错细节。
+
 - 工作流文件：`.github/workflows/mac-release.yml`
 - 打包脚本：`scripts/package-macos.mjs`
 - 启动文件：`scripts/macos/启动.command`（会随包复制到压缩包根目录）
