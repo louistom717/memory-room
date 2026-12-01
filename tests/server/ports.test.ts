@@ -75,7 +75,8 @@ describe('服务端口自动顺延', () => {
   it('启动入口用顺延后的真实端口打印地址并打开浏览器', () => {
     expect(startupSource).toContain('listenWithFallback');
     expect(startupSource).toContain('监听地址：http://${HOST}:${actualPort}');
-    expect(startupSource).toContain('exec(`start "" "http://${HOST}:${actualPort}"`)');
+    expect(startupSource).toContain('openBrowser(`http://${HOST}:${actualPort}`)');
+    expect(startupSource).toContain("from './openBrowser.ts'");
     expect(startupSource).not.toContain('端口 ${PORT} 被占用');
   });
 });
