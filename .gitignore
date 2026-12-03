@@ -19,3 +19,8 @@ release/
 Version2*/
 Version2.0*/
 /*.zip
+
+# 产品文档（本地保留，不公开）
+/PRD.md
+/DEV_PLAN.md
+/PROGRESS.md
